@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.2 (2026-12-27)
+
+### Fixed
+
+- The pavement along the Johanniterufer on both sides of the Römerbrücke, with the bus stop, sloped down towards the river; it is now level up to the wall, and the bank falls away behind it
+- Gaps in the ground beside the city end of the bridge
+
 ## 1.8.1 (2026-12-27)
 
 ### Changed

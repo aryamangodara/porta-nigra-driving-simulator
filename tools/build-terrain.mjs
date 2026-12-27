@@ -164,6 +164,75 @@ for (let j = 0; j < h; j++)
       ? LEVEL - Math.min(1.7, 0.12 + d * 0.34)
       : Math.min(Math.max(g[k], LEVEL + Math.min(d, 9) * 0.13), LEVEL + d * 0.62);
   }
+// The scan rounds off the wall along the Johanniterufer: the ground sinks from 9 m before it. Keep the pavement at the
+// level of the street up to the wall, and let the bank fall away behind it.
+const paved = new Uint8Array(w * h);
+{
+  const INLAND = 14,
+    pieces = map.barriers.filter((b) => b.h === 0.95 && b.p[0][0] < -1135).sort((a, b) => a.p[0][1] - b.p[0][1]),
+    // from north to south, without the places where the wall only steps aside
+    line = (from, to) =>
+      pieces
+        .flatMap((b) => b.p)
+        .filter((p) => p[1] > from && p[1] < to)
+        .reduce((l, p) => {
+          const q = l.at(-1);
+          if (!q || (p[1] - q[1] > 2.5 && p[1] - q[1] > Math.abs(p[0] - q[0]))) l.push(p);
+          return l;
+        }, []),
+    // ends: over how many metres it fades out beyond the first and the last point.
+    // foot(z): where the bank ends, in metres from the wall. The path by the river stays where it is.
+    parts = [
+      {
+        wall: line(660, 870), // the old crane further north stands on the lower quay
+        ends: [12, 3],
+        foot: (z) => Math.min(mix(5.5, 9, step(785, 800, z)), mix(9, 4.5, step(845, 862, z))),
+      },
+      { wall: line(870, 1100), ends: [3, 12], foot: (z) => mix(4, 9, step(888, 908, z)) },
+    ],
+    old = g.slice(),
+    was = (x, z) => {
+      const u = (x - x0) / S,
+        v = (z - z0) / S,
+        i = Math.floor(u),
+        j = Math.floor(v),
+        k = j * w + i;
+      return mix(mix(old[k], old[k + 1], u - i), mix(old[k + w], old[k + w + 1], u - i), v - j);
+    };
+  for (const { wall, ends, foot } of parts) {
+    if (wall.length < 4) throw new Error('the wall along the Johanniterufer is missing');
+    for (let j = 0; j < h; j++)
+      for (let i = 0; i < w; i++) {
+        const x = x0 + i * S,
+          z = z0 + j * S,
+          k = j * w + i;
+        if (x < -1190 || x > -1125 || z < wall[0][1] - 14 || z > wall.at(-1)[1] + 14) continue;
+        let best = null;
+        for (let q = 1; q < wall.length; q++) {
+          const [a, b] = [wall[q - 1], wall[q]],
+            L = Math.hypot(b[0] - a[0], b[1] - a[1]),
+            [dx, dz] = [(b[0] - a[0]) / L, (b[1] - a[1]) / L],
+            run = (x - a[0]) * dx + (z - a[1]) * dz,
+            t = Math.min(L, Math.max(0, run)),
+            p = [a[0] + dx * t, a[1] + dz * t],
+            d = Math.hypot(x - p[0], z - p[1]);
+          if (best && best.d <= d) continue;
+          // town: metres from the wall towards the street, negative behind it; past: beyond an end of the wall
+          best = {
+            d,
+            past: q === 1 && run < 0 ? -run / ends[0] : q === wall.length - 1 && run > L ? (run - L) / ends[1] : 0,
+            town: Math.sign((x - a[0]) * dz - (z - a[1]) * dx) * d,
+            street: [p[0] + dz * INLAND, p[1] - dx * INLAND],
+          };
+        }
+        if (best.town > INLAND || best.town < -9) continue;
+        const level = Math.max(old[k], was(...best.street)),
+          e = foot(z);
+        g[k] = mix(level, old[k], Math.max(step(Math.min(2.2, e / 2), e, -best.town), step(0, 1, best.past)));
+        paved[k] = +(best.town > -2.9 && best.past < 1);
+      }
+  }
+}
 // what lies below the bridges, before their roads go on top
 const under = frames.map(({ d }) => {
   const b = deckBox(d, UNDER + 3, 3),
@@ -187,7 +256,7 @@ for (const { d, f } of frames)
       if (out > 22 || across > 6) continue;
       const k = j * w + i,
         on = 1 - step(2.6, 6, across),
-        road = out ? bridged[k] : d.ha + ((d.hb - d.ha) * s) / f.len;
+        road = out ? (paved[k] ? Math.max(bridged[k], g[k]) : bridged[k]) : d.ha + ((d.hb - d.ha) * s) / f.len;
       g[k] = mix(g[k], out ? mix(road, g[k], step(8, 22, out)) : road, on);
     }
 // level pads under the hand-built landmarks

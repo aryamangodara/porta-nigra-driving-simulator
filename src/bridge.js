@@ -50,6 +50,30 @@ function groundBelow(k, d, f, mat, from, to) {
         WHITE,
       );
     }
+  // an apron along both sides: on a steep bank the ground around it does not meet the edge exactly
+  for (let j = 0; j < m; j++)
+    for (const i of [0, n]) {
+      const [a, b] = [P[j * (n + 1) + i], P[(j + 1) * (n + 1) + i]];
+      if (Math.max(a[1], b[1]) < LEVEL) continue;
+      const q = [a, b, [b[0], b[1] - 1.2, b[2]], [a[0], a[1] - 1.2, a[2]]],
+        uv = q.map((p) => [p[0], p[1]]);
+      s.quad(...q, uv, WHITE);
+      s.quad(...q.toReversed(), uv.toReversed(), WHITE);
+    }
+  // where the bridge begins and ends the street lies higher than this ground: a face closes the step between them
+  for (const [j, out] of [
+    [0, from === 0 && -0.4],
+    [m, to === f.len && 0.4],
+  ])
+    for (let i = 0; out && i < n; i++) {
+      const low = [P[j * (n + 1) + i], P[j * (n + 1) + i + 1]],
+        top = low.map((p) => [p[0], Math.max(p[1], height(...f.to(p[0] + out, -p[2])) + KERB), p[2]]);
+      if (top.every((p, k) => p[1] - low[k][1] < 0.05)) continue;
+      const q = [low[0], low[1], top[1], top[0]],
+        uv = q.map((p) => [p[2], p[1]]);
+      s.quad(...q, uv, WHITE);
+      s.quad(...q.toReversed(), uv.toReversed(), WHITE);
+    }
   const me = new THREE.Mesh(s.build(THREE), mat);
   me.receiveShadow = true;
   return me;
