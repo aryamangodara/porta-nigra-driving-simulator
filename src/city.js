@@ -1,0 +1,321 @@
+// Ground surfaces, road markings and buildings from the OSM-derived map.
+import * as THREE from 'three';
+import { Soup, rng, area, inside, pick, clamp, normal } from './util.js';
+
+export const uniforms = { uNight: { value: 0 }, uNoise: { value: null } };
+export const KERB = 0.11;
+
+/** World-space ground material: breaks tiling with a large scale tint. */
+function groundMat(t, scale, extra = {}) {
+  const m = new THREE.MeshStandardMaterial({ ...t, roughness: 0.93, ...extra });
+  m.onBeforeCompile = s => {
+    s.uniforms.uNoise = uniforms.uNoise;
+    s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', `
+      vec2 gw = (modelMatrix * vec4(position,1.)).xz; vMapUv = gw * ${(1 / scale).toFixed(4)};
+      #ifdef USE_NORMALMAP
+      vNormalMapUv = vMapUv;
+      #endif`);
+    s.fragmentShader = 'uniform sampler2D uNoise;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      vec3 gn = texture2D(uNoise, vMapUv * ${(scale / 61).toFixed(4)}).rgb; vec3 gn2 = texture2D(uNoise, vMapUv * ${(scale / 17).toFixed(4)}).rgb;
+      diffuseColor.rgb *= .62 + .5 * gn.r + .26 * gn2.r;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor *= .8 + .3 * gn.g;`);
+  };
+  m.customProgramCacheKey = () => 'ground' + scale; return m;
+}
+
+function facadeMat(t, glassy = true) {
+  const m = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, vertexColors: true, roughness: 0.92 });
+  m.normalScale.set(0.9, 0.9);
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { uMask: { value: t.mask }, uNight: uniforms.uNight, uNoise: uniforms.uNoise });
+    s.vertexShader = 'attribute vec2 extra; varying vec2 vEx; varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvEx = extra; vW = (modelMatrix*vec4(position,1.)).xyz;');
+    s.fragmentShader = 'uniform sampler2D uMask, uNoise; uniform float uNight; varying vec2 vEx; varying vec3 vW;\n' + s.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec3 mk = texture2D(uMask, vMapUv).rgb; float gl = mk.r;
+        float grime = texture2D(uNoise, vec2(vW.x + vW.z, vW.y * .35) * .045).r;`)
+      .replace('#include <color_fragment>', `diffuseColor.rgb *= mix(vColor.rgb, vec3(1.), clamp(mk.r + mk.g, 0., 1.));
+        diffuseColor.rgb *= mix(1., .78 + .4 * grime, 1. - gl) * mix(.62, 1., smoothstep(-.3, 2.6, vW.y));`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .06, gl);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = gl * .45;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, gl));')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        vec2 cell = floor(vMapUv * 4.); float rnd = fract(sin(dot(cell + vEx.xy * 7.3, vec2(12.9898, 78.233))) * 43758.5453);
+        float lit = step(1. - vEx.y, rnd) * gl * uNight;
+        totalEmissiveRadiance += lit * mix(vec3(1., .62, .3), vec3(1., .82, .6), fract(rnd * 17.)) * (.35 + rnd * .5) * (diffuseColor.rgb * 3. + .35);`);
+  };
+  return m;
+}
+
+export function buildGround(map, T) {
+  const g = new THREE.Group();
+  const flat = (polys, y, mat) => {
+    const pos = [], idx = [];
+    for (const rings of polys) {
+      const v = rings.map(r => { const a = []; for (let i = 0; i < r.length; i += 2) a.push(new THREE.Vector2(r[i], r[i + 1])); return a; });
+      const base = pos.length / 3;
+      const tris = THREE.ShapeUtils.triangulateShape(v[0], v.slice(1));
+      for (const p of v.flat()) pos.push(p.x, y, p.y);
+      for (const [a, b, c] of tris) {
+        const [A, B, D] = [a, b, c].map(k => [pos[(base + k) * 3], pos[(base + k) * 3 + 2]]);
+        const up = (B[1] - A[1]) * (D[0] - A[0]) - (B[0] - A[0]) * (D[1] - A[1]) > 0;
+        idx.push(base + a, base + (up ? b : c), base + (up ? c : b));
+      }
+    }
+    const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    b.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+    b.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => +(i % 3 === 1)), 3));
+    b.setIndex(idx);
+    const m = new THREE.Mesh(b, mat); m.receiveShadow = true; g.add(m); return m;
+  };
+  flat(map.ground.road, 0, groundMat(T.asphalt, 3.1, { roughness: 0.88, normalScale: new THREE.Vector2(0.45, 0.45) }));
+  flat(map.ground.ped, KERB, groundMat(T.cobble, 2.3, { roughness: 0.85, normalScale: new THREE.Vector2(0.55, 0.55) }));
+  flat(map.ground.walk, KERB, groundMat(T.slab, 4.8));
+  flat(map.ground.grass, KERB, groundMat(T.grass, 4, { roughness: 1 }));
+  flat(map.ground.rest, KERB, groundMat(T.yard, 6));
+
+  // kerb stones along every carriageway edge
+  const s = new Soup(), kc = [0.62, 0.61, 0.58];
+  for (const rings of map.ground.road) for (const r of rings) {
+    const pts = []; for (let i = 0; i < r.length; i += 2) pts.push([r[i], r[i + 1]]);
+    const n = pts.length;
+    const inwardSign = 1; // clipper: outer rings positive, holes negative => road is always on the same side
+    const nrm = pts.map((p, i) => {
+      const a = pts[(i + n - 1) % n], b = pts[(i + 1) % n]; const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+      return [(dz / l) * inwardSign, (-dx / l) * inwardSign];
+    });
+    let u = 0;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, a = pts[i], b = pts[j], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.01) continue;
+      if (Math.abs(a[0]) > 459 && Math.abs(b[0]) > 459) continue;
+      const W = 0.16, A = [a[0] + nrm[i][0] * W, a[1] + nrm[i][1] * W], B = [b[0] + nrm[j][0] * W, b[1] + nrm[j][1] * W], h = KERB + 0.012;
+      const e = [0, 0];
+      s.quad([b[0], 0, b[1]], [a[0], 0, a[1]], [a[0], h, a[1]], [b[0], h, b[1]], [[u + L, 0], [u, 0], [u, 0.2], [u + L, 0.2]], kc, e);
+      s.quad([a[0], h, a[1]], [b[0], h, b[1]], [B[0], h, B[1]], [A[0], h, A[1]], [[u + L, 0], [u, 0], [u, 0.2], [u + L, 0.2]], kc, e, [0, 1, 0]);
+      u += L;
+    }
+  }
+  const km = new THREE.Mesh(s.build(THREE), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
+  km.receiveShadow = true; g.add(km);
+  g.add(markings(map));
+  return g;
+}
+
+function markings(map) {
+  const s = new Soup(), Y = 0.012, col = [0.82, 0.82, 0.8];
+  const strip = (x, z, dx, dz, len, w) => { // centred at x,z
+    const hx = (dx * len) / 2, hz = (dz * len) / 2, nx = (-dz * w) / 2, nz = (dx * w) / 2;
+    const P = [[x - hx + nx, Y, z - hz + nz], [x + hx + nx, Y, z + hz + nz], [x + hx - nx, Y, z + hz - nz], [x - hx - nx, Y, z - hz - nz]];
+    s.quad(P[0], P[1], P[2], P[3], [[0, 0], [1, 0], [1, 1], [0, 1]], col, [0, 0], [0, 1, 0]);
+  };
+  const blocked = [];
+  for (const r of map.roads) if (r.j) r.p.forEach((p, i) => r.j[i] && blocked.push([p[0], p[1], 9]));
+  for (const c of map.crossings) blocked.push([...c.p, 3.2]);
+  const free = (x, z) => !blocked.some(b => (b[0] - x) ** 2 + (b[1] - z) ** 2 < b[2] ** 2);
+  for (const r of map.roads) {
+    if (!r.nd || r.k === 'service' || r.minor) continue;
+    const main = r.k.startsWith('secondary'), lanes = r.l ?? (r.o ? 1 : 2);
+    if (lanes < 2 || (!main && r.n !== 'Paulinstraße')) continue;
+    const offs = []; const lw = (r.w - 0.6) / lanes;
+    for (let i = 1; i < lanes; i++) offs.push([-r.w / 2 + 0.3 + i * lw, r.bus?.[i - 1] || r.bus?.[i]]);
+    let run = 0;
+    for (let i = 1; i < r.p.length; i++) {
+      const a = r.p[i - 1], b = r.p[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.1) continue;
+      const dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
+      for (const [o, bus] of offs) {
+        const step = bus ? 2.4 : 9, len = bus ? 1.5 : 3;
+        for (let d = step - (run % step); d < L; d += step) {
+          const x = a[0] + dx * d - dz * o, z = a[1] + dz * d + dx * o; if (free(x, z)) strip(x, z, dx, dz, len, bus ? 0.22 : 0.13);
+        }
+      }
+      run += L;
+    }
+  }
+  for (const c of map.crossings) {
+    const [dx, dz] = c.d, [x, z] = c.p;
+    if (c.z) for (let o = -c.w / 2 + 0.5; o < c.w / 2 - 0.2; o += 1) strip(x - dz * o, z + dx * o, dx, dz, 3.4, 0.5);
+    else for (const k of [-1.9, 1.9]) for (let o = -c.w / 2 + 0.4; o < c.w / 2 - 0.1; o += 0.75) strip(x + dx * k - dz * o, z + dz * k + dx * o, -dz, dx, 0.5, 0.12);
+  }
+  for (const g of map.signals) {
+    const [dx, dz] = g.d; // driving side: right half on two-way roads
+    const w = g.o ? g.w - 0.5 : g.w / 2 - 0.3, o = g.o ? 0 : g.w / 4;
+    strip(g.p[0] - dz * o - dx * 1.2, g.p[1] + dx * o - dz * 1.2, -dz, dx, w, 0.4);
+  }
+  const m = new THREE.Mesh(s.build(THREE), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide }));
+  m.receiveShadow = true; return m;
+}
+
+// ------------------------------------------------------------------ buildings
+const PLASTER = ['#e9e0cb', '#e4d3ae', '#d9c08e', '#e8d9c4', '#d8b59a', '#cfa386', '#e6e3da', '#d5d6d2', '#c9cfc9', '#efe9dc', '#dcc7a4', '#c98f76', '#d9cdbb', '#b9c0c0', '#e7cfa9', '#c7b299'];
+const SLATE = ['#4a4d53', '#43464b', '#54565a', '#4d4a4a', '#3f4349'], TILE = ['#8a4a36', '#7b4434', '#96573f', '#6e4438'];
+const lin = c => { const k = new THREE.Color(c); return [k.r, k.g, k.b]; };
+const safe = c => { try { return /^#[0-9a-f]{6}$/i.test(c) || c in THREE.Color.NAMES ? lin(c) : null; } catch { return null; } };
+
+function simplify(p, tol = 0.12) {
+  let q = p.filter((a, i) => { const b = p[(i + 1) % p.length]; return Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.08; });
+  for (let i = 0; i < q.length && q.length > 3;) {
+    const a = q[(i + q.length - 1) % q.length], b = q[i], c = q[(i + 1) % q.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
+    const d = Math.abs((c[0] - a[0]) * (a[1] - b[1]) - (a[0] - b[0]) * (c[1] - a[1])) / L;
+    if (d < tol) q.splice(i, 1); else i++;
+  }
+  return q;
+}
+/** Parallel inset; null when the result degenerates. */
+function inset(p, d) {
+  const n = p.length, q = [];
+  for (let i = 0; i < n; i++) {
+    const a = p[(i + n - 1) % n], b = p[i], c = p[(i + 1) % n];
+    let ux = b[0] - a[0], uz = b[1] - a[1], vx = c[0] - b[0], vz = c[1] - b[1]; const ul = Math.hypot(ux, uz), vl = Math.hypot(vx, vz);
+    ux /= ul; uz /= ul; vx /= vl; vz /= vl;
+    const k = 1 + ux * vx + uz * vz; if (k < 0.12) return null;
+    q.push([b[0] + ((-uz - vz) * d) / k, b[1] + ((ux + vx) * d) / k]);
+  }
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n; if ((p[j][0] - p[i][0]) * (q[j][0] - q[i][0]) + (p[j][1] - p[i][1]) * (q[j][1] - q[i][1]) <= 0) return null;
+  }
+  return area(q) * area(p) > 0 ? q : null;
+}
+
+export function buildCity(map, T) {
+  const L = { old: new Soup(), plain: new Soup(), office: new Soup(), shop: new Soup(), ground: new Soup(), blank: new Soup() };
+  const roof = new Soup(), flatRoof = new Soup(), trim = new Soup(), colliders = [], foot = [];
+  const streets = map.roads.filter(r => r.nd && r.k !== 'service' || r.k === 'ped');
+  const nearStreet = (x, z) => { let m = 1e9; for (const r of streets) for (let i = 0; i < r.p.length; i++) { const d = (r.p[i][0] - x) ** 2 + (r.p[i][1] - z) ** 2; if (d < m) m = d; } return Math.sqrt(m); };
+  const oldTown = (x, z) => x < 120 && z > 20;
+
+  map.buildings.forEach((b, bi) => {
+    const r = rng(bi * 131 + 7); let p = simplify(b.p); if (area(p) < 0) p.reverse();
+    const A = Math.abs(area(p)); if (A < 3 || p.length < 3) return;
+    const cx = p.reduce((s, q) => s + q[0], 0) / p.length, cz = p.reduce((s, q) => s + q[1], 0) / p.length;
+    const church = ['church', 'cathedral', 'chapel'].includes(b.k), small = ['garage', 'garages', 'shed', 'carport', 'roof', 'kiosk'].includes(b.k) || A < 28;
+    const lv = b.lv ?? (Math.hypot(cx + 45, cz + 5) < 45 && A > 500 ? 2 : small ? 1 : church ? 4 : A < 70 ? 2 : A > 1400 ? 3 : 3 + (r() < 0.4));
+    const fh = church ? 4.4 : 3.05 + r() * 0.35, gh = small ? 2.7 : b.s ? 4.1 : 3.5;
+    const y0 = b.mn ? gh + (b.mn - 1) * fh : 0;
+    let H = Math.max(gh, gh + (lv - 1) * fh); if (b.ht && b.ht > 3 && !b.lv) H = Math.max(3, b.ht - (b.rs && b.rs !== 'flat' ? 3.5 : 0));
+    const monastic = Math.hypot(cx + 45, cz + 5) < 45 && A > 500; // Simeonstift, built against the gate
+    const shape = monastic ? 'hipped' : b.rs ?? (small || A > 750 || p.length > 12 ? 'flat' : 'gabled');
+    const style = monastic ? 'old' : church || small ? 'blank' : A > 1200 || ['office', 'commercial', 'school', 'hospital', 'parking'].includes(b.k) ? (r() < 0.65 ? 'office' : 'plain')
+      : shape === 'flat' ? 'plain' : (shape === 'mansard' || oldTown(cx, cz) || r() < 0.55) ? 'old' : 'plain';
+    let col = safe(b.c) ?? lin(church ? '#c2a58a' : pick(r, PLASTER)); const j = 0.86 + r() * 0.16; col = col.map(v => v * j);
+    const rc = safe(b.rc) ?? lin(r() < 0.72 ? pick(r, SLATE) : pick(r, TILE));
+    const seed = Math.floor(r() * 64), floors = Math.max(0, Math.round((H - gh) / fh));
+    const rings = [p, ...(b.h ?? []).map(h => { h = simplify(h); return area(h) > 0 ? h.reverse() : h; })];
+
+    rings.forEach((ring, ri) => ring.forEach((a, i) => {
+      const c = ring[(i + 1) % ring.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]); if (len < 0.05) return;
+      const n = [(c[1] - a[1]) / len, 0, -(c[0] - a[0]) / len];
+      if (y0 < 2) colliders.push([a[0], a[1], c[0], c[1]]);
+      const bays = Math.round(len / (style === 'office' ? 3.3 : 2.75)), has = bays > 0 && len > 1.7, off = Math.floor(r() * 4) / 4, voff = Math.floor(r() * 4) / 4;
+      const wall = (soup, y1, y2, u1, v1, v2, lit) => soup.quad([c[0], y1, c[1]], [a[0], y1, a[1]], [a[0], y2, a[1]], [c[0], y2, c[1]], [[off, v1], [off + u1, v1], [off + u1, v2], [off, v2]], col, [seed + i, lit], n);
+      if (style === 'blank' || !has) { wall(L.blank, y0, H, len / 10, 0, (H - y0) / 10, 0); return; }
+      const front = ri === 0 && len > 3.5 && b.s && nearStreet((a[0] + c[0]) / 2 + n[0] * 3, (a[1] + c[1]) / 2 + n[2] * 3) < 16;
+      if (y0 === 0) {
+        const g = front ? L.shop : L.ground, gb = front ? Math.max(1, Math.round(len / 3.6)) : bays;
+        wall(g, 0, gh, gb / 4, voff, voff + 0.25, front ? 0.85 : 0.35);
+      }
+      if (floors) { const f0 = Math.max(gh, y0), nf = Math.max(1, Math.round((H - f0) / fh)); wall(L[style], f0, H, bays / 4, voff, voff + nf / 4, 0.42); }
+      if (ri === 0 && len > 1) { // string course + eaves give the walls real relief
+        const band = (y, h, d, k) => {
+          const e = Math.min(0.12, d), dx = ((c[0] - a[0]) / len) * e, dz = ((c[1] - a[1]) / len) * e;
+          const a0 = [a[0] - dx, a[1] - dz], c0 = [c[0] + dx, c[1] + dz], a1 = [a0[0] + n[0] * d, a0[1] + n[2] * d], c1 = [c0[0] + n[0] * d, c0[1] + n[2] * d], t = [[0, 0], [0, 0], [0, 0], [0, 0]];
+          trim.quad([c1[0], y, c1[1]], [a1[0], y, a1[1]], [a1[0], y + h, a1[1]], [c1[0], y + h, c1[1]], t, k, [0, 0], n);
+          trim.quad([c1[0], y + h, c1[1]], [a1[0], y + h, a1[1]], [a0[0], y + h, a0[1]], [c0[0], y + h, c0[1]], t, k, [0, 0], [0, 1, 0]);
+          trim.quad([c0[0], y, c0[1]], [a0[0], y, a0[1]], [a1[0], y, a1[1]], [c1[0], y, c1[1]], t, k, [0, 0], [0, -1, 0]);
+        };
+        if (!small && floors && y0 === 0) band(gh - 0.12, 0.2, 0.1, col.map(v => v * 0.85));
+        band(H - 0.16, 0.24, shape === 'flat' ? 0.12 : 0.34, shape === 'flat' ? [0.4, 0.4, 0.39] : col.map(v => v * 0.8));
+      }
+    }));
+    foot.push({ p, H });
+
+    // ---- roofs
+    const tris = (poly, holes, y, soup, c) => {
+      const v = [poly, ...holes].map(q => q.map(k => new THREE.Vector2(k[0], k[1]))), all = v.flat();
+      for (const t of THREE.ShapeUtils.triangulateShape(v[0], v.slice(1))) {
+        let [d, e, f] = t.map(k => all[k]); if ((e.x - d.x) * (f.y - d.y) - (e.y - d.y) * (f.x - d.x) > 0) [e, f] = [f, e];
+        soup.tri([d.x, y, d.y], [e.x, y, e.y], [f.x, y, f.y], [0, 1, 0], [d.x / 5, d.y / 5], [e.x / 5, e.y / 5], [f.x / 5, f.y / 5], c);
+      }
+    };
+    const slope = (a, c, c2, a2) => { // eave a->c, upper a2->c2
+      const n = normal([c[0], c[2], c[1]], [a[0], a[2], a[1]], [a2[0], a2[2], a2[1]]), l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
+      const uv = q => { const dx = q[0] - a[0], dz = q[1] - a[1], u = (dx * (c[0] - a[0]) + dz * (c[1] - a[1])) / l, w = (dx * (c[1] - a[1]) - dz * (c[0] - a[0])) / l; return [u / 5, Math.hypot(w, q[2] - a[2]) / 5]; };
+      const P = q => [q[0], q[2], q[1]];
+      roof.quad(P(c), P(a), P(a2), P(c2), [uv(c), uv(a), uv(a2), uv(c2)], rc, [0, 0], n);
+    };
+    const up = (q, y) => [q[0], q[1], y];
+    const dormers = (a, c, run, rise) => {
+      const len = Math.hypot(c[0] - a[0], c[1] - a[1]); if (len < 5 || church || rise < 2 || r() < 0.35) return;
+      const dx = (c[0] - a[0]) / len, dz = (c[1] - a[1]) / len, nx = dz, nz = -dx, k = Math.floor((len - 1.5) / 3);
+      for (let i = 0; i < k; i++) {
+        const d = (len * (i + 0.5)) / k, w = 0.62, h0 = 0.55, h1 = Math.min(rise - 0.1, 2.05), ins = (h0 / rise) * run, back = (h1 / rise) * run;
+        const q = (s, inn, y) => [a[0] + dx * (d + s) - nx * inn, H + y, a[1] + dz * (d + s) - nz * inn], n = [nx, 0, nz];
+        const f = [q(w, ins, h0), q(-w, ins, h0), q(-w, ins, h1), q(w, ins, h1)], u = Math.floor(r() * 4) / 4;
+        L.old.quad(...f, [[u + 0.04, 0.03], [u + 0.21, 0.03], [u + 0.21, 0.22], [u + 0.04, 0.22]], [0.7, 0.68, 0.64], [seed + i, 0.4], n);
+        L.blank.tri(q(-w, ins, h0), q(-w, back, h1), q(-w, ins, h1), [-dx, 0, -dz], [0, 0], [0.1, 0.1], [0, 0.1], rc);
+        L.blank.tri(q(w, ins, h0), q(w, ins, h1), q(w, back, h1), [dx, 0, dz], [0, 0], [0, 0.1], [0.1, 0.1], rc);
+        trim.quad(q(w + 0.12, ins - 0.15, h1), q(-w - 0.12, ins - 0.15, h1), q(-w - 0.12, back + 0.3, h1 + 0.14), q(w + 0.12, back + 0.3, h1 + 0.14), [[0, 0], [0, 0], [0, 0], [0, 0]], rc.map(v => v * 0.8), [0, 0]);
+      }
+    };
+    const chimney = (x, z, y) => {
+      const w = 0.35, d = 0.3, k = lin('#7a5140');
+      const t = [[0, 0], [0.05, 0], [0.05, 0.1], [0, 0.1]], q = [[x - w, z - d], [x + w, z - d], [x + w, z + d], [x - w, z + d]];
+      q.forEach((a, i) => { const c = q[(i + 1) % 4]; L.blank.quad([c[0], y - 1.5, c[1]], [a[0], y - 1.5, a[1]], [a[0], y + 0.9, a[1]], [c[0], y + 0.9, c[1]], t, k); });
+      tris(q, [], y + 0.9, flatRoof, [0.1, 0.1, 0.1]);
+    };
+    const holes = rings.slice(1), pitched = shape !== 'flat' && !small;
+    if (pitched && !holes.length && p.length === 4 && shape !== 'pyramidal') {
+      const el = i => Math.hypot(p[(i + 1) % 4][0] - p[i][0], p[(i + 1) % 4][1] - p[i][1]);
+      let s = el(0) + el(2) >= el(1) + el(3) ? 0 : 1; if (b.ac) s = 1 - s;
+      const [a, c, d, e] = [0, 1, 2, 3].map(i => p[(s + i) % 4]); // eaves a-c and d-e
+      const span = (Math.hypot(e[0] - a[0], e[1] - a[1]) + Math.hypot(d[0] - c[0], d[1] - c[1])) / 2, mid = (q, w, t = 0.5) => [q[0] + (w[0] - q[0]) * t, q[1] + (w[1] - q[1]) * t];
+      const steep = church ? 1.15 : shape === 'mansard' || shape === 'gambrel' ? 0.62 : 0.8 + r() * 0.2;
+      let R = clamp((span / 2) * steep, 1.5, church ? 14 : 7.5);
+      let r1 = mid(a, e), r2_ = mid(c, d); const hip = ['hipped', 'half-hipped'].includes(shape);
+      if (shape === 'mansard' || shape === 'gambrel') {
+        const t = clamp(1.3 / span, 0.05, 0.2), h = 2.7, [a1, e1, c1, d1] = [mid(a, e, t), mid(e, a, t), mid(c, d, t), mid(d, c, t)]; R = h + Math.max(0.8, (span / 2 - 1.3) * 0.38);
+        slope(up(a, H), up(c, H), up(c1, H + h), up(a1, H + h)); slope(up(d, H), up(e, H), up(e1, H + h), up(d1, H + h));
+        slope(up(a1, H + h), up(c1, H + h), up(r2_, H + R), up(r1, H + R)); slope(up(d1, H + h), up(e1, H + h), up(r1, H + R), up(r2_, H + R));
+        dormers(a, c, t * span, h); dormers(d, e, t * span, h);
+        for (const [q, q1, m, w1, w] of [[c, c1, r2_, d1, d], [e, e1, r1, a1, a]]) {
+          const n = normal([w[0], 0, w[1]], [q[0], 0, q[1]], [q[0], 1, q[1]]), V = (k, y) => [k[0], y, k[1]], uv = [[0, 0], [0.5, 0], [0.5, 0.2], [0, 0.2]];
+          L.blank.quad(V(w, H), V(q, H), V(q1, H + h), V(w1, H + h), uv, col, [0, 0], n); L.blank.tri(V(w1, H + h), V(q1, H + h), V(m, H + R), n, uv[0], uv[1], uv[2], col);
+        }
+      } else {
+        if (hip) { const l = Math.hypot(r2_[0] - r1[0], r2_[1] - r1[1]), t = Math.min(0.45, (shape === 'hipped' ? span / 2 : span / 5) / l), m = [...r1]; r1 = mid(r1, r2_, t); r2_ = mid(r2_, m, t); }
+        slope(up(a, H), up(c, H), up(r2_, H + R), up(r1, H + R)); slope(up(d, H), up(e, H), up(r1, H + R), up(r2_, H + R));
+        dormers(a, c, span / 2, R); dormers(d, e, span / 2, R);
+        for (const [q, w, m] of [[c, d, r2_], [e, a, r1]]) {
+          if (hip) slope(up(q, H), up(w, H), up(m, H + R), up(m, H + R));
+          else { const V = (k, y) => [k[0], y, k[1]]; L.blank.tri(V(w, H), V(q, H), V(m, H + R), normal([w[0], 0, w[1]], [q[0], 0, q[1]], [q[0], 1, q[1]]), [0, 0], [span / 10, 0], [span / 20, R / 10], col); }
+        }
+      }
+      if (!church && r() < 0.8) { const m = mid(r1, r2_, 0.25 + r() * 0.5); chimney(m[0], m[1], H + R); }
+    } else {
+      let done = false;
+      if (pitched) for (const [d, h] of shape === 'mansard' ? [[1.3, 2.8], [0.8, 1.8]] : [[4, 3.4], [2.6, 2.4], [1.5, 1.7]]) {
+        const q = inset(p, d), qh = holes.map(k => inset(k, d)); if (!q || area(q) < 4 || qh.includes(null)) continue;
+        holes.forEach((k, hi) => k.forEach((a, i) => { const j2 = (i + 1) % k.length; slope(up(a, H), up(k[j2], H), up(qh[hi][j2], H + h), up(qh[hi][i], H + h)); }));
+        p.forEach((a, i) => { const k = (i + 1) % p.length; slope(up(a, H), up(p[k], H), up(q[k], H + h), up(q[i], H + h)); dormers(a, p[k], d, h); });
+        tris(q, qh, H + h, flatRoof, rc.map(v => v * 0.9)); done = true; break;
+      }
+      if (!done) {
+        tris(p, holes, H, flatRoof, [0.33, 0.32, 0.31]);
+        if (A > 200) for (let k = 0; k < Math.min(6, A / 200); k++) { const x = cx + (r() - 0.5) * 14, z = cz + (r() - 0.5) * 14; if (inside(p, x, z)) chimney(x, z, H + 0.4); }
+      }
+    }
+  });
+
+  const g = new THREE.Group();
+  // split into tiles so the view and shadow cameras only draw what they can see
+  const add = (soup, mat) => {
+    const cells = new Map();
+    for (let i = 0; i < soup.p.length; i += 9) { const k = Math.floor(soup.p[i] / 170) * 100 + Math.floor(soup.p[i + 2] / 170); let c = cells.get(k); if (!c) cells.set(k, (c = new Soup())); const v = i / 3;
+      for (let j = 0; j < 9; j++) { c.p.push(soup.p[i + j]); c.n.push(soup.n[i + j]); c.c.push(soup.c[i + j]); } for (let j = 0; j < 6; j++) { c.t.push(soup.t[v * 2 + j]); c.e.push(soup.e[v * 2 + j]); } }
+    for (const c of cells.values()) { const m = new THREE.Mesh(c.build(THREE), mat); m.castShadow = m.receiveShadow = true; g.add(m); }
+  };
+  for (const k in L) add(L[k], facadeMat(T.facades[k]));
+  add(roof, new THREE.MeshStandardMaterial({ ...T.roof, vertexColors: true, roughness: 0.72, side: THREE.DoubleSide }));
+  add(flatRoof, new THREE.MeshStandardMaterial({ map: T.yard.map, vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }));
+  add(trim, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
+  return { group: g, colliders, foot };
+}

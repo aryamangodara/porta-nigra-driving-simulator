@@ -1,0 +1,27 @@
+import { inside } from './util.js';
+import { THETA, toWorld } from './porta.js';
+const $ = s => document.querySelector(s);
+export class Hud {
+  constructor(map) {
+    this.map = map; this.K = 3; const [x0, z0, x1, z1] = map.bounds, c = (this.base = document.createElement('canvas')); c.width = (x1 - x0) * this.K; c.height = (z1 - z0) * this.K; const x = c.getContext('2d'); x.scale(this.K, this.K); x.translate(-x0, -z0);
+    const poly = (rings, col) => { x.fillStyle = col; x.beginPath(); for (const r of rings) { for (let i = 0; i < r.length; i += 2) x[i ? 'lineTo' : 'moveTo'](r[i], r[i + 1]); x.closePath(); } x.fill('evenodd'); };
+    x.fillStyle = '#2b2f31'; x.fillRect(x0, z0, x1 - x0, z1 - z0); map.ground.grass.forEach(p => poly(p, '#3f5a3c')); map.ground.ped.forEach(p => poly(p, '#5d5347'));
+    map.buildings.forEach(b => poly([b.p.flat()], '#434a4e')); map.ground.road.forEach(p => poly(p, '#b9c0c3'));
+    poly([[[-19, -11], [17, -10.5], [21, 1], [17, 10], [-19, 10]].flatMap(p => toWorld(...p))], '#e8a93a');
+    this.named = map.roads.filter(r => r.n); this.mm = $('#mini'); this.mx = this.mm.getContext('2d'); this.g = $('#gauge').getContext('2d'); this.t = 0; this.shown = '';
+  }
+  update(dt, car, traffic) {
+    const kmh = Math.abs(car.speed) * 3.6; $('#speed').textContent = Math.round(kmh); $('#gear').textContent = car.reverse ? 'R' : kmh < 0.5 && car.thr < 0.02 ? 'N' : 'D' + car.gear;
+    const g = this.g, a0 = Math.PI * 0.75, sweep = Math.PI * 1.5; g.clearRect(0, 0, 400, 400); g.lineCap = 'round'; g.lineWidth = 10; const ring = (r, a, b, col) => { g.strokeStyle = col; g.beginPath(); g.arc(200, 200, r, a, b); g.stroke(); };
+    ring(170, a0, a0 + sweep, 'rgba(255,255,255,.14)'); ring(170, a0 + sweep * 0.9, a0 + sweep, 'rgba(214,69,51,.75)'); ring(170, a0, a0 + sweep * Math.min(1, Math.max(0.01, car.rpm / 6500)), '#f2f2ee');
+    g.fillStyle = 'rgba(255,255,255,.6)'; g.font = '600 18px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (let i = 0; i <= 6; i++) { const a = a0 + (sweep * i * 1000) / 6500; g.fillText(i, 200 + Math.cos(a) * 143, 200 + Math.sin(a) * 143); }
+    // heading-up minimap
+    const m = this.mx, S = 360, z = 1.25, K = this.K, [x0, z0] = this.map.bounds; m.setTransform(1, 0, 0, 1, 0, 0); m.fillStyle = '#23272a'; m.fillRect(0, 0, S, S); m.translate(S / 2, S * 0.62); m.rotate(-car.psi - Math.PI / 2); m.scale(z, z); m.translate(-car.x, -car.z);
+    m.drawImage(this.base, x0, z0, this.base.width / K, this.base.height / K); m.fillStyle = '#7fb4ff'; for (const c of traffic.cars) { m.beginPath(); m.arc(c.x, c.z, 2.4, 0, 7); m.fill(); }
+    m.setTransform(1, 0, 0, 1, S / 2, S * 0.62); m.fillStyle = '#e33b2e'; m.strokeStyle = '#fff'; m.lineWidth = 3; m.beginPath(); m.moveTo(0, -14); m.lineTo(10, 11); m.lineTo(0, 5); m.lineTo(-10, 11); m.closePath(); m.fill(); m.stroke();
+    if ((this.t -= dt) < 0) { this.t = 0.4; let best = 18, n = ''; const inGate = Math.hypot(car.x, car.z) < 24;
+      for (const r of this.named) for (let i = 1; i < r.p.length; i++) { const [a, b] = [r.p[i - 1], r.p[i]], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.min(1, Math.max(0, ((car.x - a[0]) * dx + (car.z - a[1]) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(a[0] + dx * t - car.x, a[1] + dz * t - car.z); if (d < best) { best = d; n = r.n; } }
+      if (inGate) n = 'Porta Nigra'; if (n && n !== this.shown) { this.shown = n; $('#street').textContent = n; } }
+  }
+  toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => t.classList.remove('on'), 1600); }
+}
