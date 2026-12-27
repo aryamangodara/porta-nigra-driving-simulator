@@ -1,6 +1,6 @@
 {
   "name": "porta-nigra-driving-simulator",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Browser driving simulator around the Porta Nigra in Trier, Germany",
   "scripts": {
     "dev": "vite",
@@ -21,5 +21,15 @@
     "prettier": "^3.10.3",
     "vite": "^8.4.6"
   },
-  "private": true
+  "private": true,
+  "author": "Aryaman Godara (https://github.com/aryamangodara)",
+  "license": "SEE LICENSE IN LICENSE",
+  "homepage": "https://aryamangodara.github.io/porta-nigra-driving-simulator/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aryamangodara/porta-nigra-driving-simulator.git"
+  },
+  "bugs": {
+    "url": "https://github.com/aryamangodara/porta-nigra-driving-simulator/issues"
+  }
 }

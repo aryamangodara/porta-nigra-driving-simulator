@@ -1,8 +1,18 @@
 # Porta Nigra Drive
 
+[![Deploy](https://github.com/aryamangodara/porta-nigra-driving-simulator/actions/workflows/deploy.yml/badge.svg)](https://github.com/aryamangodara/porta-nigra-driving-simulator/actions/workflows/deploy.yml)
+
+Created by **[Aryaman Godara](https://github.com/aryamangodara)**.
+
 A browser driving simulator set in Trier, Germany, around the Roman Porta Nigra, the Hauptmarkt, the cathedral and the Hauptbahnhof. Built with Three.js; no game engine and no image or model files.
 
 **Play it:** https://aryamangodara.github.io/porta-nigra-driving-simulator/
+
+![The Porta Nigra from the city side](docs/images/porta-nigra.jpg)
+
+| Hauptmarkt | Trier Cathedral | Porta Nigra at night |
+| --- | --- | --- |
+| ![Hauptmarkt with the fountain and market stalls](docs/images/hauptmarkt.jpg) | ![Cathedral square](docs/images/dom.jpg) | ![The gate floodlit at night](docs/images/night.jpg) |
 
 ## Run
 
@@ -81,8 +91,12 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 
 `npm run format` formats the code with Prettier; `npm run check` only reports. Run `npm run format` and `npm test` before committing.
 
-## Data licence
+## Project documents
 
-`public/data/map.json` is derived from OpenStreetMap, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
+[Architecture](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-`public/data/terrain.bin` is derived from elevation data © [GeoBasis-DE / LVermGeoRP](https://lvermgeo.rlp.de/), [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), obtained via [Mapterhorn](https://mapterhorn.com/attribution) and modified (resampled, smoothed, levelled under landmarks).
+## Licence
+
+© 2026 Aryaman Godara. All rights reserved. You can read the code and play the game, but not reuse or republish it without permission; see [LICENSE](LICENSE).
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) ([ODbL](https://opendatacommons.org/licenses/odbl/1-0/)). Terrain © [GeoBasis-DE / LVermGeoRP](https://lvermgeo.rlp.de/) ([dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)), modified. Details are in the [third-party notices](THIRD_PARTY_NOTICES.md).

@@ -1,0 +1,24 @@
+Porta Nigra Drive
+Copyright (c) 2026 Aryaman Godara. All rights reserved.
+
+The source code, design, 3D models, textures, sounds, text and images in this
+repository ("the Work") belong to Aryaman Godara.
+
+You may:
+  - view the source code on GitHub, and fork it there as GitHub's Terms of
+    Service allow;
+  - play the game on the website published by the author;
+  - run an unmodified copy on your own computer for private, non-commercial
+    evaluation.
+
+Without prior written permission from the author you may not copy, modify,
+publish, distribute, host, sublicense or sell the Work or any part of it, use
+it in another product, or present it as your own.
+
+Third-party components and data are not covered by this licence. They keep
+their own licences, which are listed in THIRD_PARTY_NOTICES.md. In particular,
+public/data/map.json is available under the Open Database License.
+
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+TO THE EXTENT PERMITTED BY LAW, THE AUTHOR IS NOT LIABLE FOR ANY CLAIM, DAMAGES
+OR OTHER LIABILITY ARISING FROM THE WORK OR ITS USE.
