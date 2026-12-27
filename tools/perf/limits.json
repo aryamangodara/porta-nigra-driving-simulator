@@ -1,0 +1,10 @@
+{
+  "minFps": 55,
+  "maxSlowFrameMs": 34,
+  "maxFreezeMs": 120,
+  "maxGpuMs": 16,
+  "maxTriangles": 7800000,
+  "maxDrawCalls": 1200,
+  "maxLateShaders": 4,
+  "maxShirtChanges": 0
+}

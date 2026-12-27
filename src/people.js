@@ -1,6 +1,8 @@
 // Passers-by around the player, plus pavement cafes. People step or jump out of the way of the car.
 // They are moved on the GPU with clips from Quaternius' Universal Animation Library (CC0).
 import * as THREE from 'three';
+import { weldGeometry } from './weld.js';
+import { crosses, detour, inCar, pushOut } from './avoid.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Parts } from './parts.js';
 import { KERB } from './city.js';
@@ -35,7 +37,7 @@ const row = (clip, phase) => A.clips[clip].first + (phase - Math.floor(phase)) *
 /** About 1.8 m tall. Every part hangs on one bone. aCol: 0 skin, 1 top, 2 legs, 3 hair or cap, 4 shoes. */
 export function body(cap = false) {
   const out = [],
-    n = LOW ? 6 : 10,
+    n = LOW ? 6 : 8,
     { thigh, shin, upperArm, forearm } = A.size,
     add = (bone, g, col) => {
       if (g.index) g = g.toNonIndexed();
@@ -119,7 +121,9 @@ export function body(cap = false) {
     shoe.computeVertexNormals();
     upright(`foot.${s}`, shoe, 4);
   }
-  return mergeGeometries(out);
+  const g = mergeGeometries(out);
+  weldGeometry(g, THREE.BufferAttribute);
+  return g;
 }
 
 /** iPose: row of clip A, row of clip B, blend between them, 1 when an umbrella is held up. */
@@ -161,27 +165,40 @@ const lin = (c) => {
   const k = new THREE.Color(c);
   return [k.r, k.g, k.b];
 };
-export function crowd(scene, geo, mat, n, r) {
+function crowd(scene, geo, mat, n, r) {
   const g = geo.clone(),
     m = new THREE.InstancedMesh(g, mat, Math.max(1, n)),
     pose = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, n) * 4), 4);
   g.setAttribute('iPose', pose);
   pose.setUsage(THREE.DynamicDrawUsage);
+  const look = {}, // clothes by person; the drawing slots change hands as people come and go
+    who = new Int32Array(Math.max(1, n)).fill(-1);
   for (const [k, list] of [
     ['iSkin', SKIN],
     ['iTop', TOP],
     ['iLeg', LEG],
     ['iHair', HAIR],
   ]) {
-    const a = new Float32Array(Math.max(1, n) * 3);
-    for (let i = 0; i < n; i++) a.set(lin(list[Math.floor(r() ** (k === 'iSkin' ? 1.7 : 1) * list.length)]), i * 3);
-    g.setAttribute(k, new THREE.InstancedBufferAttribute(a, 3));
+    look[k] = Array.from({ length: n }, () => lin(list[Math.floor(r() ** (k === 'iSkin' ? 1.7 : 1) * list.length)]));
+    const a = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, n) * 3), 3);
+    a.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute(k, a);
   }
+  /** Draws person i in a slot. Returns true when somebody else was there before. */
+  const wear = (slot, i) => {
+    if (who[slot] === i) return false;
+    who[slot] = i;
+    for (const k in look) {
+      g.attributes[k].array.set(look[k][i], slot * 3);
+      g.attributes[k].needsUpdate = true;
+    }
+    return true;
+  };
   m.castShadow = m.receiveShadow = true;
   m.customDepthMaterial = shadow;
   m.count = n;
   scene.add(m);
-  return { m, pose };
+  return { m, pose, look, wear };
 }
 
 export class People {
@@ -231,9 +248,10 @@ export class People {
     );
     this.umb.castShadow = true;
     this.umb.frustumCulled = false;
-    const c = new THREE.Color();
-    for (let i = 0; i < n; i++)
-      this.umb.setColorAt(i, c.set(pick(this.r, ['#1d1f24', '#7c2430', '#24466e', '#d2a63a', '#2c5a44'])));
+    this.umbCol = this.list.map(
+      () => new THREE.Color(pick(this.r, ['#1d1f24', '#7c2430', '#24466e', '#d2a63a', '#2c5a44'])),
+    );
+    this.umbCol.forEach((c, i) => this.umb.setColorAt(i, c));
     scene.add(this.umb);
     this.geo = geo;
     this.mat = mat;
@@ -241,13 +259,15 @@ export class People {
   }
   free(x, z, rad = 0.4) {
     const s = this.surf(x, z);
-    if (s !== 2 && s !== 3) return false;
+    if ((s !== 2 && s !== 3) || this.closed?.(x, z)) return false;
+    if (this.car && inCar(this.car, x, z, 0.1)) return false;
     let ok = true;
     this.col.query(x, z, rad, () => (ok = false));
     return ok;
   }
   goal(p, spread = 1.1) {
     // a straight, unobstructed stretch, roughly onwards
+    p.then = null;
     for (let k = 0; k < 7; k++) {
       const a = p.a + (this.r() - 0.5) * 2 * (spread + k * 0.35),
         L = 5 + this.r() * 16,
@@ -297,6 +317,7 @@ export class People {
       uz = V > 0.5 ? car.vz / V : 0,
       first = this.fresh !== false;
     this.fresh = false;
+    this.car = car;
     if (first) for (const p of this.list) p.on = false;
     let n = 0;
     const want = Math.round(this.max * share);
@@ -324,7 +345,7 @@ export class People {
           z = p.z + Math.sin(p.da) * v * dt;
         let hit = false;
         this.col.query(x, z, 0.3, () => (hit = true));
-        if (!hit) {
+        if (!hit && !this.closed?.(x, z)) {
           p.x = x;
           p.z = z;
         }
@@ -337,7 +358,18 @@ export class People {
         const gx = p.tx - p.x,
           gz = p.tz - p.z,
           g = Math.hypot(gx, gz);
-        if (g < 0.4) {
+        if (V < 3 && Math.hypot(dx, dz) < 9 && crosses(car, p.x, p.z, p.tx, p.tz)) {
+          // the car stands in the way: round the nearest corner, then on to the old goal
+          const end = p.then ?? [p.tx, p.tz],
+            c = inCar(car, ...end) ? null : detour(car, p.x, p.z, ...end, (x, z) => this.free(x, z, 0.3));
+          if (c) {
+            [p.tx, p.tz] = c;
+            p.then = end;
+          } else this.goal(p, 3);
+        } else if (g < 0.4 && p.then) {
+          [p.tx, p.tz] = p.then;
+          p.then = null;
+        } else if (g < 0.4) {
           if (this.r() < 0.12) p.wait = 3 + this.r() * 9;
           this.goal(p);
         } else {
@@ -351,14 +383,8 @@ export class People {
         }
       }
       // never under the wheels: keep everyone outside the car's outline
-      const [c, s] = car.fwd,
-        lx = (p.x - car.x) * c + (p.z - car.z) * s,
-        lz = -(p.x - car.x) * s + (p.z - car.z) * c;
-      if (Math.abs(lx) < 2.55 && Math.abs(lz) < 1.25) {
-        const k = lz >= 0 ? 1.25 : -1.25;
-        p.x = car.x + lx * c - k * s;
-        p.z = car.z + lx * s + k * c;
-      }
+      const out = pushOut(car, p.x, p.z);
+      if (out) [p.x, p.z] = out;
       p.st += ((v > 0 ? 1 : 0) - p.st) * Math.min(1, dt * 7);
       p.run += ((v > 2 ? 1 : 0) - p.run) * Math.min(1, dt * 14);
       const gait = A.clips[p.gait];
@@ -367,6 +393,12 @@ export class People {
       const o = this.o,
         sf = this.surf(p.x, p.z);
       p.road = sf === 1;
+      // well behind the camera: they walk on but are not drawn
+      if (this.eye && (p.x - this.eye.x) * this.dir.x + (p.z - this.eye.z) * this.dir.z < -14) return;
+      if (this.wear(n, i)) {
+        this.umb.setColorAt(n, this.umbCol[i]);
+        this.umb.instanceColor.needsUpdate = true;
+      }
       o.position.set(p.x, sf === 1 || sf === 5 ? 0 : KERB, p.z);
       o.rotation.set(0, -p.a, 0);
       o.scale.setScalar(this.eye && Math.hypot(p.x - this.eye.x, p.z - this.eye.z) < 1.9 ? 0.001 : p.h); // never right in front of the lens
@@ -469,26 +501,46 @@ export function buildCafes(scene, map, surf, solid) {
   }
   return { poles, seats, tables: done.length };
 }
+/** People who stay in one place, drawn only near the camera. Returns { look, update(x, z, poseOf) }. */
+export function settle(scene, geo, mat, places, r) {
+  const { m, pose, look, wear } = crowd(scene, geo, mat, places.length, r),
+    o = new THREE.Object3D(),
+    at = places.map(([x, y, z, a]) => {
+      o.position.set(x, y, z);
+      o.rotation.set(0, a, 0);
+      o.updateMatrix();
+      return o.matrix.clone();
+    });
+  m.frustumCulled = false;
+  return {
+    look,
+    update(x, z, poseOf) {
+      let n = 0;
+      places.forEach((p, i) => {
+        if (Math.hypot(p[0] - x, p[2] - z) > (LOW ? 60 : 95)) return;
+        wear(n, i);
+        m.setMatrixAt(n, at[i]);
+        pose.array.set(poseOf(i), n++ * 4);
+      });
+      m.count = n;
+      m.visible = n > 0;
+      m.instanceMatrix.needsUpdate = pose.needsUpdate = true;
+    },
+  };
+}
 /** Guests on the cafe chairs. Returns update(dt). */
 export function seat(people, seats) {
   const r = rng(17),
-    { m, pose } = crowd(people.scene, people.geo, people.mat, seats.length, r),
-    o = new THREE.Object3D(),
-    guests = seats.map(() => ({ clip: r() < 0.55 ? 'sitTalk' : 'sit', phase: r() }));
-  seats.forEach(([x, z, a], i) => {
-    o.position.set(x + Math.cos(a) * 0.3, KERB, z + Math.sin(a) * 0.3); // the clip sits behind its origin
-    o.rotation.set(0, -a, 0);
-    o.updateMatrix();
-    m.setMatrixAt(i, o.matrix);
-  });
-  m.computeBoundingSphere();
+    guests = seats.map(() => ({ clip: r() < 0.55 ? 'sitTalk' : 'sit', phase: r() })),
+    // the clip sits behind its origin
+    places = seats.map(([x, z, a]) => [x + Math.cos(a) * 0.3, KERB, z + Math.sin(a) * 0.3, -a]),
+    group = settle(people.scene, people.geo, people.mat, places, r);
   return (dt) => {
-    guests.forEach((g, i) => {
-      g.phase += dt / A.clips[g.clip].length;
-      const k = row(g.clip, g.phase);
-      pose.array.set([k, k, 0, 0], i * 4);
+    for (const g of guests) g.phase += dt / A.clips[g.clip].length;
+    group.update(people.eye.x, people.eye.z, (i) => {
+      const k = row(guests[i].clip, guests[i].phase);
+      return [k, k, 0, 0];
     });
-    pose.needsUpdate = true;
   };
 }
 /** Still, standing pose for people placed by other modules. */

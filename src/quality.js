@@ -10,6 +10,7 @@ export const LOW =
 export const Q = LOW
   ? {
       ratio: 1.25,
+      pixels: 1.1e6,
       minRatio: 0.6,
       samples: 2,
       shadow: 2048,
@@ -32,7 +33,8 @@ export const Q = LOW
       lights: 2,
     }
   : {
-      ratio: 2,
+      ratio: 1.5,
+      pixels: 1.4e6,
       minRatio: 0.75,
       samples: 4,
       shadow: 4096,

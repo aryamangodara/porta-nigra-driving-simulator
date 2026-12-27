@@ -5,7 +5,8 @@ import { LOW } from './quality.js';
 import { rng } from './util.js';
 import { rigid } from './terrain.js';
 const TILE = 48,
-  RANGE = LOW ? 85 : 190;
+  RANGE = LOW ? 85 : 115,
+  SHADOW = 40; // window frames further away cast no visible shadow
 
 /** Unit window: opening spans x -.5....5, y 0..1; scaled per instance. Colours multiply the instance tint. */
 const GEO = () => {
@@ -70,7 +71,9 @@ export function buildFacades(scene, wins) {
     cull: (x, z) => {
       for (const m of meshes) {
         const b = m.boundingSphere;
-        m.visible = Math.hypot(b.center.x - x, b.center.z - z) - b.radius < RANGE;
+        const d = Math.hypot(b.center.x - x, b.center.z - z) - b.radius;
+        m.visible = d < RANGE;
+        m.castShadow = !LOW && d < SHADOW;
       }
     },
   };

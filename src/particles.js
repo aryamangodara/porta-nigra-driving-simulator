@@ -64,7 +64,7 @@ export class Particles {
         g = surf(x, z),
         y = car.heave;
       if (car.slip > 0.4 && v > 3 && (g === 1 || g === 2 || g === 3) && wet < 0.3)
-        for (let i = this.rate('s' + o, dt, 46 * k * car.slip); i--;)
+        for (let i = this.rate('s' + o, dt, 46 * k * car.slip); i-- > 0;)
           this.emit(
             x + (R() - 0.5) * 0.3,
             y + 0.12,
@@ -82,7 +82,7 @@ export class Particles {
             0.55,
           );
       if ((g === 4 || g === 6 || g === 0) && v > 4 && wet < 0.3)
-        for (let i = this.rate('d' + o, dt, 26 * k * Math.min(1, v / 14)); i--;)
+        for (let i = this.rate('d' + o, dt, 26 * k * Math.min(1, v / 14)); i-- > 0;)
           this.emit(
             x,
             y + 0.1,
@@ -100,7 +100,7 @@ export class Particles {
             0.5,
           );
       if (wet > 0.25 && v > 6)
-        for (let i = this.rate('w' + o, dt, 60 * k * Math.min(1, v / 20) * wet); i--;)
+        for (let i = this.rate('w' + o, dt, 60 * k * Math.min(1, v / 20) * wet); i-- > 0;)
           this.emit(
             x,
             y + 0.15,
@@ -118,7 +118,7 @@ export class Particles {
             0.42,
           );
       if (car.boosting)
-        for (let i = this.rate('b' + o, dt, 50 * k); i--;)
+        for (let i = this.rate('b' + o, dt, 50 * k); i-- > 0;)
           this.emit(
             car.x - c * 2.1 - s * o * 0.7,
             y + 0.3,
@@ -157,7 +157,7 @@ export class Particles {
         );
     }
     if (rain < 0.1)
-      for (let i = this.rate('leaf', dt, 5 * k); i--;) {
+      for (let i = this.rate('leaf', dt, 5 * k); i-- > 0;) {
         const a = R() * 6.28,
           d = 6 + R() * 26;
         this.emit(

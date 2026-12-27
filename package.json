@@ -1,6 +1,6 @@
 {
   "name": "porta-nigra-driving-simulator",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Browser driving simulator around the Porta Nigra in Trier, Germany",
   "scripts": {
     "dev": "vite",
@@ -11,7 +11,8 @@
     "check": "prettier --check .",
     "map": "node tools/build-map.mjs",
     "terrain": "node tools/build-terrain.mjs",
-    "people": "node tools/build-people.mjs"
+    "people": "node tools/build-people.mjs",
+    "perf": "vite build --logLevel error && node tools/perf/run.mjs"
   },
   "type": "module",
   "dependencies": {

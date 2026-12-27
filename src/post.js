@@ -36,7 +36,9 @@ export function patchShaders() {
     float far1 = 0., far2 = 0., far3 = 0.;
     for (int i = 0; i < ${Q.probes}; i++) { vec2 o = vogelDiskSample(i, ${Q.probes}, phi) * radius * 7.; far1 += 1. - SHTAP(o, .0022); far2 += 1. - SHTAP(o, .0087); far3 += 1. - SHTAP(o, .026); }
     vec2 pen = radius * (1.1 + (far1 * .45 + far2 * .7 + far3 * 1.1) * ${(4 / Q.probes).toFixed(1)});
-    shadow = 0.; for (int i = 0; i < ${Q.shadowTaps}; i++) { vec2 o = vogelDiskSample(i, ${Q.shadowTaps}, phi) * pen; shadow += SHTAP(o, 0.); } shadow /= ${Q.shadowTaps}.;` +
+    // fully lit or deep in shadow: the probes already know, and most of the picture is one or the other
+    if (far1 + far2 + far3 < .001) shadow = 1.; else if (far1 + far2 + far3 > ${Q.probes * 3}. - .001) shadow = 0.; else {
+    shadow = 0.; for (int i = 0; i < ${Q.shadowTaps}; i++) { vec2 o = vogelDiskSample(i, ${Q.shadowTaps}, phi) * pen; shadow += SHTAP(o, 0.); } shadow /= ${Q.shadowTaps}.; }` +
     src.slice(b + 8);
 }
 
@@ -99,14 +101,14 @@ export class FxPass extends Pass {
       uniform float proj; uniform sampler2D tDiffuse; // r: occlusion, g: depth, b: light bounced from nearby surfaces, a: its warmth
       void main(){
         vec2 c = (floor(vUv / px) + .5) * px; // exact texel centres, or flat ground bands
-        vec3 p = vpos(c); float z = -p.z; if (z > 140.) { gl_FragColor = vec4(1., z, 0., .5); return; } vec3 gi = vec3(0.);
+        vec3 p = vpos(c); float z = -p.z; if (z > 90.) { gl_FragColor = vec4(1., z, 0., .5); return; } vec3 gi = vec3(0.);
         vec3 l = vpos(c - vec2(px.x, 0.)), r = vpos(c + vec2(px.x, 0.)), d = vpos(c - vec2(0., px.y)), u = vpos(c + vec2(0., px.y));
         vec3 dx = abs(l.z - p.z) < abs(r.z - p.z) ? p - l : r - p, dy = abs(d.z - p.z) < abs(u.z - p.z) ? p - d : u - p, n = normalize(cross(dx, dy));
         float R = 1.5, a = ign(gl_FragCoord.xy) * 6.2832, o = 0.; vec2 s = min(R * proj / z, .16) * vec2(px.x / px.y, 1.);
-        for (int i = 0; i < 9; i++) { float k = (float(i) + .5) / 9., t = a + float(i) * 2.39996; vec3 v = vpos(c + vec2(cos(t), sin(t)) * k * s) - p; float q = dot(v, v); float w = max(0., dot(v, n) - .012 - z * .0018) / (q + .02) * max(0., 1. - q / (R * R)); o += w;
+        for (int i = 0; i < 6; i++) { float k = (float(i) + .5) / 6., t = a + float(i) * 2.39996; vec3 v = vpos(c + vec2(cos(t), sin(t)) * k * s) - p; float q = dot(v, v); float w = max(0., dot(v, n) - .012 - z * .0018) / (q + .02) * max(0., 1. - q / (R * R)); o += w;
           vec2 far = c + vec2(cos(t + 1.), sin(t + 1.)) * k * s * 3.2; vec3 v2 = vpos(far) - p; float q2 = dot(v2, v2); gi += min(texture2D(tDiffuse, far).rgb, vec3(3.)) * max(0., dot(v2, n) * inversesqrt(q2 + .01) - .08) * max(0., 1. - q2 / (R * R * 14.)); }
-        gi /= 9.; o *= 1.556; float gl = max(gi.r, max(gi.g, gi.b));
-        gl_FragColor = vec4(mix(clamp(1. - o * .17, 0., 1.), 1., smoothstep(80., 140., z)), z, gl, .5 + .5 * (gi.r - gi.b) / (gl + 1e-4));
+        gi /= 6.; o *= 2.333; float gl = max(gi.r, max(gi.g, gi.b));
+        gl_FragColor = vec4(mix(clamp(1. - o * .17, 0., 1.), 1., smoothstep(55., 90., z)), z, gl, .5 + .5 * (gi.r - gi.b) / (gl + 1e-4));
       }`,
     });
     this.mat = new THREE.ShaderMaterial({
@@ -207,8 +209,8 @@ export class FxPass extends Pass {
     this.w = w;
     this.h = h;
     this.maskRT.setSize(w, h);
-    this.aoRT.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
-    this.volRT.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
+    this.aoRT.setSize(Math.ceil(w / 2.5), Math.ceil(h / 2.5));
+    this.volRT.setSize(Math.ceil(w / 2.5), Math.ceil(h / 2.5));
   }
   /** Call on camera cuts so one frame is not smeared across the map. */
   cut() {

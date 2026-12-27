@@ -54,7 +54,7 @@ Gamepads work too: left stick, triggers, A for handbrake, B for horn, X or RB fo
 - The Porta Nigra and its square, the Hauptmarkt with the Petrusbrunnen, the cathedral, the Liebfrauenkirche and the Hauptbahnhof are modelled by hand on their mapped outlines, with photos as reference. They are close, not survey-exact.
 - Facades, sign designs, parked cars, people, market stalls, lamps and the avenue trees are generated. The train, buses and taxis are generic.
 - Bollard positions are real. In the game all of them are retractable and open for any car.
-- Where the map ends, police roadblocks close the streets. Those are invented.
+- Where the map ends, police roadblocks close the streets, and only police stand behind them. Those are invented.
 
 ## Weather
 
@@ -90,6 +90,8 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 | `post.js`, `textures.js`, `weather.js`, `quality.js` | Post-processing; generated textures; weather; PC and phone settings |
 | `hud.js`, `panel.js`, `telemetry.js`, `audio.js` | Dials and map; tuning panel; logging; sound |
 | `parts.js`, `util.js` | Geometry and maths helpers |
+
+`npm run perf` is the speed test: it plays the built game in Google Chrome for about a minute and fails if it lags, freezes or gets too heavy. Close other tabs with the game first. Run it before every release.
 
 `npm run format` formats the code with Prettier; `npm run check` only reports. Run `npm run format` and `npm test` before committing.
 

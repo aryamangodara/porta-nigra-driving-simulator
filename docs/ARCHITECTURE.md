@@ -111,6 +111,8 @@ Always rebuild the terrain after the map, because the terrain is levelled under 
 ## Testing and debugging
 
 - `npm test` checks the physics, telemetry, tuning, easy mode and bollards without a browser.
-- In `npm run dev` only, `window.__game` exposes the running game, for example `__game.setTime(2)`, `__game.setWeather('rain', true)` or `__game.go(__game.SPOTS.DOM_SPAWN)`.
+- `npm run perf` (`tools/perf/`) plays the built game in headless Chrome: frame rate, slow frames and freezes on three self-driven trips; graphics time, triangles and draw calls in four places, looking four ways; shaders built after loading; clothes that change; people inside the car or behind the police. The limits are in `tools/perf/limits.json`. Raise one only on purpose. Times depend on the computer: the limits were set on an Apple M5.
+- What keeps the game fast: `weld.js` merges identical vertices after loading; every shader is built during loading, for day and night (a light that changes `visible` rebuilds all of them); the picture is limited to 60 per second and to `Q.pixels`; window frames and roadblocks cast shadows only near the camera; people are drawn only when they can be seen.
+- In `npm run dev`, or with `?perf` in the address, `window.__game` exposes the running game, for example `__game.setTime(2)`, `__game.setWeather('rain', true)` or `__game.go(__game.SPOTS.DOM_SPAWN)`.
 - Also in development, `window.__cam = [x, y, z, targetX, targetY, targetZ, fov]` gives a free camera; `null` returns to the car.
 - There are no automated visual tests. After changing rendering, look at the gate, the Hauptmarkt, the cathedral and the station by day, at night and in rain, on both tiers.

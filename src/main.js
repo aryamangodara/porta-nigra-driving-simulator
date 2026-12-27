@@ -15,6 +15,7 @@ import { buildDecals } from './decals.js';
 import { Particles } from './particles.js';
 import { Pigeons } from './pigeons.js';
 import { Assist } from './assist.js';
+import { weldGeometry } from './weld.js';
 import { buildBollards } from './bollards.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeTextures } from './textures.js';
@@ -72,8 +73,10 @@ let ratio = Math.min(devicePixelRatio, Q.ratio);
 const resize = () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(ratio);
-  composer.setPixelRatio(ratio);
+  // big windows get a coarser grid instead of more work
+  const k = Math.min(ratio, Math.sqrt(Q.pixels / (innerWidth * innerHeight)));
+  renderer.setPixelRatio(k);
+  composer.setPixelRatio(k);
   renderer.setSize(innerWidth, innerHeight);
   composer.setSize(innerWidth, innerHeight);
 };
@@ -169,7 +172,7 @@ const firstCol = new Colliders(
 await status('Opening the cafés…');
 const cafes = buildCafes(scene, map, surf, solid),
   decals = buildDecals(scene, map, surf, solid),
-  border = buildBorder(scene, map, surf);
+  border = buildBorder(scene, map, surf, solid);
 
 // ------------------------------------------------------------------ sky, sun, time of day
 const sky = new Sky();
@@ -423,8 +426,13 @@ const colliders = new Colliders(
   ],
 );
 const people = new People(scene, surf, colliders);
-const updateGuests = seat(people, cafes.seats);
+const updateGuests = seat(
+  people,
+  cafes.seats.filter(([x, z]) => !border.closed(x, z)),
+);
 people.eye = camera.position;
+people.closed = border.closed;
+people.dir = new THREE.Vector3(1, 0, 0);
 const particles = new Particles(scene),
   pigeons = new Pigeons(scene, [
     [FOUNTAIN[0] + 7, FOUNTAIN[1] - 3],
@@ -767,6 +775,9 @@ let warned = -9e3,
   acc = 0,
   sim = 0,
   slow = 0,
+  retry = 0,
+  began = 0,
+  patience = 3,
   frames = 0,
   ft = 0;
 let share = 1;
@@ -785,6 +796,7 @@ function advance(dt, inp) {
   props.updateSignals(sim);
   traffic.update(dt, car, people.list);
   sound.motor = bollards.update(dt, car, traffic.cars);
+  camera.getWorldDirection(people.dir);
   people.update(dt, car, share, rainAmt);
   updateGuests(dt);
   pigeons.update(dt, car, surf);
@@ -801,7 +813,7 @@ function advance(dt, inp) {
   station.update(dt, sim);
 }
 function frame(now) {
-  const raw = (now - last) / 1000,
+  const raw = Math.max(0, (now - last) / 1000), // never backwards
     dt = Math.min(0.05, raw);
   last = now;
   inDt = dt;
@@ -906,12 +918,13 @@ function frame(now) {
   }
   composer.render();
   // adaptive resolution keeps slower GPUs playable
+  if (!playing) began = now; // loading and the menu say nothing about the speed of the game
   frames++;
   ft += raw;
   if (ft > 2) {
     const fps = frames / ft;
     window.__fps = fps;
-    if (document.visibilityState === 'visible' && !settled && ++slow > 1) {
+    if (document.visibilityState === 'visible' && playing && now - began > 4000 && !settled && ++slow > 1) {
       slow = 0;
       if (tried && fps < tried * 1.12) {
         ratio = best;
@@ -927,6 +940,13 @@ function frame(now) {
         bloom.enabled = false;
         fx.blur = 0;
       }
+    }
+    // look again later when a busier street turns out slower than the start
+    retry = settled && fps < 48 && ratio > Q.minRatio ? retry + 1 : 0;
+    if (retry > patience) {
+      settled = false;
+      tried = retry = slow = 0;
+      patience *= 2;
     }
     frames = ft = 0;
   }
@@ -954,15 +974,47 @@ function haze(nt) {
 }
 fx.sun = sun;
 growBounds(scene);
+scene.traverse((o) => o.isMesh && weldGeometry(o.geometry, THREE.BufferAttribute));
 await status('Warming up the engine…');
-await renderer.compileAsync(scene, camera);
-composer.render();
+// Build every shader now, for day and for night: building one later would freeze the drive.
+{
+  const seen = [],
+    lights = [...near, ...flood];
+  renderer.domElement.style.visibility = 'hidden';
+  scene.traverse((o) => {
+    if (!o.isMesh && !o.isLine && !o.isPoints) return;
+    seen.push([o, o.visible, o.frustumCulled]);
+    o.visible = true;
+    o.frustumCulled = false;
+  });
+  const nt = uniforms.uNight.value > 0.1;
+  for (const on of [!nt, nt]) {
+    for (const l of lights) l.visible = on;
+    await renderer.compileAsync(scene, camera);
+    composer.render();
+    await new Promise((r) => setTimeout(r));
+  }
+  renderer.domElement.style.visibility = '';
+  for (const [o, v, f] of seen) {
+    o.visible = v;
+    o.frustumCulled = f;
+  }
+}
 $('#loading').remove();
 for (const b of document.querySelectorAll('.go button')) b.hidden = false;
 $('#start').focus();
-renderer.setAnimationLoop(frame);
-if (import.meta.env.DEV)
+// 60 pictures a second are plenty: a 120 Hz screen would only make the computer hot
+let due = 0;
+const loop = (now) => {
+  if (now < due - 3) return;
+  due = Math.max(due + 1000 / 60, now);
+  frame(now);
+};
+renderer.setAnimationLoop(loop);
+// for development and the speed test (npm run perf)
+if (import.meta.env.DEV || new URLSearchParams(location.search).has('perf'))
   window.__game = {
+    resume: () => renderer.setAnimationLoop(loop),
     height,
     people,
     bollards,

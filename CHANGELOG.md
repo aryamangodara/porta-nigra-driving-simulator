@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.0 (2026-12-27)
+
+### Added
+
+- Police cars and officers at every closed street, including pedestrian streets; nobody else is behind the barriers
+- Speed test: `npm run perf`
+
+### Fixed
+
+- Lag and heat: far less geometry and shading work, and at most 60 pictures a second
+- Freezes when something came into view for the first time and at nightfall
+- A rare endless loop in the particles that froze the game
+- People and umbrellas changed colour while driving
+- People walked into the standing car
+
 ## 1.2.0 (2026-12-27)
 
 ### Added
