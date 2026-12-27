@@ -194,6 +194,50 @@
       #menu a {
         color: inherit;
       }
+      #menu #open-privacy {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        padding: 6px 0;
+        text-decoration: underline;
+        text-shadow: inherit;
+        cursor: pointer;
+      }
+      #privacy {
+        box-sizing: border-box;
+        max-width: min(560px, calc(100vw - 32px));
+        max-height: calc(100dvh - 32px);
+        overflow: auto;
+        padding: 26px 28px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 10px;
+        background: #1a1611;
+        color: #ddd6c8;
+        font-size: 15px;
+        line-height: 1.55;
+        user-select: text;
+      }
+      #privacy::backdrop {
+        background: rgba(14, 12, 9, 0.6);
+      }
+      #privacy h2 {
+        margin: 0 0 10px;
+        font-size: 22px;
+        color: #fff;
+      }
+      #privacy a {
+        color: #f0b44c;
+      }
+      #privacy form button {
+        font: 600 16px system-ui;
+        color: #1a1611;
+        background: #f0b44c;
+        border: 0;
+        border-radius: 6px;
+        padding: 12px 24px;
+        cursor: pointer;
+      }
       #hud {
         opacity: 0;
         transition: opacity 0.8s;
@@ -793,9 +837,36 @@
         ><span><kbd>M</kbd>mute</span><span>Drag to look around</span>
       </div>
       <footer>
-        <small><span id="now"></span><br />© 2026 <a href="https://github.com/aryamangodara">Aryaman Godara</a></small>
+        <small
+          ><span id="now"></span><br />© 2026 <a href="https://github.com/aryamangodara">Aryaman Godara</a> ·
+          <button id="open-privacy">Privacy</button></small
+        >
       </footer>
     </div>
     <script type="module" src="/src/main.js"></script>
+    <dialog id="privacy" aria-labelledby="privacy-title">
+      <h2 id="privacy-title">Privacy</h2>
+      <p>
+        This game sets no cookies and shows no ads. To see how many people play, it counts three things with
+        <a href="https://www.goatcounter.com/help/privacy" target="_blank" rel="noopener">GoatCounter</a>: opening the
+        game, starting a drive and finishing it. With each it notes the kind of browser and device, the screen width,
+        the country or region, and the website that linked here. GoatCounter uses your IP address for up to eight hours
+        to avoid counting you twice, and does not save it.
+      </p>
+      <p>
+        The game is hosted by
+        <a
+          href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"
+          target="_blank"
+          rel="noopener"
+          >GitHub</a
+        >
+        and gets the weather in Trier from
+        <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener">Open-Meteo</a>. Both receive your IP
+        address, as any website does. Your own settings stay in your browser.
+      </p>
+      <p>Questions: <a href="https://github.com/aryamangodara">Aryaman Godara on GitHub</a></p>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
   </body>
 </html>

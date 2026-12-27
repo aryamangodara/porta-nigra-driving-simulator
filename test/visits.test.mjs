@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { countUrl, HOST, SITE } from '../src/visits.js';
+const live = { site: 'example', host: HOST, width: 1512 };
+
+test('counting: a visit, a start and a finish each have their own name', () => {
+  const [visit, start, finish] = ['visit', 'start', 'finish'].map((n) => new URL(countUrl(n, live)));
+  assert.equal(visit.origin + visit.pathname, 'https://example.goatcounter.com/count');
+  assert.deepEqual(
+    [visit, start, finish].map((u) => u.searchParams.get('p')),
+    ['/', 'start', 'finish'],
+  );
+  assert.deepEqual(
+    [visit, start, finish].map((u) => u.searchParams.get('e')),
+    [null, 'true', 'true'],
+  );
+});
+test('counting: only the published game counts', () => {
+  for (const not of [
+    { site: '' },
+    { host: 'localhost' },
+    { host: 'someone-else.github.io' },
+    { search: '?perf=1&mobile=0' },
+    { robot: true },
+    { framed: true },
+    { own: true },
+  ])
+    assert.equal(countUrl('visit', { ...live, ...not }), null, JSON.stringify(not));
+});
+test('counting: of the page before, only the site is sent', () => {
+  const from = (referrer) => new URL(countUrl('visit', { ...live, referrer })).searchParams.get('r');
+  assert.equal(from('https://example.org/private/page?user=1'), 'https://example.org');
+  assert.equal(from(`https://${HOST}/other`), null);
+  assert.equal(from(''), null);
+});
+test('counting: the site code is only the code, not the whole address', () => assert.match(SITE, /^[a-z0-9-]*$/));

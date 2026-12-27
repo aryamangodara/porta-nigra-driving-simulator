@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.4 (2026-12-27)
+
+### Added
+
+- Counts visits, starts and finishes with GoatCounter, without cookies
+- A privacy note on the start screen
+
 ## 1.8.3 (2026-12-27)
 
 ### Added

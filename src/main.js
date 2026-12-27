@@ -26,6 +26,7 @@ import {
 import { cutUp, Reach } from './cull.js';
 import { Arrival, BAY, guide } from './arrival.js';
 import { Finale } from './finale.js';
+import { count } from './visits.js';
 import { buildParking } from './parking.js';
 import { buildLandscape, cardGeometry, cardMaterial, treePicture } from './landscape.js';
 import { River } from './river.js';
@@ -702,11 +703,13 @@ const finish = () => {
   $('#toast').classList.remove('on');
   sound.cheer();
   finale.open(arrival);
+  count('finish');
 };
 const start = (at) => {
   if (playing) return;
   goTo(Array.isArray(at) ? at : SPAWN);
   arrival.start();
+  count('start');
   setTimeout(() => playing && hud.toast('Explore Trier and find the reserved parking spot', 4200), 1200);
   playing = true;
   $('#menu').classList.add('off');
@@ -733,7 +736,9 @@ $('#t-close').onclick = () => panel.toggle();
 $('#start').onclick = () => start();
 $('#start-hbf').onclick = () => start(STATION_SPAWN);
 $('#start-dom').onclick = () => start(DOM_SPAWN);
+$('#open-privacy').onclick = () => $('#privacy').showModal();
 addEventListener('keydown', (e) => {
+  if ($('#privacy').open) return;
   if (e.target.type === 'range' && e.code !== 'KeyG' && e.code !== 'Escape') return; // let the sliders have their arrow keys
   if (!playing && e.target.closest?.('button, a')) return; // the chosen button does its own thing
   if (finale.on) {
@@ -1341,6 +1346,7 @@ console.info(
 $('#loading').remove();
 $('#cover')?.classList.add('off');
 setTimeout(() => $('#cover')?.remove(), 1500);
+count('visit');
 for (const b of document.querySelectorAll('.go button')) b.hidden = false;
 $('#start').focus();
 // 60 pictures a second are plenty: a 120 Hz screen would only make the computer hot
