@@ -17,6 +17,9 @@ export const defaults = () => Object.fromEntries(Object.entries(SPEC).map(([k, v
 /** Defaults overlaid with saved values; anything unknown or out of range is dropped. */
 export function sanitize(saved) {
   const t = defaults();
-  for (const k in SPEC) { const v = saved?.[k]; if (typeof v === 'number' && v >= SPEC[k][1] && v <= SPEC[k][2]) t[k] = v; }
+  for (const k in SPEC) {
+    const v = saved?.[k];
+    if (typeof v === 'number' && v >= SPEC[k][1] && v <= SPEC[k][2]) t[k] = v;
+  }
   return t;
 }

@@ -1,6 +1,8 @@
 # Porta Nigra Drive
 
-A browser driving simulator set in Trier, Germany, from the Roman Porta Nigra to the Hauptbahnhof. Built with Three.js; no game engine and no image or model files.
+A browser driving simulator set in Trier, Germany, around the Roman Porta Nigra, the Hauptmarkt, the cathedral and the Hauptbahnhof. Built with Three.js; no game engine and no image or model files.
+
+**Play it:** https://aryamangodara.github.io/porta-nigra-driving-simulator/
 
 ## Run
 
@@ -24,21 +26,24 @@ Open the address it prints. `npm run build` writes a static site to `dist/`. Eve
 | N | Weather: clear, overcast, rain, thunderstorm, valley fog, light snow |
 | L / H | Headlights / horn |
 | R | Back to the nearest road |
-| J | Jump between the Porta Nigra and the Hauptbahnhof |
+| J | Next sight: Porta Nigra, Hauptmarkt, cathedral, Hauptbahnhof |
 | B | Motion blur on / off |
 | P / M | Pause / mute |
 | Mouse drag | Look around |
 
-On phones and tablets, on-screen controls appear: drag on the left to steer, pedals on the right, everything else under Menu. Mobile devices also get lighter graphics (`src/quality.js`); `?mobile=1` or `?mobile=0` in the address forces either mode.
+On phones and tablets the car drives itself forward in easy mode: tap an arrow to set off, steer with the two arrows, hold Brake to stop and keep holding to reverse. It slows for bends, walls and traffic. Menu > Controls switches to manual steering and pedals.
+
+PCs get the full graphics, phones a lighter version (`src/quality.js`). `?mobile=1` or `?mobile=0` in the address forces either.
 
 Gamepads work too: left stick, triggers, A for handbrake, B for horn, X or RB for boost.
 
 ## What is real and what is not
 
 - Streets, one-way directions, lanes, building footprints, storey counts, traffic lights and many trees come from OpenStreetMap (about 800 x 535 m drivable). So do shop names, walls, fences, benches, bus stops, tracks and platforms.
-- The Porta Nigra is modelled by hand on its mapped outline, with both gateways open to drive through.
-- The Hauptbahnhof is modelled by hand from photos of the 1953 building, on its mapped outline. The train, buses and taxis are generic.
-- Facades, sign designs, parked cars, lamps and the avenue trees are generated. The ground is flat.
+- Ground heights come from the state survey's laser scan, so the city side of the Porta Nigra lies lower than the road side.
+- The Porta Nigra and its square, the Hauptmarkt with the Petrusbrunnen, the cathedral, the Liebfrauenkirche and the Hauptbahnhof are modelled by hand on their mapped outlines, with photos as reference. They are close, not survey-exact.
+- Facades, sign designs, parked cars, people, market stalls, lamps and the avenue trees are generated. The train, buses and taxis are generic.
+- Where the map ends, police roadblocks close the streets. Those are invented.
 
 ## Weather
 
@@ -56,24 +61,28 @@ Telemetry is sampled 20 times a second (last ten minutes, exportable as CSV) and
 
 ## Code
 
-| File | Purpose |
+Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything larger. It covers conventions, the terrain system, rendering, adding landmarks and rebuilding the data.
+
+| Files in `src/` | Purpose |
 | --- | --- |
-| `src/porta.js` | The gate |
-| `src/city.js` | Ground, kerbs, markings, buildings |
-| `src/station.js` | Hauptbahnhof, tracks, platforms, train, buses |
-| `src/details.js` | Shop signs, walls, fences, street furniture, lane arrows |
-| `src/post.js` | Emissive bloom, ambient occlusion, puddle reflections (rain only), motion blur, soft shadows |
-| `src/weather.js` | Weather types, live lookup, rain and snow |
-| `src/quality.js`, `src/touch.js` | Mobile graphics settings, touch controls |
-| `src/props.js` | Trees, lamps, signals, parked cars |
-| `src/cars.js` | Car bodies and paint shader |
-| `src/physics.js` | Drift controller, suspension, collisions |
-| `src/tuning.js` | Handling variables and ranges |
-| `src/telemetry.js`, `src/panel.js` | Logging, tuning panel |
-| `src/traffic.js` | AI traffic |
-| `src/textures.js` | Procedural textures |
-| `tools/build-map.mjs` | Converts an Overpass export into `public/data/map.json` |
+| `main.js` | Start-up, input, camera, time of day, frame loop |
+| `city.js`, `facades.js`, `details.js`, `props.js` | Ground and buildings; window and shutter depth; shop signs, walls and benches; trees, lamps, signals and parked cars |
+| `porta.js`, `plaza.js` | The gate and its square |
+| `market.js`, `dom.js`, `station.js` | Hauptmarkt; cathedral and Liebfrauenkirche; Hauptbahnhof |
+| `border.js` | Police roadblocks at the edge of the map |
+| `terrain.js` | Ground heights |
+| `decals.js`, `particles.js`, `pigeons.js` | Road wear and poster columns; smoke, spray and sparks; birds |
+| `people.js`, `traffic.js` | Crowd and cafés; AI cars |
+| `cars.js`, `physics.js`, `tuning.js` | Car bodies; handling and collisions; handling variables |
+| `assist.js`, `touch.js` | Easy mode; on-screen controls |
+| `post.js`, `textures.js`, `weather.js`, `quality.js` | Post-processing; generated textures; weather; PC and phone settings |
+| `hud.js`, `panel.js`, `telemetry.js`, `audio.js` | Dials and map; tuning panel; logging; sound |
+| `parts.js`, `util.js` | Geometry and maths helpers |
+
+`npm run format` formats the code with Prettier; `npm run check` only reports. Run `npm run format` and `npm test` before committing.
 
 ## Data licence
 
 `public/data/map.json` is derived from OpenStreetMap, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
+
+`public/data/terrain.bin` is derived from elevation data © [GeoBasis-DE / LVermGeoRP](https://lvermgeo.rlp.de/), [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), obtained via [Mapterhorn](https://mapterhorn.com/attribution) and modified (resampled, smoothed, levelled under landmarks).

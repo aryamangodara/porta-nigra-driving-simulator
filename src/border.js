@@ -1,0 +1,276 @@
+// Where the mapped area ends the Trier police have closed the roads: patrol cars, barriers, officers, flashing blue lights.
+import * as THREE from 'three';
+import { Parts } from './parts.js';
+import { carGeometry, shellMaterial, MATS, SPECS } from './cars.js';
+import { body, material, crowd } from './people.js';
+import { height } from './terrain.js';
+import { KERB } from './city.js';
+import { rng } from './util.js';
+const TILE = 120;
+const canvas = (w, h, f) => {
+  const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  f(c.getContext('2d'));
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+};
+
+export function buildBorder(scene, map, surf) {
+  const [x0, z0, x1, z1] = map.bounds,
+    IN = 8.05,
+    r = rng(5),
+    o = new THREE.Object3D(),
+    blocks = [],
+    fence = [],
+    tiles = new Map();
+  const M = (x, y, z, a = 0) => {
+    o.position.set(x, y, z);
+    o.rotation.set(0, -a, 0);
+    o.updateMatrix();
+    return o.matrix.clone();
+  };
+  // every road leaving the area: centre, width, outward heading
+  const inn = (p) => p[0] > x0 + IN && p[0] < x1 - IN && p[1] > z0 + IN && p[1] < z1 - IN;
+  for (const q of map.roads) {
+    if (!q.nd || (q.k === 'service' && q.w < 3.4)) continue;
+    for (let i = 1; i < q.p.length; i++) {
+      let a = q.p[i - 1],
+        b = q.p[i];
+      if (inn(a) === inn(b)) continue;
+      if (!inn(a)) [a, b] = [b, a];
+      let lo = 0,
+        hi = 1;
+      for (let k = 0; k < 20; k++) {
+        const m = (lo + hi) / 2;
+        inn([a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m]) ? (lo = m) : (hi = m);
+      }
+      const x = a[0] + (b[0] - a[0]) * lo,
+        z = a[1] + (b[1] - a[1]) * lo,
+        near = blocks.find((k) => Math.hypot(k.x - x, k.z - z) < 11);
+      if (near) {
+        near.w = Math.max(near.w, q.w + 3);
+        continue;
+      }
+      const e = [
+        [x - x0, Math.PI],
+        [x1 - x, 0],
+        [z - z0, -Math.PI / 2],
+        [z1 - z, Math.PI / 2],
+      ].sort((p, s) => p[0] - s[0])[0];
+      blocks.push({ x, z, w: q.w, out: e[1], big: q.k.startsWith('secondary') || q.w > 6 });
+    }
+  }
+  // crowd-control barriers close every other gap in the ring
+  const side = (ax, az, bx, bz) => {
+    const L = Math.hypot(bx - ax, bz - az),
+      n = Math.floor(L / 2.3),
+      a = Math.atan2(bz - az, bx - ax);
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n,
+        x = ax + (bx - ax) * t,
+        z = az + (bz - az) * t;
+      if (surf(x, z) === 5) continue;
+      fence.push([x, z, a + (r() - 0.5) * 0.05]);
+    }
+  };
+  side(x0 + IN, z0 + IN, x1 - IN, z0 + IN);
+  side(x1 - IN, z0 + IN, x1 - IN, z1 - IN);
+  side(x1 - IN, z1 - IN, x0 + IN, z1 - IN);
+  side(x0 + IN, z1 - IN, x0 + IN, z0 + IN);
+  const F = new Parts();
+  for (const y of [0.22, 1.08]) F.rod([-1.1, y, 0], [1.1, y, 0], 0.022, '#c4c8ca');
+  for (const s of [-1.1, 1.1])
+    F.rod([s, 0.1, 0], [s, 1.08, 0], 0.024, '#c4c8ca')
+      .rod([s * 0.82, 0.02, -0.32], [s * 0.82, 0.02, 0.32], 0.022, '#9aa0a3')
+      .rod([s * 0.82, 0.02, 0], [s * 0.82, 0.24, 0], 0.022, '#9aa0a3');
+  for (let i = 1; i < 14; i++)
+    F.rod([-1.1 + i * 0.157, 0.22, 0], [-1.1 + i * 0.157, 1.08, 0], 0.009, '#b4b9bb', 0.009, 5);
+  const tile = (list, geo, mat, y) => {
+    const by = new Map();
+    for (const q of list) {
+      const k = Math.floor(q[0] / TILE) + ':' + Math.floor(q[1] / TILE);
+      (by.get(k) ?? by.set(k, []).get(k)).push(q);
+    }
+    for (const l of by.values()) {
+      const m = new THREE.InstancedMesh(geo, mat, l.length);
+      l.forEach((q, i) => m.setMatrixAt(i, M(q[0], y ?? (surf(q[0], q[1]) === 1 ? 0 : KERB), q[1], q[2])));
+      m.castShadow = m.receiveShadow = true;
+      m.computeBoundingSphere();
+      scene.add(m);
+    }
+  };
+  tile(fence, F.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.7 }));
+
+  // ---- the road blocks
+  const cars = [],
+    boards = [],
+    cops = [],
+    signs = [],
+    lights = [];
+  for (const b of blocks) {
+    const c = Math.cos(b.out),
+      s = Math.sin(b.out),
+      at = (f, k) => [b.x + c * f - s * k, b.z + s * f + c * k],
+      W = b.w / 2 + 0.6;
+    for (let k = -W + 1; k <= W - 0.6; k += 2.15) boards.push([...at(-0.3, k), b.out + Math.PI / 2]);
+    const n = b.big ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      const [x, z] = at(3.4 + i * 0.5, n === 1 ? 0 : (i ? 1 : -1) * Math.min(3, W * 0.55));
+      cars.push([x, z, b.out + Math.PI / 2 + (i ? 0.42 : -0.3) + (r() - 0.5) * 0.2]);
+      lights.push([x, z]);
+    }
+    signs.push([...at(-0.75, W * 0.1), b.out + Math.PI]);
+    for (const k of b.big ? [-W * 0.75, W * 0.8] : [W * 0.8])
+      cops.push([...at(0.75 + r() * 0.5, k), b.out + Math.PI + (r() - 0.5) * 0.7]);
+  }
+  const stripe = canvas(256, 64, (x) => {
+    x.fillStyle = '#f3f3f0';
+    x.fillRect(0, 0, 256, 64);
+    x.fillStyle = '#c8141d';
+    for (let i = -1; i < 5; i++) {
+      x.beginPath();
+      x.moveTo(i * 64, 64);
+      x.lineTo(i * 64 + 32, 64);
+      x.lineTo(i * 64 + 64, 0);
+      x.lineTo(i * 64 + 32, 0);
+      x.fill();
+    }
+  });
+  const board = new THREE.BoxGeometry(2.05, 0.25, 0.05).translate(0, 1, 0),
+    P = new Parts();
+  for (const k of [-0.8, 0.8]) P.box(0.05, 1, 0.05, k, 0.5, 0, '#8b9093').box(0.12, 0.06, 0.7, k, 0.05, 0, '#2b2d2f');
+  P.cyl(0.09, 0.09, 0.16, 0.75, 1.22, 0, '#ffb21a', 14).cyl(0.09, 0.09, 0.16, -0.75, 1.22, 0, '#ffb21a', 14);
+  tile(boards, board, new THREE.MeshStandardMaterial({ map: stripe, roughness: 0.45 }), 0);
+  tile(boards, P.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), 0);
+  const ban = canvas(256, 256, (x) => {
+      x.fillStyle = '#c8141d';
+      x.beginPath();
+      x.arc(128, 128, 126, 0, 7);
+      x.fill();
+      x.fillStyle = '#f6f6f3';
+      x.beginPath();
+      x.arc(128, 128, 92, 0, 7);
+      x.fill();
+    }),
+    txt = canvas(512, 160, (x) => {
+      x.fillStyle = '#f6f6f3';
+      x.fillRect(0, 0, 512, 160);
+      x.strokeStyle = '#111';
+      x.lineWidth = 8;
+      x.strokeRect(8, 8, 496, 144);
+      x.fillStyle = '#111';
+      x.font = '700 62px Arial';
+      x.textAlign = 'center';
+      x.textBaseline = 'middle';
+      x.fillText('Straße gesperrt', 256, 84, 460);
+    });
+  const face = (g) => g.rotateY(Math.PI / 2);
+  tile(
+    signs,
+    face(new THREE.CircleGeometry(0.42, 40)).translate(0.03, 2, 0),
+    new THREE.MeshStandardMaterial({ map: ban, roughness: 0.4 }),
+    0,
+  );
+  tile(
+    signs,
+    face(new THREE.PlaneGeometry(1.05, 0.33)).translate(0.03, 1.38, 0),
+    new THREE.MeshStandardMaterial({ map: txt, roughness: 0.4 }),
+    0,
+  );
+  {
+    const Q = new Parts();
+    Q.cyl(0.03, 0.03, 2.4, 0, 1.2, 0, '#8b9093').cyl(0.2, 0.24, 0.12, 0, 0.06, 0, '#333');
+    tile(
+      signs,
+      Q.geometry(),
+      new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.4, roughness: 0.5 }),
+      0,
+    );
+  }
+
+  // ---- patrol cars: silver estate, blue and neon-yellow bands, POLIZEI lettering, light bar
+  const S = SPECS.estate,
+    g = carGeometry('estate'),
+    shell = shellMaterial('estate', '#c3c7ca'),
+    L = new Parts(),
+    hw = S.W / 2 + 0.012;
+  shell.userData.lights.uHead.value = 1;
+  shell.userData.lights.uTail.value = 1;
+  const livery = canvas(1024, 128, (x) => {
+    x.fillStyle = '#0d3f94';
+    x.fillRect(0, 0, 1024, 128);
+    x.fillStyle = '#d7e600';
+    x.fillRect(0, 100, 1024, 28);
+    x.fillStyle = '#fff';
+    x.font = '800 84px Arial';
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillText('POLIZEI', 512, 52);
+  });
+  const side1 = [1, -1].map((k) =>
+      new THREE.PlaneGeometry(2.5, 0.3).rotateY(k > 0 ? 0 : Math.PI).translate(-0.1, 0.72, k * hw),
+    ),
+    top = 1.52,
+    bar = new THREE.BoxGeometry(0.22, 0.1, 0.48);
+  L.box(0.3, 0.05, 1.3, 0.05, top - 0.02, 0, '#1b1c1e').box(0.2, 0.1, 0.26, 0.05, top + 0.05, 0, '#dfe3e6');
+  const lm = new THREE.MeshStandardMaterial({ map: livery, roughness: 0.35 }),
+    blue = [0, 1].map(
+      () =>
+        new THREE.MeshStandardMaterial({ color: 0x0a2a9a, emissive: 0x1650ff, emissiveIntensity: 0, roughness: 0.2 }),
+    );
+  for (const [geo, mat] of [
+    [g.shell, shell],
+    [g.dark, MATS.dark],
+    [g.chrome, MATS.chrome],
+    ...side1.map((q) => [q, lm]),
+    [L.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 })],
+    [bar.clone().translate(0.05, top + 0.05, 0.4), blue[0]],
+    [bar.clone().translate(0.05, top + 0.05, -0.4), blue[1]],
+  ])
+    tile(cars, geo, mat, 0);
+
+  // ---- officers in dark blue with hi-vis vests and peaked caps
+  const cg = body(),
+    cm = material(),
+    { m: pm, pose } = crowd(scene, cg, cm, cops.length, r),
+    lin = (c) => {
+      const k = new THREE.Color(c);
+      return [k.r, k.g, k.b];
+    };
+  cops.forEach(([x, z, a], i) => {
+    pm.setMatrixAt(i, M(x, surf(x, z) === 1 ? 0 : KERB, z, a));
+    pose.array.set([1.4, 0.12, 0], i * 3);
+    pm.geometry.attributes.iTop.array.set(lin(i % 2 ? '#d9e021' : '#15233f'), i * 3);
+    pm.geometry.attributes.iLeg.array.set(lin('#141d33'), i * 3);
+  });
+  pm.computeBoundingSphere();
+  const C = new Parts();
+  C.cyl(0.15, 0.12, 0.09, 0, 1.79, 0, '#f0f0ee', 20)
+    .cyl(0.122, 0.122, 0.05, 0, 1.74, 0, '#15233f', 20)
+    .box(0.1, 0.015, 0.16, 0.13, 1.72, 0, '#0c0c0e');
+  tile(cops, C.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }));
+  const lamp = new THREE.PointLight(0x2a5cff, 0, 38, 1.5);
+  scene.add(lamp);
+  let near = null;
+  return {
+    blocks,
+    update(t, x, z, night) {
+      const a = (t * 1.9) % 1,
+        on = [a < 0.09 || (a > 0.16 && a < 0.25), (a > 0.5 && a < 0.59) || (a > 0.66 && a < 0.75)];
+      blue.forEach((m, i) => (m.emissiveIntensity = on[i] ? 16 : 0.15));
+      let d = 70;
+      near = null;
+      for (const l of lights) {
+        const q = Math.hypot(l[0] - x, l[1] - z);
+        if (q < d) {
+          d = q;
+          near = l;
+        }
+      }
+      lamp.intensity = near && (on[0] || on[1]) ? 60 + 240 * night : 0;
+      if (near) lamp.position.set(near[0], height(...near) + 2.2, near[1]);
+    },
+    dist: (x, z) => blocks.reduce((m, b) => Math.min(m, Math.hypot(b.x - x, b.z - z)), 1e9),
+  };
+}

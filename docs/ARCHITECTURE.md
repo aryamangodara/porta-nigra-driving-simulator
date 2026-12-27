@@ -1,0 +1,107 @@
+# Architecture
+
+How the game fits together and what to watch out for when changing it. For running and playing it, see the [README](../README.md).
+
+## Start-up and frame loop
+
+`src/main.js` is the only file that knows about everything. In order, it
+
+1. creates the renderer and post-processing chain,
+2. loads `public/data/map.json` and `public/data/terrain.bin`,
+3. builds the static scene (city, gate, squares, cathedral, station, details, police border),
+4. merges every builder's collision shapes into one `Colliders` grid,
+5. creates the moving things (car, traffic, people, pigeons, particles),
+6. runs `frame()`.
+
+`frame()` reads input, calls `advance(dt, input)` and then updates camera, lights, weather, HUD and post-processing. `advance()` steps physics at a fixed 120 Hz and everything else once per frame. It has no rendering in it, so it can be called in a loop to simulate minutes of driving quickly.
+
+## Conventions
+
+- **Units:** metres, seconds, radians. SI in physics.
+- **World axes:** origin at the Porta Nigra (49.759657 N, 6.644012 E), +x east, +z south, +y up. Heading `psi` is 0 facing +x and grows towards +z.
+- **Gate frame:** `porta.js` uses local `u` (along the gate) and `v` (towards the city). Convert with `toWorld(u, v)`.
+- **Surface codes** returned by `surf(x, z)`: 0 outside, 1 road, 2 cobbles, 3 pavement, 4 grass, 5 building, 6 yard. `physics.js` maps them to grip and drag.
+- **Kerb:** everything except the road is `KERB` (0.11 m) above it.
+- **Colliders:** walls are `[x0, z0, x1, z1]`, poles are `[x, z, radius]`.
+- **Randomness:** builders use the seeded `rng()` from `util.js`, so the city is the same on every load. Do not use `Math.random()` in a builder.
+
+## Builder contract
+
+A static part is a function `buildX(scene, …)` that adds its own meshes and returns what other code needs, using these names where they apply:
+
+| Field | Meaning |
+| --- | --- |
+| `colliders`, `poles` | Collision shapes, merged in `main.js` |
+| `setNight(k)` | Called on time-of-day changes, 0 day to 1 night |
+| `update(dt, …)` | Called every frame |
+| `cull(x, z)` | Called now and then to hide what is far from the camera |
+
+To add a landmark: write `src/<name>.js` with such a function, call it in `main.js` next to `buildDom`, add its colliders and poles to **both** lists there (`firstCol`, used to place cafés and decals, and `colliders`, used by the car), and add it to the `setNight` loop. If OpenStreetMap already has the building, put its id into `OWN` in `tools/build-map.mjs` and rebuild the map, so that the generic building is not drawn on top.
+
+## Terrain
+
+This is the part most likely to surprise you.
+
+The game is laid out and simulated on a **flat plan**. `terrain.js` patches the Three.js shader chunks so that the GPU lifts every vertex by the ground height below it. Consequences:
+
+- `loadTerrain()` must finish **before the first material is compiled**.
+- Long, thin geometry needs intermediate vertices, or it cuts through or floats over slopes. Ground is tessellated in `flatMesh()`.
+- Things that must stay level (buildings, the gate, the cathedral) add `height(x, z)` themselves and are marked with `rigid(root)`, which turns the lifting off.
+- Hand-written `ShaderMaterial`s are lifted only if they include the height function (see `particles.js`).
+- Lights and cameras are not meshes: add `height(x, z)` to their y.
+- `growBounds(scene)` runs once after building, because culling volumes are computed on the flat plan.
+- The upgrade risk is here: if a Three.js update changes `project_vertex` or `worldpos_vertex`, the console says "vertex shader changed, terrain off".
+
+The car does not climb geometry; `car.slope` only applies gravity along the slope.
+
+## Rendering
+
+`post.js` holds the custom passes. `patchShaders()` also changes Three.js shader chunks and must run before materials compile.
+
+- **Alpha channel is data, not opacity.** Opaque pixels write `1 + emission`, which drives bloom; below 1 means standing water. Blended materials work normally.
+- **Ambient occlusion pass** also gathers light bounced from nearby surfaces. This is screen-space only: things outside the picture bounce no light.
+- **Volumetric light** marches through the sun's shadow map at half resolution. `haze()` in `main.js` sets its density from time and weather.
+- **Colour grading** is `gradePass()`, applied after ACES tone mapping. The looks are the `LOOK`, `WET` and `SNOW` tables.
+- **Resolution** adapts at the start: below 50 fps it is lowered until that stops helping.
+
+## PC and phone
+
+`quality.js` is the only place for the split. `LOW` is true on phones and tablets, and `Q` has the settings for the current tier. Force either with `?mobile=1` or `?mobile=0`. Phones get no ambient occlusion, bounce light or volumetric light, and fewer people, decals and particles. Prefer a new field in `Q` over an `if (LOW)` elsewhere.
+
+## Driving, traffic and people
+
+- `physics.js` is a planar rigid body with four ray-cast spring and damper struts. It has no Three.js in it and is covered by tests.
+- `assist.js` is easy mode for phones. It outputs the same pedal and steering values as a keyboard would, so physics does not know about it. It also has no Three.js in it.
+- `traffic.js` follows the one-way street graph. Cars keep distance with the Intelligent Driver Model, obey signals, give way at uncontrolled junctions, stop for people and go round a blocked lane.
+- `people.js` keeps a fixed number of walkers around the player and moves them when they fall too far behind. The walk is coded in the vertex shader; it is not motion capture.
+
+## Data
+
+`public/data` holds generated files; do not edit them by hand. To rebuild both, you need `curl` and `dwebp` (from the WebP tools).
+
+```bash
+curl --data-urlencode data@tools/osm-query.overpassql https://overpass-api.de/api/interpreter -o osm.json
+```
+
+```bash
+npm run map -- osm.json public/data/map.json
+```
+
+The terrain needs the zoom 16 tiles that cover the map, each saved as `dem/16_<x>_<y>.webp` from `https://tiles.mapterhorn.com/16/<x>/<y>.webp` (x 33976 to 33977, y 22293 to 22295) and converted to PPM:
+
+```bash
+for f in dem/*.webp; do dwebp "$f" -ppm -o "${f%.webp}.ppm"; done
+```
+
+```bash
+npm run terrain -- dem public/data/map.json public/data/terrain.bin
+```
+
+Always rebuild the terrain after the map, because the terrain is levelled under the landmarks. To enlarge the drivable area, change `PLAY` and `BOUNDS` in `tools/build-map.mjs` and the box in the query, and fetch any extra tiles. The police roadblocks follow `PLAY` by themselves.
+
+## Testing and debugging
+
+- `npm test` checks the physics, telemetry, tuning and easy mode without a browser.
+- In `npm run dev` only, `window.__game` exposes the running game, for example `__game.setTime(2)`, `__game.setWeather('rain', true)` or `__game.go(__game.SPOTS.DOM_SPAWN)`.
+- Also in development, `window.__cam = [x, y, z, targetX, targetY, targetZ, fov]` gives a free camera; `null` returns to the car.
+- There are no automated visual tests. After changing rendering, look at the gate, the Hauptmarkt, the cathedral and the station by day, at night and in rain, on both tiers.

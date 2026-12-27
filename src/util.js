@@ -21,31 +21,53 @@ export function area(p) {
 export function inside(p, x, z) {
   let c = false;
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-    const [xi, zi] = p[i], [xj, zj] = p[j];
+    const [xi, zi] = p[i],
+      [xj, zj] = p[j];
     if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
   }
   return c;
 }
 /** Growable triangle soup with position / normal / uv / colour + one free vec2. */
 export class Soup {
-  constructor() { this.p = []; this.n = []; this.t = []; this.c = []; this.e = []; }
-  v(p, n, t, c, e = [0, 0]) {
-    this.p.push(p[0], p[1], p[2]); this.n.push(n[0], n[1], n[2]); this.t.push(t[0], t[1]); this.c.push(c[0], c[1], c[2]); this.e.push(e[0], e[1]);
+  constructor() {
+    this.p = [];
+    this.n = [];
+    this.t = [];
+    this.c = [];
+    this.e = [];
   }
-  tri(a, b, c, n, ta, tb, tc, col, e) { this.v(a, n, ta, col, e); this.v(b, n, tb, col, e); this.v(c, n, tc, col, e); }
+  v(p, n, t, c, e = [0, 0]) {
+    this.p.push(p[0], p[1], p[2]);
+    this.n.push(n[0], n[1], n[2]);
+    this.t.push(t[0], t[1]);
+    this.c.push(c[0], c[1], c[2]);
+    this.e.push(e[0], e[1]);
+  }
+  tri(a, b, c, n, ta, tb, tc, col, e) {
+    this.v(a, n, ta, col, e);
+    this.v(b, n, tb, col, e);
+    this.v(c, n, tc, col, e);
+  }
   /** Quad a,b,c,d counter-clockwise seen from outside. */
   quad(a, b, c, d, t, col, e, n = normal(a, b, c)) {
-    this.tri(a, b, c, n, t[0], t[1], t[2], col, e); this.tri(a, c, d, n, t[0], t[2], t[3], col, e);
+    this.tri(a, b, c, n, t[0], t[1], t[2], col, e);
+    this.tri(a, c, d, n, t[0], t[2], t[3], col, e);
   }
   build(THREE) {
-    const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n);
-    g.setAttribute('position', f(this.p, 3)); g.setAttribute('normal', f(this.n, 3)); g.setAttribute('uv', f(this.t, 2));
-    g.setAttribute('color', f(this.c, 3)); g.setAttribute('extra', f(this.e, 2));
+    const g = new THREE.BufferGeometry(),
+      f = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n);
+    g.setAttribute('position', f(this.p, 3));
+    g.setAttribute('normal', f(this.n, 3));
+    g.setAttribute('uv', f(this.t, 2));
+    g.setAttribute('color', f(this.c, 3));
+    g.setAttribute('extra', f(this.e, 2));
     return g;
   }
 }
 export function normal(a, b, c) {
-  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+    v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
   const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-  const l = Math.hypot(...n) || 1; return n.map(x => x / l);
+  const l = Math.hypot(...n) || 1;
+  return n.map((x) => x / l);
 }
