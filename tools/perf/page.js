@@ -64,8 +64,9 @@ export async function measure({ seconds, route, only }) {
           const top = m.geometry.attributes.iTop.array;
           m.getMatrixAt(n, M);
           const e = M.elements,
-            i = P.list.findIndex((p) => p.on && Math.abs(p.x - e[12]) < 1e-3 && Math.abs(p.z - e[14]) < 1e-3);
-          if (i < 0) continue;
+            here = (p) => p.on && Math.abs(p.x - e[12]) < 1e-3 && Math.abs(p.z - e[14]) < 1e-3,
+            i = P.list.findIndex(here);
+          if (i < 0 || i !== P.list.findLastIndex(here)) continue; // two on one spot cannot be told apart
           const c = top.slice(n * 3, n * 3 + 3).join();
           out.shirtChecks++;
           if (worn.has(i) && worn.get(i) !== c) out.shirtChanges++;

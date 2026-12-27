@@ -198,6 +198,7 @@ function crowd(scene, geo, mat, n, r) {
   };
   m.castShadow = m.receiveShadow = true;
   m.customDepthMaterial = shadow;
+  m.userData.moves = true;
   m.count = n;
   scene.add(m);
   return { m, pose, look, wear };
@@ -277,6 +278,7 @@ export class People {
       n,
     );
     this.umb.castShadow = true;
+    this.umb.userData.moves = true;
     this.umb.frustumCulled = false;
     this.umbCol = this.list.map(
       () => new THREE.Color(pick(this.r, ['#1d1f24', '#7c2430', '#24466e', '#d2a63a', '#2c5a44'])),

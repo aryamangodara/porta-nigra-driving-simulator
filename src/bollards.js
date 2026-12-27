@@ -14,6 +14,7 @@ export function buildBollards(scene, posts) {
     mesh = (geo, mat) => {
       const m = new THREE.InstancedMesh(geo, mat, posts.length);
       m.castShadow = m.receiveShadow = true;
+      m.userData.moves = true;
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       scene.add(m);
       return m;

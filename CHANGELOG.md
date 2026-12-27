@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.0 (2026-12-27)
+
+### Added
+
+- Station buses modelled on the real ones of Stadtwerke Trier: the silver Mercedes eCitaro, and an older red and white Citaro as a memory
+- Esc goes back to the main menu
+
+### Changed
+
+- Shadows of everything that stands still are drawn once and reused; only cars, people and other moving things are redrawn (about a tenth less graphics time)
+
 ## 1.4.0 (2026-12-27)
 
 ### Added

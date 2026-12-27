@@ -28,6 +28,7 @@ export class Pigeons {
       I = (g) => {
         const m = new THREE.InstancedMesh(g, mat, n);
         m.castShadow = true;
+        m.userData.moves = true;
         m.frustumCulled = false;
         scene.add(m);
         return m;

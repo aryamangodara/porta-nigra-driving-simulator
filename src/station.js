@@ -1,6 +1,7 @@
 // Trier Hauptbahnhof (1953 building), platforms, tracks, a regional train and the bus bays.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildBuses } from './bus.js';
 import { Soup, rng } from './util.js';
 import { snowCap } from './weather.js';
 import { flatMesh, groundMat, uniforms, KERB } from './city.js';
@@ -487,6 +488,7 @@ export function buildStation(scene, map, T) {
         false,
       );
     }
+    c.userData.moves = true;
     root.add(c);
     cars.push(c);
   }
@@ -539,65 +541,22 @@ export function buildStation(scene, map, T) {
   update(0, 0);
 
   // ------------------------------------------------------------ city buses in the bays
-  const busPaint = [0xd9dcde, 0xb3151d, 0x1f5fa8];
-  const bus = (x, z, h, col, line) => {
-    const c = new THREE.Group();
-    c.position.set(x, 0, z);
-    c.rotation.y = -h;
-    root.add(c);
-    mesh([box(11.9, 2.55, 2.5, 0, 1.68, 0)], std({ color: col, roughness: 0.35 }), c);
-    mesh([box(11.3, 0.25, 2.2, 0, 3.05, 0)], M.white, c);
-    mesh([box(11.2, 1.15, 2.54, 0, 2.1, 0), box(11.96, 1.35, 2.2, 0, 2, 0)], pane, c);
-    mesh(
-      [-3.9, 0.4, 4.7].map((q) => box(1.25, 2.2, 0.05, q, 1.5, 1.27)),
-      M.glass,
-      c,
-    );
-    mesh(
-      [-3.4, 3.1].flatMap((q) =>
-        [-1, 1].map((e) =>
-          new THREE.CylinderGeometry(0.48, 0.48, 0.3, 24).rotateX(Math.PI / 2).translate(q, 0.48, e * 1.13),
-        ),
-      ),
-      M.dark,
-      c,
-    );
-    mesh(
-      [-0.9, 0.9].map((q) => box(0.05, 0.16, 0.36, -5.97, 0.95, q)),
-      tail,
-      c,
-      false,
-    );
-    const t = canvasTex(256, 40, (k) => {
-        k.fillStyle = '#0a0a0a';
-        k.fillRect(0, 0, 256, 40);
-        k.fillStyle = '#ffb52e';
-        k.font = '700 30px monospace';
-        k.textBaseline = 'middle';
-        k.fillText(line, 8, 22, 240);
-      }),
-      f = mesh(
-        [new THREE.PlaneGeometry(1.9, 0.3)],
-        std({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 2 }),
-        c,
-        false,
-      );
-    f.position.set(5.99, 2.72, 0);
-    f.rotation.y = Math.PI / 2;
-    const C = Math.cos(h),
-      S = Math.sin(h),
-      K = [
-        [5.95, 1.25],
-        [5.95, -1.25],
-        [-5.95, -1.25],
-        [-5.95, 1.25],
-      ].map(([a, b]) => [x + C * a - S * b, z + S * a + C * b]);
-    K.forEach((q, i) => colliders.push([...q, ...K[(i + 1) % 4]]));
-  };
-  const bh = Math.atan2(0.86, -0.511);
-  bus(582.5, 232.2, bh, busPaint[1], '3 Porta Nigra');
-  bus(561.6, 238.3, bh, busPaint[0], '16 Universität');
-  bus(601.8, 222.6, bh + Math.PI, busPaint[2], '8 Trier-Süd');
+  const bh = Math.atan2(0.86, -0.511),
+    buses = buildBuses(root, [
+      { kind: 'silver', x: 582.5, z: 232.2, h: bh, line: '5', to: ['FEYEN, CASTELNAU', 'WEISMARK'], number: '101' },
+      { kind: 'red', x: 561.6, z: 238.3, h: bh, line: '3', to: ['PORTA NIGRA'], number: '105' },
+      {
+        kind: 'silver',
+        x: 601.8,
+        z: 222.6,
+        h: bh + Math.PI,
+        line: '86',
+        to: ['NELLS PARK', 'HERZOGENB.STR'],
+        number: '154',
+      },
+    ]);
+  colliders.push(...buses.colliders);
+  night.push(buses.setNight);
 
   root.traverse((m) => {
     if (m.isMesh && !m.isInstancedMesh) m.matrixWorldNeedsUpdate = true;

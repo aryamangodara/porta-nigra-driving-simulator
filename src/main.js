@@ -15,6 +15,7 @@ import { buildDecals } from './decals.js';
 import { Particles } from './particles.js';
 import { Pigeons } from './pigeons.js';
 import { Assist } from './assist.js';
+import { ShadowCache } from './shadows.js';
 import { Clouds } from './clouds.js';
 import { weldGeometry } from './weld.js';
 import { buildBollards } from './bollards.js';
@@ -596,13 +597,26 @@ const start = (at) => {
   snap = true;
   if (LOW) immersive();
 };
+/** Back to the start screen, with the car where a new drive begins. */
+const toMenu = () => {
+  playing = paused = false;
+  keys.clear();
+  touch.release();
+  go(SPAWN);
+  if (!panel.el.hidden) panel.toggle();
+  document.activeElement?.blur(); // or Enter would press the button of the last start again
+  $('#menu').classList.remove('off');
+  $('#hud').classList.remove('on');
+  sound.ctx?.suspend();
+};
 $('#t-close').onclick = () => panel.toggle();
 $('#start').onclick = () => start();
 $('#start-hbf').onclick = () => start(STATION_SPAWN);
 $('#start-mkt').onclick = () => start(MARKET_SPAWN);
 $('#start-dom').onclick = () => start(DOM_SPAWN);
 addEventListener('keydown', (e) => {
-  if (e.target.type === 'range' && e.code !== 'KeyG') return; // let the sliders have their arrow keys
+  if (e.target.type === 'range' && e.code !== 'KeyG' && e.code !== 'Escape') return; // let the sliders have their arrow keys
+  if (!playing && e.target.closest?.('button, a')) return; // the chosen button does its own thing
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   if (!playing) {
@@ -655,6 +669,7 @@ const actions = {
     paused = !paused;
     hud.toast(paused ? 'Paused' : 'Go');
   },
+  Escape: toMenu,
 };
 const touch = new Touch(actions, LOW);
 if (LOW) camMode = 1;
@@ -806,6 +821,7 @@ const H = 1 / 120,
   tmp = new THREE.Vector3(),
   rgt = new THREE.Vector3(),
   upv = new THREE.Vector3();
+let shadows = null; // set once everything is built
 function advance(dt, inp) {
   acc += dt;
   while (acc >= H) {
@@ -914,8 +930,9 @@ function frame(now) {
   const q = (2 * SR) / Q.shadow,
     a = Math.round(sunAt.dot(rgt) / q) * q,
     b = Math.round(sunAt.dot(upv) / q) * q,
-    e = sunAt.dot(sunDir);
-  sunAt.copy(rgt).multiplyScalar(a).addScaledVector(upv, b).addScaledVector(sunDir, e);
+    e = sunAt.dot(sunDir),
+    p = shadows ? shadows.hold(a, b, e, sunDir, 10) : { a, b, e };
+  sunAt.copy(rgt).multiplyScalar(p.a).addScaledVector(upv, p.b).addScaledVector(sunDir, p.e);
   sun.target.position.copy(sunAt);
   sun.position.copy(sunAt).addScaledVector(sunDir, 350);
   for (const l of [...near, ...flood]) l.visible = nt;
@@ -995,6 +1012,7 @@ function haze(nt) {
   }
 }
 fx.sun = sun;
+shadows = new ShadowCache(renderer, scene, sun);
 clouds.fill();
 growBounds(scene);
 scene.traverse((o) => o.isMesh && weldGeometry(o.geometry, THREE.BufferAttribute));
@@ -1022,6 +1040,7 @@ await status('Warming up the engine…');
     o.visible = v;
     o.frustumCulled = f;
   }
+  shadows.dirty = true;
 }
 // the first real picture is drawn before the loading picture fades away, so nothing dark shows in between
 frame(performance.now());
@@ -1042,6 +1061,7 @@ renderer.setAnimationLoop(loop);
 if (import.meta.env.DEV || new URLSearchParams(location.search).has('perf'))
   window.__game = {
     clouds,
+    shadows,
     resume: () => renderer.setAnimationLoop(loop),
     height,
     people,

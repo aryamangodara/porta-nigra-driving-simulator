@@ -39,6 +39,7 @@ Open the address it prints. `npm run build` writes a static site to `dist/`. Eve
 | J | Next sight: Porta Nigra, Hauptmarkt, cathedral, Hauptbahnhof |
 | B | Motion blur on / off |
 | P / M | Pause / mute |
+| Esc | Back to the main menu |
 | Mouse drag | Look around |
 
 On phones and tablets the car drives itself forward in easy mode: tap an arrow to set off, steer with the two arrows, hold Brake to stop and keep holding to reverse. It slows for bends, walls and traffic. Menu > Controls switches to manual steering and pedals.
@@ -83,7 +84,9 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 | `border.js` | Police roadblocks at the edge of the map |
 | `terrain.js` | Ground heights |
 | `decals.js`, `particles.js`, `pigeons.js` | Road wear and poster columns; smoke, spray and sparks; birds |
+| `bus.js` | City buses at the station |
 | `clouds.js` | Ray-marched clouds |
+| `shadows.js` | Reuses the shadows of everything that stands still |
 | `people.js`, `traffic.js` | Crowd and cafés; AI cars |
 | `cars.js`, `physics.js`, `tuning.js` | Car bodies; handling and collisions; handling variables |
 | `bollards.js`, `bollard-logic.js` | Retractable bollards: looks and lights; when they open |

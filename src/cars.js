@@ -477,6 +477,7 @@ export class Fleet {
       const m = new THREE.InstancedMesh(g[k], k === 'shell' ? SHELLS[type] : MATS[k], n);
       m.castShadow = true;
       m.receiveShadow = true;
+      m.userData.moves = true;
       m.frustumCulled = false;
       scene.add(m);
       return [k, m];
@@ -526,6 +527,7 @@ export function playerCar(color = '#8c1016') {
     root = new THREE.Group(),
     body = new THREE.Group();
   root.add(body);
+  root.userData.moves = true;
   const shell = shellMaterial(type, color),
     mats = { ...MATS, shell },
     lights = shell.userData.lights;
