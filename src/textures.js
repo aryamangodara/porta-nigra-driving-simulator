@@ -1,6 +1,7 @@
 // All textures are generated at load time - no image assets needed.
 import * as THREE from 'three';
 import { rng, clamp } from './util.js';
+import { Q } from './quality.js';
 
 /** Tileable fractal value noise, returned as a sampler over [0,1)^2. */
 function noise(seed, base = 4, oct = 5) {
@@ -35,15 +36,16 @@ function normalFrom(h, W, H, k) {
   }
   x.putImageData(im, 0, 0); return finish(c, false);
 }
-/** fn(u,v) -> [r,g,b (0..255), height] */
+/** fn(u,v) -> [r,g,b (0..255), height, roughness 0..1] */
 function surface(size, k, fn) {
-  const c = canvas(size), x = c.getContext('2d'), im = x.createImageData(size, size), d = im.data, h = new Float32Array(size * size);
+  if (size > Q.tex) { k *= Q.tex / size; size = Q.tex; }
+  const c = canvas(size), x = c.getContext('2d'), im = x.createImageData(size, size), d = im.data, h = new Float32Array(size * size), rc = canvas(size), rx = rc.getContext('2d'), ri = rx.createImageData(size, size);
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
     const q = fn(i / size, j / size), o = j * size + i;
-    d[o * 4] = q[0]; d[o * 4 + 1] = q[1]; d[o * 4 + 2] = q[2]; d[o * 4 + 3] = 255; h[o] = q[3];
+    d[o * 4] = q[0]; d[o * 4 + 1] = q[1]; d[o * 4 + 2] = q[2]; d[o * 4 + 3] = 255; h[o] = q[3]; ri.data[o * 4 + 1] = clamp(q[4] ?? 1, 0, 1) * 255; ri.data[o * 4 + 3] = 255;
   }
-  x.putImageData(im, 0, 0);
-  return { map: finish(c, true), normalMap: normalFrom(h, size, size, k) };
+  x.putImageData(im, 0, 0); rx.putImageData(ri, 0, 0);
+  return { map: finish(c, true), normalMap: normalFrom(h, size, size, k), roughnessMap: finish(rc, false) };
 }
 /** Rows of blocks: returns {edge 0..1, id} */
 function blocks(rows, cols, seed, gap, jitter = 0.5) {
@@ -59,12 +61,12 @@ function blocks(rows, cols, seed, gap, jitter = 0.5) {
 
 export function makeTextures() {
   const n1 = noise(11, 4, 6), n2 = noise(23, 16, 5), fine = noise(37, 128, 2), T = {};
-  const rgb = (r, g, b, k, h) => [r * k, g * k, b * k, h];
+  const rgb = (r, g, b, k, h, rough) => [r * k, g * k, b * k, h, rough];
 
-  T.asphalt = surface(512, 2.2, (u, v) => {
+  T.asphalt = surface(1024, 2.6, (u, v) => {
     const f = fine(u, v), s = f > 0.74 ? 1.14 : 1, big = n1(u, v);
     const crack = Math.abs(n2(u + 0.3, v) - 0.5) < 0.006 && big > 0.52 ? 0.6 : 1;
-    return rgb(88, 85, 80, (0.78 + f * 0.2 + big * 0.16) * s * crack, f + (crack < 1 ? -0.8 : 0));
+    return rgb(88, 85, 80, (0.78 + f * 0.2 + big * 0.16) * s * crack, f + (crack < 1 ? -0.8 : 0), crack < 1 ? 1 : 0.98 - (f > 0.6 ? 0.22 : 0.05) - big * 0.12);
   });
   const pv = blocks(8, 6, 5, 0.004);
   T.paving = surface(512, 3, (u, v) => {
@@ -72,14 +74,14 @@ export function makeTextures() {
     return rgb(166, 157, 143, (0.62 + 0.3 * e) * (0.88 + id * 0.16) * (0.82 + b * 0.24 + f * 0.1), e * 1.2 + f * 0.25);
   });
   const cb = blocks(14, 12, 9, 0.014, 0.3);
-  T.cobble = surface(512, 3, (u, v) => {
+  T.cobble = surface(1024, 5, (u, v) => {
     const w = (n2(u, v) - 0.5) * 0.02, [e, id] = cb((u + w + 1) % 1, (v + w + 1) % 1), f = fine(u, v), s = Math.sqrt(e);
-    return rgb(134, 122, 110, (0.42 + 0.5 * s) * (0.78 + id * 0.34) * (0.85 + f * 0.25), s * 2 + f * 0.3);
+    return rgb(134, 122, 110, (0.42 + 0.5 * s) * (0.78 + id * 0.34) * (0.85 + f * 0.25), s * 2 + f * 0.3, 1 - s * (0.3 + id * 0.14) + f * 0.06);
   });
   const sl = blocks(16, 16, 15, 0.0035, 0.2);
   T.slab = surface(512, 2, (u, v) => {
     const [e, id] = sl(u, v), f = fine(u, v), b = n1(u, v);
-    return rgb(150, 147, 141, (0.7 + 0.22 * e) * (0.92 + id * 0.1) * (0.8 + b * 0.25 + f * 0.12), e + f * 0.3);
+    return rgb(150, 147, 141, (0.7 + 0.22 * e) * (0.92 + id * 0.1) * (0.8 + b * 0.25 + f * 0.12), e + f * 0.3, 1 - e * (0.14 + id * 0.14));
   });
   T.grass = surface(512, 2.5, (u, v) => {
     const f = fine(u, v), b = n1(u, v), m = n2(u, v), k = 0.55 + f * 0.6 + b * 0.25;
@@ -94,12 +96,12 @@ export function makeTextures() {
     const [e, id] = st(u, v), f = fine(u, v), b = n1(u, v), m = n2(u, v);
     const soot = clamp((b - 0.42) * 3.2, 0, 1), chip = m > 0.66 ? 0.8 : 1;
     const k = (0.4 + 0.6 * e) * (0.72 + id * 0.5) * (0.78 + f * 0.4) * chip;
-    return [(128 - 66 * soot) * k, (110 - 56 * soot) * k, (86 - 40 * soot) * k, e * 2.4 + m * 1.6 + f * 0.5];
+    return [(128 - 66 * soot) * k, (110 - 56 * soot) * k, (86 - 40 * soot) * k, e * 2.4 + m * 1.6 + f * 0.5, 1 - e * 0.1 - soot * 0.12];
   });
   const rf = blocks(28, 18, 7, 0.0045, 0.1);
   T.roof = surface(512, 3, (u, v) => {
     const [e, id] = rf(u, v), f = fine(u, v), b = n1(u, v), fy = (v * 28) % 1;
-    return rgb(235, 235, 235, (0.55 + 0.3 * e) * (0.75 + id * 0.35) * (0.8 + b * 0.3) * (0.92 + f * 0.12), e * 0.8 + fy * 1.4);
+    return rgb(235, 235, 235, (0.55 + 0.3 * e) * (0.75 + id * 0.35) * (0.8 + b * 0.3) * (0.92 + f * 0.12), e * 0.8 + fy * 1.4, 0.95 - e * 0.2 - id * 0.15);
   });
   T.bark = surface(256, 3, (u, v) => {
     const m = n2(u * 1, (v * 0.25) % 1), f = fine(u, v), patch = n1(u, v) > 0.55 ? 1.35 : 1;
@@ -191,8 +193,6 @@ function facade(seed, kind) {
       box(x, y, 20, q, '#c9c3b8', NONE, 190); box(x + q - 20, y, 20, q, '#c9c3b8', NONE, 190); box(x, y, q, 20, '#d5d0c6', NONE, 200);
       const sign = ['#8d1f22', '#1c3a5e', '#23462f', '#e8e4da', '#2b2b2b', '#b98a2a', '#5b2a4a'][Math.floor(r() * 7)];
       box(x + 20, y + 22, q - 40, 34, sign, TRIM, 215);
-      const lt = sign === '#e8e4da' ? '#222' : '#f5efe2', word = ['BÄCKEREI', 'CAFÉ', 'MODE', 'BÜCHER', 'OPTIK', 'WEINHAUS', 'APOTHEKE', 'SCHUHE', 'EIS', 'UHREN', 'BLUMEN', 'FRISEUR', 'IMBISS', 'REISEN', 'PIZZERIA', 'SCHMUCK'][j * 4 + i];
-      c.fillStyle = lt; c.font = '600 25px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(word, x + q / 2, y + 40, q - 60);
       box(x + 24, y + 64, q - 48, q - 82, '#3a3a3a', TRIM, 90);
       pane(x + 30, y + 70, q - 60, q - 94, false);
       const g = c.createLinearGradient(0, y + 70, 0, y + q); g.addColorStop(0, 'rgba(255,214,150,.42)'); g.addColorStop(1, 'rgba(120,90,60,.2)');
@@ -220,5 +220,9 @@ function facade(seed, kind) {
     ci.data[o * 4] *= k; ci.data[o * 4 + 1] *= k; ci.data[o * 4 + 2] *= k; ht[o] = hi.data[o * 4] / 40 + g * 0.18;
   }
   c.putImageData(ci, 0, 0);
+  if (Q.facade < S) { // phones: draw at full size, keep a quarter of the memory
+    const F = Q.facade, k = S / F, half = c0 => { const d = canvas(F); d.getContext('2d').drawImage(c0, 0, 0, F, F); return d; }, h2 = new Float32Array(F * F); for (let j = 0; j < F; j++) for (let i = 0; i < F; i++) h2[j * F + i] = ht[j * k * S + i * k];
+    return { map: finish(half(C), true, 4), mask: finish(half(M), false, 4), normalMap: normalFrom(h2, F, F, 0.7) };
+  }
   return { map: finish(C, true), mask: finish(M, false), normalMap: normalFrom(ht, S, S, 1.1) };
 }

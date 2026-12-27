@@ -6,7 +6,9 @@ import C from 'clipper-lib';
 
 const LAT0 = 49.759657, LON0 = 6.644012;
 const KX = 111320 * Math.cos((LAT0 * Math.PI) / 180), KZ = 111200;
-const BOUNDS = [-460, -420, 460, 400];
+const PLAY = [-135, -125, 665, 410];   // drivable area: Porta Nigra to Hauptbahnhof
+const BOUNDS = [-210, -200, 740, 485];  // modelled area: a strip of scenery beyond the barriers
+const STATION = 26543353;
 const S = 100;
 const r2 = v => Math.round(v * 100) / 100;
 const pt = p => [r2((p.lon - LON0) * KX), r2(-(p.lat - LAT0) * KZ)];
@@ -59,13 +61,25 @@ const joinRings = ways => {
   return rings;
 };
 
-const out = { bounds: BOUNDS, buildings: [], roads: [], trees: [], signals: [], crossings: [], ground: {} };
-const nodes = [], ped = [], grass = [], carriage = [], foot = [];
+const out = { bounds: PLAY, extent: BOUNDS, rails: [], platforms: [], pois: [], furniture: [], barriers: [], buildings: [], roads: [], trees: [], signals: [], crossings: [], ground: {} };
+const nodes = [], ballast = [], railWays = [], ped = [], grass = [], carriage = [], foot = [];
 
 for (const e of els) {
   const t = e.tags ?? {};
   if (e.type === 'node') { nodes.push(e); continue; }
+  if (t.railway === 'rail' && e.type === 'way') {
+    const p = e.geometry.map(pt); if (!p.some(q => inB(q, 30)) || t.tunnel) continue;
+    railWays.push({ p, nd: e.nodes }); out.rails.push(p); ballast.push(...offset([toC(p)], 2.1, true)); continue;
+  }
+  if (t.railway === 'platform' && t.ref) {
+    const rs = e.type === 'way' ? [e.geometry.map(pt)] : joinRings(e.members.filter(x => x.geometry && x.role !== 'inner').map(x => x.geometry.map(pt)));
+    for (const p of rs) out.platforms.push({ p, ref: t.ref }); continue;
+  }
+  if (t.barrier && e.type === 'way' && !t.building && !t.highway) {
+    const k = { hedge: 'hedge', fence: 'fence', wall: 'wall' }[t.barrier], p = e.geometry.map(pt); if (k && p.every(q => inB(q))) out.barriers.push({ k, p, h: num(t.height) }); continue;
+  }
   if (t.building) {
+    if (e.id === STATION) { out.station = e.geometry.map(pt).slice(0, -1); continue; } // hand-modelled too
     if (e.id === 1739171) continue; // Porta Nigra itself is hand-modelled
     let outers, holes = [];
     if (e.type === 'way') outers = [e.geometry.map(pt).slice(0, -1)];
@@ -101,6 +115,7 @@ for (const e of els) {
       if (one) r.o = 1;
       if (lanes) r.l = lanes;
       if (t.name) r.n = t.name;
+      if (t['turn:lanes'] && one) r.tl = t['turn:lanes'];
       if (/designated/.test(t['psv:lanes'] ?? '')) r.bus = t['psv:lanes'].split('|').map(x => +(x === 'designated'));
       if (/sett|cobble/.test(t.surface ?? '')) r.sett = 1;
       if (/gravel|ground/.test(t.surface ?? '') || t.access === 'no') r.minor = 1;
@@ -121,12 +136,24 @@ let road = union(carriage.flat());
 road = offset(offset(road, 2.2), -2.2);           // closing => rounded kerb corners
 road = clean(paths(bool(ctIntersection, road, rect)));
 const pedU = diff(paths(bool(ctIntersection, union(ped), rect)), road);
-const footU = diff(diff(paths(bool(ctIntersection, union(foot), rect)), road), pedU);
-const grassU = diff(diff(diff(paths(bool(ctIntersection, union(grass), rect)), road), pedU), footU);
-const taken = union([...road, ...pedU, ...footU, ...grassU]);
+const ballU = diff(diff(paths(bool(ctIntersection, union(ballast), rect)), road), pedU);
+const footU = diff(diff(diff(paths(bool(ctIntersection, union(foot), rect)), road), pedU), ballU);
+const grassU = diff(diff(diff(diff(paths(bool(ctIntersection, union(grass), rect)), road), pedU), footU), ballU);
+const taken = union([...road, ...ballU, ...pedU, ...footU, ...grassU]);
 const walk = diff(paths(bool(ctIntersection, offset(road, 2.8), rect)), taken);
 const rest = diff(rect, union([...taken, ...walk]));
-out.ground = { road: emit(road), ped: emit(pedU), walk: emit([...footU, ...walk]), grass: emit(grassU), rest: emit(rest) };
+out.ground = { road: emit(road), ped: emit(pedU), walk: emit([...footU, ...walk]), grass: emit(grassU), rest: emit(rest), ballast: emit(ballU) };
+
+// ---- fence line around the railway, and one through track for the train
+const plat = out.platforms.map(q => ccw(toC(q.p)));
+out.railFence = clean(paths(bool(ctIntersection, union([...offset(ballU, 1.6), ...offset(plat, 0.4)]), rect))).map(r2_ => r2_.flatMap(q => [q.X / S, q.Y / S]));
+{
+  const adj = new Map(); for (const w of railWays) w.p.forEach((p, i) => { for (const j of [i - 1, i + 1]) if (w.p[j]) (adj.get(w.nd[i]) ?? adj.set(w.nd[i], []).get(w.nd[i])).push([w.nd[j], w.p[j], p]); });
+  // start on the straight rail edge closest to the south side of platform 10;11
+  let best = [1e9]; for (const w of railWays) w.p.forEach((p, i) => { if (!w.p[i + 1]) return; const q = w.p[i + 1], L = Math.hypot(q[0] - p[0], q[1] - p[1]); for (let t = 0; t <= 1; t += 0.1) { const d = Math.hypot(p[0] + (q[0] - p[0]) * t - 603, p[1] + (q[1] - p[1]) * t - 296.5); if (d < best[0]) best = [d, w.nd[i], p, w.nd[i + 1], q]; } });
+  const walk1 = (a, pa, b, pb) => { const o = [pb]; for (let k = 0; k < 400; k++) { const L = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]), n = (adj.get(b) ?? []).filter(([id]) => id !== a).map(([id, p]) => [((p[0] - pb[0]) * (pb[0] - pa[0]) + (p[1] - pb[1]) * (pb[1] - pa[1])) / L / Math.hypot(p[0] - pb[0], p[1] - pb[1]), id, p]).sort((x, y) => y[0] - x[0])[0]; if (!n || n[0] < 0.9) break; a = b; pa = pb; b = n[1]; pb = n[2]; o.push(pb); } return o; };
+  const [d, a, pa, b, pb] = best; out.track = [...walk1(b, pb, a, pa).reverse(), ...walk1(a, pa, b, pb)]; console.log('train track', d.toFixed(1), out.track[0], out.track.at(-1));
+}
 
 // ---- junction degree and signal directions
 const deg = new Map(), at = new Map();
@@ -137,6 +164,9 @@ for (const r of out.roads) if (r.nd) r.nd.forEach((n, i) => {
 for (const r of out.roads) if (r.nd) r.j = r.nd.map(n => +((deg.get(n) ?? 0) > 2));
 for (const n of nodes) {
   const p = pt(n), t = n.tags; if (!inB(p, -3)) continue;
+  if (t.name && t.name.length < 27 && (t.shop || ['restaurant', 'cafe', 'fast_food', 'bar', 'pub', 'bank', 'pharmacy', 'cinema', 'ice_cream'].includes(t.amenity) || t.tourism === 'hotel')) { out.pois.push({ p, n: t.name }); continue; }
+  const fk = { bench: 'bench', waste_basket: 'bin', post_box: 'post', bicycle_parking: 'bike', taxi: 'taxi', shelter: 'shelter' }[t.amenity] ?? { bollard: 'bollard' }[t.barrier] ?? (t.highway === 'bus_stop' ? 'stop' : 0);
+  if (fk) { out.furniture.push({ p, k: fk, a: num(t.direction), n: fk === 'stop' ? t.name : undefined }); continue; }
   if (t.natural === 'tree') { out.trees.push(p); continue; }
   const hit = at.get(n.id)?.find(([r]) => r.k !== 'service'); if (!hit) continue;
   const [r, i] = hit, a = r.p[Math.max(0, i - 1)], b = r.p[Math.min(r.p.length - 1, i + 1)];

@@ -4,7 +4,7 @@ import { rng, pick, clamp, angDiff, damp } from './util.js';
 import { Fleet, COLORS, SPECS } from './cars.js';
 
 export class Traffic {
-  constructor(scene, map, signals, n = 26) {
+  constructor(scene, map, signals, n = 18) {
     this.signals = signals; this.r = rng(Date.now() & 0xffff); this.out = new Map(); this.edges = []; const sig = new Set(map.signals.map(s => s.id)), dirs = new Map(map.signals.map(s => [s.id, s.d]));
     const [x0, z0, x1, z1] = map.bounds, ok = p => p[0] > x0 + 12 && p[0] < x1 - 12 && p[1] > z0 + 12 && p[1] < z1 - 12;
     const add = (r, i, j) => {
@@ -13,7 +13,7 @@ export class Traffic {
       const e = { a, b, na: r.nd[i], nb: r.nd[j], d, L, v: main ? 13.4 : 8, off: r.o ? (main && lanes > 1 ? [-1, 1].map(k => (k * (r.w - 0.6)) / lanes * (lanes > 2 ? 1 : 0.5)) : [main ? 0 : -0.75]) : main ? [r.w / 4] : [Math.min(r.w / 4, 1.35)], sig: sig.has(r.nd[j]) && sd && sd[0] * d[0] + sd[1] * d[1] > 0.5 ? r.nd[j] : 0, j: r.j[j] };
       this.edges.push(e); (this.out.get(e.na) ?? this.out.set(e.na, []).get(e.na)).push(e);
     };
-    for (const r of map.roads) if (r.nd && r.k !== 'service' && !r.minor) for (let i = 1; i < r.p.length; i++) { add(r, i - 1, i); if (!r.o) add(r, i, i - 1); }
+    for (const r of map.roads) if (r.nd && r.k !== 'service' && !r.minor && (r.o || r.w >= 5)) for (let i = 1; i < r.p.length; i++) { add(r, i - 1, i); if (!r.o) add(r, i, i - 1); }
     const types = Object.keys(SPECS), per = {}; this.cars = Array.from({ length: n }, (_, i) => { const type = types[i % 4]; return { type, idx: (per[type] = (per[type] ?? -1) + 1), spec: SPECS[type], color: new THREE.Color(pick(this.r, COLORS)), x: 0, z: 0, psi: 0, v: 0, wait: 0, ghost: 0, stun: 0 }; });
     this.fleets = Object.fromEntries(types.map(t => [t, new Fleet(t, (per[t] ?? 0) + 1, scene)])); this.o = new THREE.Object3D(); this.time = 0;
     this.cars.forEach(c => this.spawn(c, { x: 0, z: 0 }, 35));

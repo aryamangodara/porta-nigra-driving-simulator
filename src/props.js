@@ -3,12 +3,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, inside, pick } from './util.js';
 import { carGeometry, SHELLS, MATS, COLORS, SPECS } from './cars.js';
+import { Q } from './quality.js';
 import { KERB, uniforms } from './city.js';
 
+const lineDist = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z); };
 function treeGeometry(seed) {
   const r = rng(seed), wood = [], V = THREE.Vector3, up = new V(0, 1, 0);
-  const limb = (a, b, r0, r1, n = 7) => { const d = b.clone().sub(a), l = d.length(); wood.push(new THREE.CylinderGeometry(r1, r0, l, n, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)); };
-  const top = new V(0.15, 4, 0.1); limb(new V(0, -0.1, 0), top, 0.3, 0.21, 10);
+  const limb = (a, b, r0, r1, n = 10) => { const d = b.clone().sub(a), l = d.length(); wood.push(new THREE.CylinderGeometry(r1, r0, l, n, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)); };
+  const top = new V(0.15, 4, 0.1); limb(new V(0, -0.1, 0), top, 0.3, 0.21, 18);
   const pos = [], nor = [], uv = [], c0 = new V(0, 7.6, 0);
   const card = (c, size) => {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 6.3, r() * 6.3, r() * 6.3)), P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => new V(x * size, y * size, 0).applyQuaternion(q).add(c));
@@ -16,15 +18,15 @@ function treeGeometry(seed) {
   };
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * 6.28 + r(), el = 0.35 + r() * 0.8, l = 3 + r() * 1.7, b = new V(Math.cos(a) * Math.cos(el) * l, top.y + Math.sin(el) * l + 0.6, Math.sin(a) * Math.cos(el) * l);
-    limb(top.clone().add(new V(0, -r() * 0.8, 0)), b, 0.13, 0.04, 5);
-    for (let k = 0; k < 11; k++) card(b.clone().add(new V((r() - 0.5) * 3, (r() - 0.35) * 2.6, (r() - 0.5) * 3)), 0.85 + r() * 0.5);
+    limb(top.clone().add(new V(0, -r() * 0.8, 0)), b, 0.13, 0.04, 8);
+    for (let k = 0; k < 16; k++) card(b.clone().add(new V((r() - 0.5) * 3, (r() - 0.35) * 2.6, (r() - 0.5) * 3)), 0.85 + r() * 0.5);
   }
-  for (let k = 0; k < 30; k++) card(new V((r() - 0.5) * 4, 8.6 + r() * 2.4, (r() - 0.5) * 4), 0.9 + r() * 0.5);
+  for (let k = 0; k < 44; k++) card(new V((r() - 0.5) * 4, 8.6 + r() * 2.4, (r() - 0.5) * 4), 0.9 + r() * 0.5);
   const leaf = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2]]) leaf.setAttribute(k, new THREE.Float32BufferAttribute(a, n));
   return { wood: mergeGeometries(wood), leaf };
 }
 
-export function buildProps(scene, map, T, surf) {
+export function buildProps(scene, map, T, surf, taxis = []) {
   const r = rng(99), colliders = [], poles = [], dummy = new THREE.Object3D(), M = (x, y, z, ry = 0, s = 1) => { dummy.position.set(x, y, z); dummy.rotation.set(0, ry, 0); dummy.scale.setScalar(s); dummy.updateMatrix(); return dummy.matrix; };
   const inst = (geo, mat, list, cast = true) => { const m = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length)); m.count = list.length; list.forEach((q, i) => m.setMatrixAt(i, M(...q))); m.castShadow = cast; m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); return m; };
 
@@ -46,10 +48,10 @@ export function buildProps(scene, map, T, surf) {
   const leafMat = new THREE.MeshStandardMaterial({ map: T.leaf, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.85 });
   leafMat.onBeforeCompile = s => { // keep the crown-shaped normals on back faces and add cheap translucency
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(.10,.12,.03) * (1. - uNight);');
-    s.uniforms.uNight = uniforms.uNight; s.fragmentShader = 'uniform float uNight;\n' + s.fragmentShader;
+    s.uniforms.uNight = uniforms.uNight; s.uniforms.uSnow = uniforms.uSnow; s.fragmentShader = 'uniform float uNight, uSnow;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.7, .74, .8), uSnow * .6);');
   };
   const barkMat = new THREE.MeshStandardMaterial({ ...T.bark, roughness: 1 });
-  for (let v = 0; v < 3; v++) { const g = treeGeometry(5 + v * 9), l = trees.filter((_, i) => i % 3 === v).map(t => [t[0], KERB, t[1], (t[0] * 7) % 6, t[2]]); far([g.wood, g.leaf], [barkMat, leafMat], l, 330); }
+  for (let v = 0; v < 3; v++) { const g = treeGeometry(5 + v * 9), l = trees.filter((_, i) => i % 3 === v).map(t => [t[0], KERB, t[1], (t[0] * 7) % 6, t[2]]); far([g.wood, g.leaf], [barkMat, leafMat], l, Q.trees); }
   for (const t of trees) poles.push([t[0], t[1], 0.3 * t[2]]);
 
   // ---- street lamps
@@ -67,11 +69,11 @@ export function buildProps(scene, map, T, surf) {
   }
   for (const l of lamps) l[3] = Math.atan2(-l[5][1], l[5][0]);
   const steel = new THREE.MeshStandardMaterial({ color: 0x30363a, roughness: 0.5, metalness: 0.6 });
-  inst(mergeGeometries([new THREE.CylinderGeometry(0.05, 0.085, 6.6, 8).translate(0, 3.3, 0), new THREE.CylinderGeometry(0.12, 0.14, 0.9, 8).translate(0, 0.45, 0), new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6).rotateZ(-1.45).translate(0.72, 6.63, 0), new THREE.BoxGeometry(0.62, 0.09, 0.24).translate(1.55, 6.7, 0)]), steel, lamps.map(l => l.slice(0, 5)));
+  inst(mergeGeometries([new THREE.CylinderGeometry(0.05, 0.085, 6.6, 18).translate(0, 3.3, 0), new THREE.CylinderGeometry(0.12, 0.14, 0.9, 18).translate(0, 0.45, 0), new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6).rotateZ(-1.45).translate(0.72, 6.63, 0), new THREE.BoxGeometry(0.62, 0.09, 0.24).translate(1.55, 6.7, 0)]), steel, lamps.map(l => l.slice(0, 5)));
   const bulb = new THREE.MeshStandardMaterial({ color: 0xdddddd, emissive: 0xffc98a, emissiveIntensity: 0 });
   inst(new THREE.BoxGeometry(0.5, 0.02, 0.18).translate(1.55, 6.645, 0), bulb, lamps.map(l => l.slice(0, 5)), false);
   const heads = lamps.map(l => [l[0] + l[5][0] * 1.55, l[2] + l[5][1] * 1.55]);
-  const pool = new THREE.MeshBasicMaterial({ map: T.glow, color: 0xffb066, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  const pool = new THREE.MeshBasicMaterial({ map: T.glow, color: 0xffb066, transparent: true, opacity: 0, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
   const pools = inst(new THREE.PlaneGeometry(22, 22).rotateX(-Math.PI / 2), pool, heads.map(h => [h[0], KERB + 0.04, h[1]]), false); pools.receiveShadow = false;
   for (const l of lamps) poles.push([l[0], l[2], 0.12]);
 
@@ -99,6 +101,7 @@ export function buildProps(scene, map, T, surf) {
         if (r() < 0.42) continue; const o = q.w / 2 - 0.35, x = a[0] + dx * run - dz * o, z = a[1] + dz * run + dx * o;
         if (bad.some(p => Math.hypot(p[0] - x, p[1] - z) < 13) || taken.some(p => Math.hypot(p[0] - x, p[1] - z) < 5.2) || Math.hypot(x, z) < 45) continue;
         if ([-2.3, 0, 2.3].some(d => [-1, 1].some(e => { const s = surf(x + dx * d - dz * e, z + dz * d + dx * e); return s === 5 || !s; }))) continue;
+        if ([-2, 0, 2].some(d => roads.some(k => k.p.some((p, i) => i && lineDist(x + dx * d, z + dz * d, k.p[i - 1], p) < 2)))) continue; // leave a lane free
         const type = pick(r, Object.keys(parked)), sp = SPECS[type], ang = Math.atan2(dz, dx) + (r() - 0.5) * 0.04, [c, s] = [Math.cos(ang), Math.sin(ang)];
         parked[type].push([x, KERB * 0.45, z, -ang]); taken.push([x, z]);
         const K = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i2, j]) => [x + (c * i2 * sp.L) / 2 - (s * j * sp.W) / 2, z + (s * i2 * sp.L) / 2 + (c * j * sp.W) / 2]); K.forEach((p, i2) => colliders.push([...p, ...K[(i2 + 1) % 4]]));
@@ -106,7 +109,8 @@ export function buildProps(scene, map, T, surf) {
       run -= L;
     }
   }
-  for (const t in parked) { const g = carGeometry(t); far([g.shell, g.dark, g.chrome], [SHELLS[t], MATS.dark, MATS.chrome], parked[t].map(q => [...q, 1, new THREE.Color(pick(r, COLORS))]), 170); }
+  for (const [x, z, a, type, color] of taxis) { const sp = SPECS[type], c = Math.cos(a), s = Math.sin(a); parked[type].push([x, KERB * 0.5, z, -a, color]); const K = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => [x + (c * i * sp.L) / 2 - (s * j * sp.W) / 2, z + (s * i * sp.L) / 2 + (c * j * sp.W) / 2]); K.forEach((p, i) => colliders.push([...p, ...K[(i + 1) % 4]])); }
+  for (const t in parked) { const g = carGeometry(t); far([g.shell, g.dark, g.chrome], [SHELLS[t], MATS.dark, MATS.chrome], parked[t].map(q => [...q.slice(0, 4), 1, new THREE.Color(q[4] ?? pick(r, COLORS))]), Q.parked); }
 
   // ---- road closures where the mapped area ends
   const [x0, z0, x1, z1] = map.bounds, ends = [];
@@ -119,15 +123,16 @@ export function buildProps(scene, map, T, surf) {
   inst(mergeGeometries([new THREE.BoxGeometry(0.06, 0.28, 2).translate(0, 1, 0), new THREE.BoxGeometry(0.06, 0.2, 2).translate(0, 0.45, 0), new THREE.BoxGeometry(0.5, 0.1, 0.1).translate(0, 0.05, 0.8), new THREE.BoxGeometry(0.5, 0.1, 0.1).translate(0, 0.05, -0.8)]), new THREE.MeshStandardMaterial({ map: bt, roughness: 0.6 }), ends);
 
   // ---- Moselle valley hills on the horizon
+  const [ex0, ez0, ex1, ez1] = map.extent, mx = (ex0 + ex1) / 2, mz = (ez0 + ez1) / 2;
   const hp = [], hi = [], hc = [], S = 160, R = 14, hn = q => Math.sin(q * 3 + 1) * 0.35 + Math.sin(q * 7) * 0.2 + Math.sin(q * 17 + 2) * 0.08 + Math.sin(q * 41) * 0.03, k = new THREE.Color();
   for (let j = 0; j <= R; j++) for (let i = 0; i <= S; i++) {
     const a = (i / S) * Math.PI * 2, d = 620 + j * 130, t = j / R, h = -4 + Math.max(0, t - 0.12) ** 0.8 * (150 + 90 * hn(a + t * 0.25)) * (0.75 + 0.25 * Math.cos(a * 2 - 1.0));
-    hp.push(Math.cos(a) * d, h, Math.sin(a) * d); const w = hn(a * 2.3 + j) > 0 ? 1 : 0; k.set(w ? '#4c6035' : '#6c7a45').multiplyScalar(0.8 + 0.3 * r()); hc.push(k.r, k.g, k.b);
+    hp.push(mx + Math.cos(a) * d, h, mz + Math.sin(a) * d); const w = hn(a * 2.3 + j) > 0 ? 1 : 0; k.set(w ? '#4c6035' : '#6c7a45').multiplyScalar(0.8 + 0.3 * r()); hc.push(k.r, k.g, k.b);
     if (i < S && j < R) { const o = j * (S + 1) + i; hi.push(o, o + 1, o + S + 1, o + 1, o + S + 2, o + S + 1); }
   }
   const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3)); hg.setAttribute('color', new THREE.Float32BufferAttribute(hc, 3)); hg.setIndex(hi); hg.computeVertexNormals();
   scene.add(new THREE.Mesh(hg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })));
-  const skirt = new THREE.Mesh(new THREE.RingGeometry(300, 900, 64).rotateX(-Math.PI / 2).translate(0, -0.6, 0), new THREE.MeshStandardMaterial({ color: 0x6f7360, roughness: 1 })); scene.add(skirt);
+  const skirt = new THREE.Mesh(new THREE.CircleGeometry(1000, 64).rotateX(-Math.PI / 2).translate(mx, -0.6, mz), new THREE.MeshStandardMaterial({ color: 0x6f7360, roughness: 1 })); scene.add(skirt);
 
   const setNight = n => { bulb.emissiveIntensity = n * 9; pool.opacity = n * 0.3; pools.visible = n > 0.02; };
   return { cull, colliders, poles, heads, updateSignals, signalState, setNight, count: { trees: trees.length, lamps: lamps.length, parked: taken.length } };

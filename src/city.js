@@ -1,27 +1,38 @@
 // Ground surfaces, road markings and buildings from the OSM-derived map.
 import * as THREE from 'three';
+import { snowCap } from './weather.js';
 import { Soup, rng, area, inside, pick, clamp, normal } from './util.js';
 
-export const uniforms = { uNight: { value: 0 }, uNoise: { value: null } };
+export const uniforms = { uNight: { value: 0 }, uNoise: { value: null }, uWet: { value: 0 }, uSnow: { value: 0 } }; // uWet: 0 dry, 1 after steady rain
 export const KERB = 0.11;
 
 /** World-space ground material: breaks tiling with a large scale tint. */
-function groundMat(t, scale, extra = {}) {
-  const m = new THREE.MeshStandardMaterial({ ...t, roughness: 0.93, ...extra });
+export function groundMat(t, scale, extra = {}, wet = 0) { // wet: how readily this surface holds puddles
+  const m = new THREE.MeshStandardMaterial({ ...t, roughness: 1, ...extra }); if (wet) m.defines = { ...m.defines, WET_GROUND: '' };
   m.onBeforeCompile = s => {
-    s.uniforms.uNoise = uniforms.uNoise;
+    s.uniforms.uNoise = uniforms.uNoise; s.uniforms.uWet = uniforms.uWet; s.uniforms.uSnow = uniforms.uSnow;
     s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', `
       vec2 gw = (modelMatrix * vec4(position,1.)).xz; vMapUv = gw * ${(1 / scale).toFixed(4)};
       #ifdef USE_NORMALMAP
       vNormalMapUv = vMapUv;
+      #endif
+      #ifdef USE_ROUGHNESSMAP
+      vRoughnessMapUv = vMapUv;
       #endif`);
-    s.fragmentShader = 'uniform sampler2D uNoise;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    s.fragmentShader = 'uniform sampler2D uNoise; uniform float uWet, uSnow; float wetDamp = 0., wetPool = 0., snowK = 0.;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       vec3 gn = texture2D(uNoise, vMapUv * ${(scale / 61).toFixed(4)}).rgb; vec3 gn2 = texture2D(uNoise, vMapUv * ${(scale / 17).toFixed(4)}).rgb;
-      diffuseColor.rgb *= .62 + .5 * gn.r + .26 * gn2.r;`)
+      diffuseColor.rgb *= .62 + .5 * gn.r + .26 * gn2.r;
+      #ifdef WET_GROUND
+      { vec2 wm = vMapUv * ${scale.toFixed(3)}; float hollow = texture2D(uNoise, wm / 47.).r * .62 + texture2D(uNoise, wm / 19. + .37).r * .38 + (texture2D(uNoise, wm / 3.1).g - .5) * .05, lim = ${(0.7 - wet * 0.075).toFixed(3)} + (1. - uWet) * .07; // puddles start small and grow
+        wetDamp = max(.5, smoothstep(lim - .05, lim, hollow)) * smoothstep(0., .5, uWet); wetPool = smoothstep(lim, lim + .018, hollow) * smoothstep(.1, .5, uWet); diffuseColor.rgb *= mix(1., .5, wetDamp); }
+      #endif
+      { float lie = texture2D(uNoise, vMapUv * ${(scale / 23).toFixed(4)}).r * .7 + gn2.g * .3, thr = 1. - uSnow * ${wet === 1 ? '.5' : '.85'}; // thin on the carriageway, thicker elsewhere
+        snowK = smoothstep(thr - .12, thr + .12, lie) * step(.01, uSnow) * ${wet === 1 ? '.75' : '.95'}; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.74, .78, .84), snowK); }`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, max(wetPool * .97, snowK * .6)));')
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor *= .8 + .3 * gn.g;`);
+      roughnessFactor *= .8 + .3 * gn.g; roughnessFactor = mix(mix(roughnessFactor, roughnessFactor * .5, wetDamp), .035, wetPool); roughnessFactor = mix(roughnessFactor, .85, snowK);`);
   };
-  m.customProgramCacheKey = () => 'ground' + scale; return m;
+  m.customProgramCacheKey = () => 'ground' + scale + wet; return m;
 }
 
 function facadeMat(t, glassy = true) {
@@ -47,9 +58,8 @@ function facadeMat(t, glassy = true) {
   return m;
 }
 
-export function buildGround(map, T) {
-  const g = new THREE.Group();
-  const flat = (polys, y, mat) => {
+/** Flat triangulated polygons ([outer, ...holes] as x,z lists) at height y. */
+export function flatMesh(polys, y, mat) {
     const pos = [], idx = [];
     for (const rings of polys) {
       const v = rings.map(r => { const a = []; for (let i = 0; i < r.length; i += 2) a.push(new THREE.Vector2(r[i], r[i + 1])); return a; });
@@ -66,12 +76,15 @@ export function buildGround(map, T) {
     b.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
     b.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => +(i % 3 === 1)), 3));
     b.setIndex(idx);
-    const m = new THREE.Mesh(b, mat); m.receiveShadow = true; g.add(m); return m;
-  };
-  flat(map.ground.road, 0, groundMat(T.asphalt, 3.1, { roughness: 0.88, normalScale: new THREE.Vector2(0.45, 0.45) }));
-  flat(map.ground.ped, KERB, groundMat(T.cobble, 2.3, { roughness: 0.85, normalScale: new THREE.Vector2(0.55, 0.55) }));
-  flat(map.ground.walk, KERB, groundMat(T.slab, 4.8));
-  flat(map.ground.grass, KERB, groundMat(T.grass, 4, { roughness: 1 }));
+    const m = new THREE.Mesh(b, mat); m.receiveShadow = true; return m;
+}
+
+export function buildGround(map, T) {
+  const g = new THREE.Group(), flat = (...a) => g.add(flatMesh(...a));
+  flat(map.ground.road, 0, groundMat(T.asphalt, 3.1, { normalScale: new THREE.Vector2(0.6, 0.6) }, 1));
+  flat(map.ground.ped, KERB, groundMat(T.cobble, 2.3, { normalScale: new THREE.Vector2(0.75, 0.75) }, 0.85));
+  flat(map.ground.walk, KERB, groundMat(T.slab, 4.8, {}, 0.6));
+  flat(map.ground.grass, KERB, groundMat(T.grass, 4));
   flat(map.ground.rest, KERB, groundMat(T.yard, 4));
 
   // kerb stones along every carriageway edge
@@ -87,7 +100,7 @@ export function buildGround(map, T) {
     let u = 0;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, a = pts[i], b = pts[j], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.01) continue;
-      if (Math.abs(a[0]) > 459 && Math.abs(b[0]) > 459) continue;
+      if ([[0, map.extent[0]], [0, map.extent[2]], [1, map.extent[1]], [1, map.extent[3]]].some(([k, e]) => Math.abs(a[k] - e) < 1 && Math.abs(b[k] - e) < 1)) continue; // cut edge of the map
       const W = 0.16, A = [a[0] + nrm[i][0] * W, a[1] + nrm[i][1] * W], B = [b[0] + nrm[j][0] * W, b[1] + nrm[j][1] * W], h = KERB + 0.012;
       const e = [0, 0];
       s.quad([b[0], 0, b[1]], [a[0], 0, a[1]], [a[0], h, a[1]], [b[0], h, b[1]], [[u + L, 0], [u, 0], [u, 0.2], [u + L, 0.2]], kc, e);
@@ -314,8 +327,8 @@ export function buildCity(map, T) {
     for (const c of cells.values()) { const m = new THREE.Mesh(c.build(THREE), mat); m.castShadow = m.receiveShadow = true; g.add(m); }
   };
   for (const k in L) add(L[k], facadeMat(T.facades[k]));
-  add(roof, new THREE.MeshStandardMaterial({ ...T.roof, vertexColors: true, roughness: 0.72, side: THREE.DoubleSide }));
-  add(flatRoof, new THREE.MeshStandardMaterial({ map: T.yard.map, vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }));
+  add(roof, snowCap(new THREE.MeshStandardMaterial({ ...T.roof, vertexColors: true, roughness: 0.72, side: THREE.DoubleSide }), uniforms.uSnow));
+  add(flatRoof, snowCap(new THREE.MeshStandardMaterial({ map: T.yard.map, vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), uniforms.uSnow));
   add(trim, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
   return { group: g, colliders, foot };
 }

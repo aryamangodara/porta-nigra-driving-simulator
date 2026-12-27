@@ -1,0 +1,70 @@
+// Street-level detail from OpenStreetMap: shop signs, walls, fences, hedges, benches, shelters, lane arrows.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Soup, rng, area, inside } from './util.js';
+import { KERB } from './city.js';
+
+const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), std = o => new THREE.MeshStandardMaterial(o);
+const seg = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / L2)); return [Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z), t * Math.sqrt(L2), Math.sqrt(L2)]; };
+
+export function buildDetails(scene, map, T, surf) {
+  const colliders = [], poles = [], night = [], r = rng(71);
+  const add = (geo, mat, cast = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; scene.add(m); return m; };
+
+  // ------------------------------------------------------------ real shop names on the nearest street wall
+  const CW = 512, CH = 64, COLS = 8, ROWS = 32, cv = Object.assign(document.createElement('canvas'), { width: CW * COLS, height: CH * ROWS }), x = cv.getContext('2d'), signs = new Soup(), back = new Soup(), used = new Map(); let cell = 0;
+  const STYLE = [['#8d1f22', '#fff6e6'], ['#1c3a5e', '#fff'], ['#23462f', '#f4eeda'], ['#ece7dc', '#25211d'], ['#24262a', '#f3f3f0'], ['#b98a2a', '#21190a'], ['#5b2a4a', '#fff'], ['#d8d3c6', '#7a1c1c'], ['#0f5b66', '#fff']], FONT = ['600 38px Georgia, serif', '700 38px Arial', '600 38px "Avenir Next", Arial', '700 36px "Trebuchet MS", Arial'];
+  const edges = []; map.buildings.forEach((b, bi) => { if (b.mn) return; const p = area(b.p) < 0 ? [...b.p].reverse() : b.p; p.forEach((a, i) => edges.push([a, p[(i + 1) % p.length], bi, b])); });
+  for (const { p, n } of map.pois) {
+    if (cell >= COLS * ROWS) break; let best = [13]; for (const e of edges) { if (Math.abs(e[0][0] - p[0]) > 60 || Math.abs(e[0][1] - p[1]) > 60) continue; const [d, s, L] = seg(p[0], p[1], e[0], e[1]); if (L < 3.2 || d > best[0]) continue; const nx = (e[1][1] - e[0][1]) / L, nz = -(e[1][0] - e[0][0]) / L, mx = e[0][0] + ((e[1][0] - e[0][0]) * s) / L, mz = e[0][1] + ((e[1][1] - e[0][1]) * s) / L, q = surf(mx + nx * 1.5, mz + nz * 1.5); if (q !== 2 && q !== 3 && q !== 1) continue; best = [d, e, s, L, nx, nz]; }
+    if (!best[1]) continue; const [, e, s0, L, nx, nz] = best; x.font = FONT[Math.floor(r() * 4)]; const tw = Math.min(CW - 24, x.measureText(n).width), w = Math.min(L - 0.5, (tw + 34) / 86), dx = (e[1][0] - e[0][0]) / L, dz = (e[1][1] - e[0][1]) / L, key = e[2] + ':' + e[0], list = used.get(key) ?? used.set(key, []).get(key);
+    let s = Math.min(L - w / 2 - 0.2, Math.max(w / 2 + 0.2, s0)), ok = false; for (const o of [0, 3, -3, 6, -6, 9, -9]) { const k = s + o; if (k - w / 2 < 0.1 || k + w / 2 > L - 0.1 || list.some(([c, h]) => Math.abs(c - k) < (h + w) / 2 + 0.25)) continue; s = k; ok = true; break; } if (!ok) continue; list.push([s, w]);
+    const [bg, fg] = STYLE[Math.floor(r() * STYLE.length)], cx = (cell % COLS) * CW, cy = Math.floor(cell / COLS) * CH; cell++; x.fillStyle = bg; x.fillRect(cx, cy, CW, CH); x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, cx + CW / 2, cy + CH / 2 + 2, CW - 24);
+    const y = e[3].s ? 3.46 : 2.95, h = 0.29, D = 0.17, P = (k, yy, d) => [e[0][0] + dx * (s + k) + nx * d, yy, e[0][1] + dz * (s + k) + nz * d], N = [nx, 0, nz], hw = Math.min(CW / 2, w * 43), u0 = (cx + CW / 2 - hw) / cv.width, u1 = (cx + CW / 2 + hw) / cv.width, v0 = 1 - (cy + CH - 5) / cv.height, v1 = 1 - (cy + 5) / cv.height, q = [[0, 0], [0, 0], [0, 0], [0, 0]], k = [0.12, 0.12, 0.12];
+    signs.quad(P(w / 2, y - h, D), P(-w / 2, y - h, D), P(-w / 2, y + h, D), P(w / 2, y + h, D), [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], [1, 1, 1], [0, 0], N);
+    back.quad(P(w / 2, y + h, D), P(-w / 2, y + h, D), P(-w / 2, y + h, 0), P(w / 2, y + h, 0), q, k, [0, 0], [0, 1, 0]); back.quad(P(w / 2, y - h, 0), P(-w / 2, y - h, 0), P(-w / 2, y - h, D), P(w / 2, y - h, D), q, k, [0, 0], [0, -1, 0]); for (const g of [w / 2, -w / 2]) back.quad(P(g, y - h, 0), P(g, y - h, D), P(g, y + h, D), P(g, y + h, 0), q, k, [0, 0], [dx * Math.sign(g), 0, dz * Math.sign(g)]);
+  }
+  const st = new THREE.CanvasTexture(cv); st.colorSpace = THREE.SRGBColorSpace; st.anisotropy = 8; const sm = std({ map: st, emissiveMap: st, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.45, side: THREE.DoubleSide }); night.push(n => (sm.emissiveIntensity = n * 1.25)); add(signs.build(THREE), sm); add(back.build(THREE), std({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide }));
+
+  // ------------------------------------------------------------ garden walls, fences, hedges (gaps are left where a road passes)
+  const fc = Object.assign(document.createElement('canvas'), { width: 128, height: 128 }), f = fc.getContext('2d'); f.fillStyle = '#4a5250'; for (let i = 0; i < 8; i++) f.fillRect(i * 16 + 5, 6, 5, 122); f.fillRect(0, 14, 128, 7); f.fillRect(0, 104, 128, 7); const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace; ft.wrapS = THREE.RepeatWrapping; ft.anisotropy = 8;
+  const soup = { wall: new Soup(), fence: new Soup(), hedge: new Soup() }, W = { wall: 0.13, fence: 0, hedge: 0.33 }, UV = { wall: 3, fence: 1, hedge: 1.6 };
+  const run = (kind, a, b, h) => {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L, w = W[kind], s = soup[kind], k = UV[kind], c = kind === 'wall' ? [0.8, 0.77, 0.7] : [1, 1, 1], P = (q, y, o) => [q[0] - dz * o, y, q[1] + dx * o], t = [[0, 0], [L / k, 0], [L / k, h / k], [0, h / k]];
+    if (kind === 'fence') t[2][1] = t[3][1] = 1;
+    s.quad(P(a, 0, w), P(b, 0, w), P(b, h, w), P(a, h, w), t, c, [0, 0], [-dz, 0, dx]); if (w) { s.quad(P(b, 0, -w), P(a, 0, -w), P(a, h, -w), P(b, h, -w), t, c, [0, 0], [dz, 0, -dx]); const v = [[0, 0], [L / k, 0], [L / k, (2 * w) / k], [0, (2 * w) / k]]; s.quad(P(a, h, w), P(b, h, w), P(b, h, -w), P(a, h, -w), v, c, [0, 0], [0, 1, 0]); for (const [q, e] of [[a, -1], [b, 1]]) s.quad(P(q, 0, w), P(q, 0, -w), P(q, h, -w), P(q, h, w), v, c, [0, 0], [dx * e, 0, dz * e]); }
+    colliders.push([a[0], a[1], b[0], b[1]]);
+  };
+  const open = (px, pz) => { for (const [i, j] of [[0, 0], [1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]]) { const q = surf(px + i, pz + j); if (q === 1 || q === 2) return true; } return surf(px, pz) === 5 || Math.hypot(px, pz) < 34; };
+  for (const b of map.barriers) for (let i = 1; i < b.p.length; i++) {
+    const A = b.p[i - 1], B = b.p[i], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 0.4) continue; const n = Math.max(1, Math.round(L / 1.5)), at = k => [A[0] + ((B[0] - A[0]) * k) / n, A[1] + ((B[1] - A[1]) * k) / n], h = Math.min(3, b.h ?? { wall: 1.45, fence: 1.25, hedge: 1.3 }[b.k]); let from = -1;
+    for (let k = 0; k <= n; k++) { const m = k < n ? at(k + 0.5) : null, free = m && !open(...m); if (free && from < 0) from = k; else if (!free && from >= 0) { run(b.k, at(from), at(k), h); from = -1; } }
+  }
+  // railway fence; the station building closes the gap itself
+  for (const ring of map.railFence) for (let i = 0; i < ring.length; i += 2) { const a = [ring[i], ring[i + 1]], j = (i + 2) % ring.length, b = [ring[j], ring[j + 1]]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.3 && Math.min(...map.station.map((p, k) => seg((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, p, map.station[(k + 1) % map.station.length])[0])) > 1.2) run('fence', a, b, 1.5); }
+  add(soup.wall.build(THREE), std({ ...T.slab, vertexColors: true, roughness: 0.95 })); add(soup.fence.build(THREE), std({ map: ft, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.4 })); add(soup.hedge.build(THREE), std({ map: T.grass.map, normalMap: T.grass.normalMap, normalScale: new THREE.Vector2(2.5, 2.5), color: 0x8fa070, roughness: 1 }));
+
+  // ------------------------------------------------------------ street furniture
+  const o = new THREE.Object3D(), put = (parts, list) => { if (list.length) for (const [geo, mat] of parts) { const m = new THREE.InstancedMesh(geo, mat, list.length); list.forEach(([px, pz, a, y], i) => { o.position.set(px, y, pz); o.rotation.set(0, a, 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); } };
+  const roads = map.roads.filter(q => q.k !== 'service'), kind = {}; const face = (px, pz) => { let best = [40, 0]; for (const q of roads) for (let i = 1; i < q.p.length; i++) { const d = seg(px, pz, q.p[i - 1], q.p[i])[0]; if (d < best[0]) best = [d, -Math.atan2(q.p[i][1] - q.p[i - 1][1], q.p[i][0] - q.p[i - 1][0])]; } return best[1]; };
+  for (const { p, k, a, n } of map.furniture) { const s = surf(...p), plat = map.platforms.find(q => inside(q.p, ...p)); if (!plat && (s === 1 || s === 5 || !s || Math.hypot(...p) < 26)) continue; (kind[k] ??= []).push([p[0], p[1], a != null ? (-(a - 90) * Math.PI) / 180 : face(...p), plat ? 0.87 : KERB, n]); if (!plat && k !== 'taxi') { if (k === 'shelter') { const c = Math.cos(kind[k].at(-1)[2]), q = -Math.sin(kind[k].at(-1)[2]); colliders.push([p[0] - c * 1.9, p[1] - q * 1.9, p[0] + c * 1.9, p[1] + q * 1.9]); } else poles.push([p[0], p[1], { bench: 0.45, bike: 0.4, post: 0.3, bin: 0.22 }[k] ?? 0.08]); } }
+  const steel = std({ color: 0x42484b, roughness: 0.45, metalness: 0.6 }), wood = std({ color: 0x8a6238, roughness: 0.75 }), yellow = std({ color: 0xf2b705, roughness: 0.4 }), cyl = (r0, r1, h, px, y, pz) => new THREE.CylinderGeometry(r0, r1, h, 20).translate(px, y, pz);
+  put([[mergeGeometries([0, 0.14, 0.28].map(q => box(1.7, 0.04, 0.11, 0, 0.45, q - 0.14)).concat([0.62, 0.78].map(q => box(1.7, 0.1, 0.035, 0, q, 0.2)))), wood], [mergeGeometries([-0.65, 0.65].flatMap(q => [box(0.06, 0.44, 0.42, q, 0.22, 0), box(0.05, 0.5, 0.05, q, 0.62, 0.23)])), steel]], kind.bench ?? []);
+  put([[mergeGeometries([cyl(0.2, 0.17, 0.62, 0, 0.62, 0), cyl(0.22, 0.22, 0.05, 0, 0.95, 0), cyl(0.04, 0.04, 0.4, 0, 0.2, 0)]), steel]], kind.bin ?? []); put([[mergeGeometries([cyl(0.055, 0.065, 0.9, 0, 0.45, 0), new THREE.SphereGeometry(0.07, 20, 12).translate(0, 0.9, 0)]), steel]], kind.bollard ?? []);
+  put([[box(0.62, 0.8, 0.42, 0, 1.15, 0), yellow], [mergeGeometries([box(0.1, 0.8, 0.1, 0, 0.4, 0), box(0.42, 0.04, 0.44, 0, 1.38, 0)]), steel]], kind.post ?? []);
+  put([[mergeGeometries([-0.9, 0, 0.9].map(q => new THREE.TorusGeometry(0.36, 0.025, 10, 24, Math.PI).rotateY(Math.PI / 2).scale(1, 1.25, 1).translate(q, 0.35, 0)).concat([-0.9, 0, 0.9].flatMap(q => [-0.36, 0.36].map(e => new THREE.CylinderGeometry(0.025, 0.025, 0.36, 10).translate(q, 0.18, e)))).map(q => q.toNonIndexed())), steel]], kind.bike ?? []);
+  put([[mergeGeometries([box(4, 0.1, 1.7, 0, 2.45, 0), ...[-1.9, 1.9].flatMap(q => [-0.7, 0.7].map(e => box(0.07, 2.4, 0.07, q, 1.2, e))), box(2.6, 0.05, 0.36, 0, 0.5, 0.45)]), steel], [mergeGeometries([box(3.8, 1.9, 0.02, 0, 1.3, 0.72), box(0.02, 1.9, 1.3, -1.9, 1.3, 0)]), std({ color: 0x9fb4b8, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.28 })]], kind.shelter ?? []);
+  const hc = Object.assign(document.createElement('canvas'), { width: 128, height: 128 }), hx = hc.getContext('2d'); hx.fillStyle = '#0b7a3b'; hx.beginPath(); hx.arc(64, 64, 64, 0, 7); hx.fill(); hx.fillStyle = '#f7d417'; hx.beginPath(); hx.arc(64, 64, 55, 0, 7); hx.fill(); hx.fillStyle = '#0b7a3b'; hx.font = '800 82px Arial'; hx.textAlign = 'center'; hx.textBaseline = 'middle'; hx.fillText('H', 64, 69); const ht = new THREE.CanvasTexture(hc); ht.colorSpace = THREE.SRGBColorSpace;
+  put([[cyl(0.035, 0.035, 2.9, 0, 1.45, 0), steel], [mergeGeometries([new THREE.CircleGeometry(0.29, 28).rotateY(Math.PI / 2).translate(0.045, 2.75, 0), new THREE.CircleGeometry(0.29, 28).rotateY(-Math.PI / 2).translate(-0.045, 2.75, 0)]), std({ map: ht, roughness: 0.4 })], [box(0.04, 0.5, 0.36, 0, 1.6, 0.2), std({ color: 0xe8e8e4, roughness: 0.5 })]], kind.stop ?? []);
+
+  // ------------------------------------------------------------ turn arrows from the mapped lane directions
+  const arr = new Soup(), Y = 0.013, white = [0.82, 0.82, 0.8], RECT = (a, b, c, d) => [[a, c], [b, c], [b, d], [a, d]];
+  const ARROW = { through: [RECT(-2.2, 0.7, -0.08, 0.08), [[0.6, -0.36], [2.2, 0], [0.6, 0.36]]], left: [RECT(-2.2, 0.4, -0.08, 0.08), RECT(0.24, 0.4, -0.62, -0.08), [[-0.2, -0.6], [0.84, -0.6], [0.32, -1.35]]] }; ARROW.right = ARROW.left.map(p => p.map(([a, b]) => [a, -b])); ARROW.slight_left = ARROW.left; ARROW.slight_right = ARROW.right;
+  for (const q of map.roads) if (q.tl && q.o) {
+    const lanes = q.tl.split('|'), total = q.p.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - q.p[i - 1][0], p[1] - q.p[i - 1][1]) : 0), 0);
+    for (const back2 of [9, 30]) { if (total < back2 + 4) continue; let left = back2, i = q.p.length - 1, L; while ((L = Math.hypot(q.p[i][0] - q.p[i - 1][0], q.p[i][1] - q.p[i - 1][1])) < left) { left -= L; i--; } const a = q.p[i - 1], b = q.p[i], dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L, cx = b[0] - dx * left, cz = b[1] - dz * left, lw = (q.w - 0.6) / lanes.length;
+      lanes.forEach((t, k) => { const off = -q.w / 2 + 0.3 + (k + 0.5) * lw; for (const d of t.split(';')) for (const poly of ARROW[d] ?? []) { const P = poly.map(([u, v]) => [cx + dx * u - dz * (v + off), Y, cz + dz * u + dx * (v + off)]); for (let j = 2; j < P.length; j++) arr.tri(P[0], P[j - 1], P[j], [0, 1, 0], [0, 0], [0, 0], [0, 0], white); } }); }
+  }
+  add(arr.build(THREE), std({ vertexColors: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide }), false);
+  return { colliders, poles, signs: cell, setNight: n => night.forEach(g => g(n)) };
+}

@@ -26,7 +26,7 @@ export function buildPorta(T) {
   /** One bay of wall with an optional real, recessed arched opening. */
   const bay = (seg, s0, s1, y0, y1, win) => {
     const mid = (s0 + s1) / 2, w = win ? win.w / 2 : 0, xs = new Set([s0, s1]);
-    const N = 10; for (let i = 0; i <= N; i++) { xs.add(s0 + ((s1 - s0) * i) / N); if (win) xs.add(mid - w + (2 * w * i) / N); }
+    const N = 28; for (let i = 0; i <= N; i++) { xs.add(s0 + ((s1 - s0) * i) / N); if (win) xs.add(mid - w + (2 * w * i) / N); }
     const x = [...xs].sort((a, b) => a - b), top = s => win.spring + Math.sqrt(Math.max(0, w * w - (s - mid) ** 2));
     const q = (a, b, ya, yb, ya2 = ya, yb2 = yb) => { // front facing strip a..b
       if (Math.max(yb - ya, yb2 - ya2) < 1e-3) return;
@@ -55,7 +55,7 @@ export function buildPorta(T) {
   };
   /** Horizontal moulding following a path. */
   const band = (seg, y0, y1, d, k = 1) => {
-    const e = seg.line ? d : 0, n = seg.line ? 1 : 24, c = [k, k, k];
+    const e = seg.line ? d : 0, n = seg.line ? 1 : 64, c = [k, k, k];
     for (let i = 0; i < n; i++) {
       const a = -e + ((seg.L + 2 * e) * i) / n, b = -e + ((seg.L + 2 * e) * (i + 1)) / n, ta = a / TILE, tb = b / TILE, h = (y1 - y0) / TILE;
       S.quad(P(seg, b, y0, d), P(seg, a, y0, d), P(seg, a, y1, d), P(seg, b, y1, d), [[tb, 0], [ta, 0], [ta, h], [tb, h]], c);

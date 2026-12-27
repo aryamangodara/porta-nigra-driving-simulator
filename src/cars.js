@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lerp, clamp } from './util.js';
+import { LOW } from './quality.js';
 
 export const SPECS = {
   hatch: { L: 4.3, W: 1.8, wb: 2.63, H: 1.46, R: 0.325, cowl: 0.86, front: 0.12, back: -1.35, tail: -2.0, hood: 0.72, belt: 0.95, boot: 0.99 },
@@ -23,7 +24,7 @@ const strip = g => { for (const k of Object.keys(g.attributes)) if (k !== 'posit
 const merge = a => mergeGeometries(a.map(strip));
 
 export function wheelGeometry(R, hi) {
-  const w = 0.21, s = hi ? 40 : 14, pt = (r, z) => new THREE.Vector2(r, z), rr = R * 0.7;
+  const w = 0.21, s = hi ? (LOW ? 40 : 72) : LOW ? 14 : 26, pt = (r, z) => new THREE.Vector2(r, z), rr = R * 0.7;
   const tyre = new THREE.LatheGeometry([pt(rr, -w / 2), pt(R * 0.9, -w / 2 - 0.005), pt(R * 0.985, -w / 2 + 0.03), pt(R, -w / 4), pt(R, w / 4), pt(R * 0.985, w / 2 - 0.03), pt(R * 0.9, w / 2 + 0.005), pt(rr, w / 2)], s).rotateX(Math.PI / 2);
   const rim = [new THREE.LatheGeometry([pt(rr * 0.9, w / 2 - 0.05), pt(rr * 0.93, w / 2 - 0.01), pt(rr * 1.01, w / 2)], s).rotateX(Math.PI / 2)];
   for (let i = 0; i < 5; i++) for (const o of hi ? [-0.13, 0.13] : [0]) rim.push(new THREE.BoxGeometry(rr * 0.86, hi ? 0.026 : 0.07, 0.03).translate(rr * 0.5, 0, 0).rotateZ((i / 5) * Math.PI * 2 + o).translate(0, 0, w / 2 - 0.035));
@@ -54,9 +55,9 @@ export function carGeometry(type, hi = false) {
   };
   const sill = x => 0.19 + (s.R - 0.33) + 0.05 * ss(h - 0.5, h, x) + 0.1 * ss(-h + 0.6, -h, x) + 0.3 * round(h - x) + 0.3 * round(h + x);
   const arch = x => { let y = sill(x); for (const a of ax) { const d = Math.abs(x - a); if (d < ar) y = Math.max(y, s.R + Math.sqrt(ar * ar - d * d)); } return y; };
-  const xs = new Set(), N = hi ? 70 : 18; for (let i = 0; i <= N; i++) xs.add(-h + (s.L * i) / N);
+  const xs = new Set(), N = hi ? (LOW ? 60 : 110) : LOW ? 18 : 34; for (let i = 0; i <= N; i++) xs.add(-h + (s.L * i) / N);
   for (const d of hi ? [0.01, 0.025, 0.045, 0.07, 0.1, 0.14, 0.19] : [0.03, 0.1]) { xs.add(h - d); xs.add(-h + d); }
-  const an = hi ? 28 : 8; for (const a of ax) for (let i = 0; i <= an; i++) xs.add(a - Math.cos((i / an) * Math.PI) * ar);
+  const an = hi ? (LOW ? 24 : 40) : LOW ? 8 : 16; for (const a of ax) for (let i = 0; i <= an; i++) xs.add(a - Math.cos((i / an) * Math.PI) * ar);
   const st = [...xs].sort((a, b) => a - b).filter((x, i, a) => !i || x - a[i - 1] > 0.004);
   const SEC = [[0.93, 0], [0.975, 0.1], [0.99, 0.24], [0.995, 0.4], [0.99, 0.55], [1.0, 0.68], [1.0, 0.76], [0.975, 0.84], [0.945, 0.92], [0.9, 0.972], [0.83, 1.0], [0.68, 1.016], [0.45, 1.032], [0.2, 1.042], [0, 1.044]];
   let sec = SEC; // Catmull-Rom refinement keeps reflections smooth
@@ -77,9 +78,9 @@ export function carGeometry(type, hi = false) {
   const y0 = s.belt - 0.03, bw = hw * 0.915, rw = hw * 0.7, xf = s.cowl + 0.02, xb = s.tail - 0.02;
   const line = (x, ax_, ay, bx, by) => ay + ((x - ax_) * (by - ay)) / (bx - ax_);
   const roof = x => { const mid = (s.front + s.back) / 2 + 0.15, cr = s.H - 0.045 * ((x - mid) / 1.1) ** 2; return Math.max(y0, smin(smin(line(x, xf, y0, s.front, s.H + 0.02), cr, 0.09), line(x, xb, s.boot - 0.05, s.back, s.H + 0.01), 0.08)); };
-  const gx = [], gn = hi ? 90 : 22; for (let i = 0; i <= gn; i++) gx.push(lerp(xb, xf, 0.5 - 0.5 * Math.cos((i / gn) * Math.PI) * 0.35 - 0.325 * (1 - (2 * i) / gn)));
+  const gx = [], gn = hi ? (LOW ? 70 : 130) : LOW ? 22 : 44; for (let i = 0; i <= gn; i++) gx.push(lerp(xb, xf, 0.5 - 0.5 * Math.cos((i / gn) * Math.PI) * 0.35 - 0.325 * (1 - (2 * i) / gn)));
   const ex = [], gr = gx.map(x => {
-    const Y = roof(x), row = [], n = hi ? 26 : 10, plan = 1 - 0.1 * ss(0.1, xf + 0.1, x) - 0.12 * ss(-0.9, xb, x);
+    const Y = roof(x), row = [], n = hi ? (LOW ? 22 : 36) : LOW ? 10 : 18, plan = 1 - 0.1 * ss(0.1, xf + 0.1, x) - 0.12 * ss(-0.9, xb, x);
     for (let j = 0; j <= n; j++) { const a = ((j / n) * Math.PI) / 2, c = Math.cos(a) ** 0.3, sy = Math.sin(a) ** 0.42, y = y0 + (Y - y0) * sy, w = lerp(bw, rw, clamp((y - y0) / (s.H - y0), 0, 1)) * plan; row.push([x, y, w * (j === n ? 0 : c)]); ex.push(Y, j / n); }
     return row;
   });
@@ -88,7 +89,7 @@ export function carGeometry(type, hi = false) {
 
   G.dark.push(box(s.L - 0.5, 0.1, s.W - 0.42, 0, 0.27, 0), box(s.L - 0.75, 0.42, s.W - 0.64, 0, 0.5, 0));
   for (const z of [1, -1]) {
-    const mg = new THREE.SphereGeometry(0.115, hi ? 24 : 7, hi ? 16 : 5).scale(0.62, 0.6, 1).translate(s.cowl - 0.3, s.belt + 0.07, z * (hw + 0.06)); G.dark.push(mg, box(0.07, 0.035, 0.18, s.cowl - 0.3, s.belt + 0.02, z * (hw - 0.05)));
+    const mg = new THREE.SphereGeometry(0.115, hi ? 32 : 14, hi ? 20 : 10).scale(0.62, 0.6, 1).translate(s.cowl - 0.3, s.belt + 0.07, z * (hw + 0.06)); G.dark.push(mg, box(0.07, 0.035, 0.18, s.cowl - 0.3, s.belt + 0.02, z * (hw - 0.05)));
     G.dark.push(box(s.wb - 2 * ar - 0.02, 0.08, 0.05, 0.03, sill(0) + 0.02, z * hw * 0.93));
     if (hi) for (const x of [-0.18, -0.98]) G.chrome.push(new THREE.CapsuleGeometry(0.014, 0.16, 4, 10).rotateZ(Math.PI / 2).translate(x, topY(x) - 0.13, z * (width(x) + 0.012)));
     if (hi) G.chrome.push(new THREE.CylinderGeometry(0.036, 0.036, 0.1, 20, 1, true).rotateZ(Math.PI / 2).translate(-h + 0.03, 0.3, z * 0.5));
@@ -175,7 +176,7 @@ export function playerCar(color = '#8c1016') {
   const type = 'hatch', s = SPECS[type], g = carGeometry(type, true), root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const shell = shellMaterial(type, color), mats = { ...MATS, shell }, lights = shell.userData.lights;
   for (const k in g) { const m = new THREE.Mesh(g[k], mats[k]); m.castShadow = m.receiveShadow = true; body.add(m); }
-  const pm = plate('TR PN 170');
+  const pm = plate('TR AG 007');
   for (const [x, y, r] of [[s.L / 2 + 0.075, 0.44, Math.PI / 2], [-s.L / 2 - 0.056, 0.62, -Math.PI / 2]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.11), pm); p.position.set(x, y, 0); p.rotation.y = r; body.add(p); }
   const wg = wheelGeometry(s.R, true), wheels = [];
   for (const x of [s.wb / 2 + 0.03, -s.wb / 2 + 0.03]) for (const z of [1, -1]) {
