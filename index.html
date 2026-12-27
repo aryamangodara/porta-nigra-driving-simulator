@@ -24,16 +24,26 @@ kbd{font:600 12px ui-monospace,Menlo,monospace;border:1px solid rgba(255,255,255
 #nav{position:fixed;left:28px;bottom:24px;width:190px}#mini{width:190px;height:190px;border-radius:14px;display:block;border:2px solid rgba(255,255,255,.3)}
 #street{margin-bottom:9px;font-size:17px;font-weight:600;text-shadow:0 1px 5px #000}
 #toast{position:fixed;top:9%;left:50%;transform:translateX(-50%);background:rgba(12,12,12,.7);padding:9px 20px;border-radius:6px;opacity:0;transition:opacity .25s;pointer-events:none}#toast.on{opacity:1}
+#panel{color-scheme:dark;scrollbar-width:thin;position:fixed;top:16px;right:16px;width:300px;max-height:calc(100vh - 260px);overflow:auto;background:rgba(18,17,15,.86);border-radius:10px;padding:14px 16px;font-size:13px}
+#panel h2{font-size:15px;margin:0 0 8px}#panel dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 10px}#panel dt{color:#b9b1a2;font-size:12px}#panel dd{margin:0;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+#trace{width:100%;height:75px;display:block;background:rgba(255,255,255,.05);border-radius:5px}#panel p{margin:5px 0 12px;font-size:12px;color:#b9b1a2}#panel p b{font-weight:600}
+#sliders label{display:grid;grid-template-columns:1fr auto;margin-bottom:7px}#sliders output{font-variant-numeric:tabular-nums}#sliders input{grid-column:1/-1;width:100%;margin:3px 0 0;accent-color:#f0b44c}
+#panel button{font:600 12px system-ui;color:#f4f1ea;background:rgba(255,255,255,.13);border:0;border-radius:5px;padding:8px 10px;margin:4px 4px 0 0;cursor:pointer}#panel button:hover{background:rgba(255,255,255,.24)}#panel :focus-visible{outline:2px solid #f0b44c;outline-offset:2px}
 @media(max-width:560px){#dash,#nav,#mini{width:130px}#dash,#mini{height:130px}#speed{font-size:36px}#gear{bottom:12px;font-size:15px}#dash{right:14px}#nav{left:14px}}
 </style>
 </head>
 <body>
 <div id="hud"><div id="nav"><div id="street"></div><canvas id="mini" width="360" height="360"></canvas></div>
 <div id="dash"><canvas id="gauge" width="400" height="400"></canvas><div id="read"><div id="speed">0</div><span>km/h</span><div id="gear">N</div></div></div></div>
+<section id="panel" aria-label="Tuning and telemetry" hidden><h2>Telemetry</h2>
+<dl><div><dt>Speed, km/h</dt><dd id="t-speed">0</dd></div><div><dt>Slip angle</dt><dd id="t-slip">0°</dd></div><div><dt>Spinouts</dt><dd id="t-spin">0</dd></div><div><dt>Peak drift</dt><dd id="t-peak">0°</dd></div><div><dt>Surface</dt><dd id="t-surf">asphalt</dd></div><div><dt>State</dt><dd id="t-state">grip</dd></div></dl>
+<canvas id="trace" width="560" height="150"></canvas><p>Last 10 s: <b style="color:#f0b44c">slip angle</b>, <b style="color:#8fb8d8">speed</b></p>
+<button id="t-csv">Export CSV</button><button id="t-clear">Clear log</button>
+<h2 style="margin-top:16px">Handling</h2><div id="sliders"></div><button id="t-reset">Reset to defaults</button></section>
 <div id="toast" role="status"></div>
 <div id="menu"><h1>Porta Nigra Drive</h1><p>Take a car through the centre of Trier, around the Roman gate, along Nordallee and into the old town. You fit through the gateways.</p>
 <div id="loading"><span id="status">Loading…</span></div><button id="start" hidden>Start driving</button>
-<div class="keys"><span><kbd>W A S D</kbd>or arrows to drive</span><span><kbd>Space</kbd>handbrake</span><span><kbd>C</kbd>camera</span><span><kbd>T</kbd>time of day</span><span><kbd>L</kbd>lights</span><span><kbd>H</kbd>horn</span><span><kbd>R</kbd>back to road</span><span><kbd>P</kbd>pause</span><span><kbd>M</kbd>mute</span><span>Drag to look around</span></div>
+<div class="keys"><span><kbd>W A S D</kbd>or arrows to drive</span><span><kbd>Space</kbd>handbrake</span><span><kbd>Shift</kbd>boost</span><span><kbd>G</kbd>tuning</span><span><kbd>C</kbd>camera</span><span><kbd>T</kbd>time of day</span><span><kbd>L</kbd>lights</span><span><kbd>H</kbd>horn</span><span><kbd>R</kbd>back to road</span><span><kbd>P</kbd>pause</span><span><kbd>M</kbd>mute</span><span>Drag to look around</span></div>
 <small>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></small></div>
 <script type="module" src="/src/main.js"></script>
 </body></html>

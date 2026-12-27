@@ -72,7 +72,7 @@ export function buildGround(map, T) {
   flat(map.ground.ped, KERB, groundMat(T.cobble, 2.3, { roughness: 0.85, normalScale: new THREE.Vector2(0.55, 0.55) }));
   flat(map.ground.walk, KERB, groundMat(T.slab, 4.8));
   flat(map.ground.grass, KERB, groundMat(T.grass, 4, { roughness: 1 }));
-  flat(map.ground.rest, KERB, groundMat(T.yard, 6));
+  flat(map.ground.rest, KERB, groundMat(T.yard, 4));
 
   // kerb stones along every carriageway edge
   const s = new Soup(), kc = [0.62, 0.61, 0.58];

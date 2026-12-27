@@ -13,6 +13,8 @@ import { Car, Colliders } from './physics.js';
 import { Traffic } from './traffic.js';
 import { Sound } from './audio.js';
 import { Hud } from './hud.js';
+import { Telemetry } from './telemetry.js';
+import { Panel, loadTuning } from './panel.js';
 import { clamp, damp, angDiff, lerp } from './util.js';
 
 const $ = s => document.querySelector(s), status = async s => { $('#status').textContent = s; await new Promise(r => setTimeout(r, 30)); };
@@ -74,12 +76,15 @@ const blob = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 2.9).rotateX(-Math.PI /
 
 // ------------------------------------------------------------------ game state
 const colliders = new Colliders([...city.colliders, ...porta.colliders, ...props.colliders], props.poles);
-const car = new Car(player.spec, surf, colliders, map.bounds), SPAWN = [...toWorld(-1, 34), THETA - Math.PI / 2];
+const tuning = loadTuning(), telemetry = new Telemetry(), panel = new Panel(tuning, telemetry);
+const car = new Car(player.spec, surf, colliders, map.bounds, tuning), SPAWN = [...toWorld(-1, 34), THETA - Math.PI / 2];
 props.updateSignals(0); const traffic = new Traffic(scene, map, props.signalState), hud = new Hud(map), sound = new Sound();
 const respawn = () => { // nearest clear bit of street, facing along it
   let best = [1e9]; for (const e of traffic.edges) { const x = (e.a[0] + e.b[0]) / 2, z = (e.a[1] + e.b[1]) / 2, d = Math.hypot(x - car.x, z - car.z); if (d < best[0] && !traffic.cars.some(c => Math.hypot(c.x - x, c.z - z) < 7)) best = [d, x, z, Math.atan2(e.d[1], e.d[0])]; } car.reset(...best.slice(1)); snap = true;
 };
-let snap = true; car.reset(...SPAWN); if (TIMES[0]) setTime(0);
+let snap = true; car.reset(...SPAWN); car.telemetry = telemetry;
+telemetry.onEvent = e => { console.info('[telemetry]', JSON.stringify(e, (k, v) => (typeof v === 'number' ? +v.toFixed(2) : v))); if (e.type === 'spinout' && e.cause === 'handling') hud.toast('Spinout'); else if (e.type === 'drift' && e.duration > 1.5) hud.toast(`Drift ${e.duration.toFixed(1)} s, ${e.peak.toFixed(0)}°`); };
+ if (TIMES[0]) setTime(0);
 
 // ---- skid marks (ring buffer of quads)
 const SK = 1400, sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SK * 18), 3).setUsage(THREE.DynamicDrawUsage)); const skid = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: 0x080808, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })); skid.frustumCulled = false; scene.add(skid); let sk = 0; const lastW = [null, null];
@@ -97,14 +102,15 @@ const keys = new Set(); let camMode = 0, playing = false, paused = false, orbit 
 const start = () => { if (playing) return; playing = true; $('#menu').classList.add('off'); $('#hud').classList.add('on'); sound.start(); snap = true; };
 $('#start').onclick = start;
 addEventListener('keydown', e => {
+  if (e.target.type === 'range' && e.code !== 'KeyG') return; // let the sliders have their arrow keys
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return; if (!playing) { if (e.code === 'Enter' || e.code === 'Space') start(); return; } keys.add(e.code);
-  const act = { KeyC: () => { camMode = (camMode + 1) % 4; snap = true; hud.toast(CAMS[camMode] + ' camera'); }, KeyT: () => { setTime((time + 1) % 3); hud.toast(TIMES[time].name); }, KeyL: () => { setLights(!lightsOn); hud.toast('Headlights ' + (lightsOn ? 'on' : 'off')); }, KeyR: respawn, KeyM: () => hud.toast(sound.mute() ? 'Muted' : 'Sound on'), KeyP: () => { paused = !paused; hud.toast(paused ? 'Paused' : 'Go'); } }[e.code]; act?.();
+  const act = { KeyC: () => { camMode = (camMode + 1) % 4; snap = true; hud.toast(CAMS[camMode] + ' camera'); }, KeyT: () => { setTime((time + 1) % 3); hud.toast(TIMES[time].name); }, KeyL: () => { setLights(!lightsOn); hud.toast('Headlights ' + (lightsOn ? 'on' : 'off')); }, KeyR: respawn, KeyG: () => panel.toggle(), KeyM: () => hud.toast(sound.mute() ? 'Muted' : 'Sound on'), KeyP: () => { paused = !paused; hud.toast(paused ? 'Paused' : 'Go'); } }[e.code]; act?.();
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 renderer.domElement.addEventListener('pointermove', e => { if (e.buttons) { orbit[0] += e.movementX * 0.005; orbit[1] = clamp(orbit[1] + e.movementY * 0.003, -0.15, 0.9); idle = 0; } });
 function input() {
-  const k = (...c) => +c.some(q => keys.has(q)), i = { throttle: k('KeyW', 'ArrowUp'), brake: k('KeyS', 'ArrowDown'), steer: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), handbrake: k('Space'), horn: k('KeyH'), analog: false };
-  const p = navigator.getGamepads?.().find(Boolean); if (p) { const x = p.axes[0]; if (Math.abs(x) > 0.08) { i.steer = Math.sign(x) * ((Math.abs(x) - 0.08) / 0.92) ** 1.4; i.analog = true; } i.throttle = Math.max(i.throttle, p.buttons[7]?.value ?? 0); i.brake = Math.max(i.brake, p.buttons[6]?.value ?? 0); if (p.buttons[0]?.pressed) i.handbrake = 1; if (p.buttons[1]?.pressed) i.horn = 1; }
+  const k = (...c) => +c.some(q => keys.has(q)), i = { throttle: k('KeyW', 'ArrowUp'), brake: k('KeyS', 'ArrowDown'), steer: k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), handbrake: k('Space'), horn: k('KeyH'), boost: k('ShiftLeft', 'ShiftRight'), analog: false };
+  const p = navigator.getGamepads?.().find(Boolean); if (p) { const x = p.axes[0]; if (Math.abs(x) > 0.08) { i.steer = Math.sign(x) * ((Math.abs(x) - 0.08) / 0.92) ** 1.4; i.analog = true; } i.throttle = Math.max(i.throttle, p.buttons[7]?.value ?? 0); i.brake = Math.max(i.brake, p.buttons[6]?.value ?? 0); if (p.buttons[0]?.pressed) i.handbrake = 1; if (p.buttons[1]?.pressed) i.horn = 1; if (p.buttons[5]?.pressed || p.buttons[2]?.pressed) i.boost = 1; }
   return i;
 }
 
@@ -119,7 +125,7 @@ function moveCamera(dt) {
     let d = (camMode ? 8.6 : 5.4) + v * 0.03, h = (camMode ? 2.7 : 1.62) + orbit[1] * 5; const tx = car.x + c * 0.3, tz = car.z + s * 0.3; d = Math.max(1.6, d * colliders.rayBlocked(tx - Math.cos(a) * 2.9, tz - Math.sin(a) * 2.9, tx - Math.cos(a) * d, tz - Math.sin(a) * d) * (1 - 2.9 / d) + 2.9);
     cp.set(tx - Math.cos(a) * d, y + h, tz - Math.sin(a) * d); camera.position.copy(cp); look.set(car.x + Math.cos(a) * 2.2, y + 0.98, car.z + Math.sin(a) * 2.2); camera.up.set(0, 1, 0); camera.lookAt(look);
   }
-  camera.fov = damp(camera.fov, 58 + clamp(v / 45, 0, 1) * 16, 5, dt); camera.updateProjectionMatrix(); snap = false;
+  camera.fov = damp(camera.fov, 58 + clamp(v / 45, 0, 1) * 16 + (car.boosting ? 7 : 0), 5, dt); camera.updateProjectionMatrix(); snap = false;
 }
 
 // ------------------------------------------------------------------ loop
@@ -132,7 +138,7 @@ function frame(now) {
   if (!paused) { advance(dt, inp); skids(); }
   sound.update(car, inp.horn); car.hitForce = 0;
   player.root.position.set(car.x, 0, car.z); player.root.rotation.y = -car.psi; player.body.position.y = car.heave; player.body.rotation.set(car.roll, 0, -car.pitch, 'YZX');
-  player.wheels.forEach((w, i) => { w.pivot.position.y = player.spec.R + car.h[i]; w.pivot.rotation.y = w.front ? -car.steer : 0; if (w.front || !car.lock) w.spin.rotation.z = -car.spin; });
+  player.wheels.forEach((w, i) => { w.pivot.position.y = player.spec.R + car.h[i]; w.pivot.rotation.y = w.front ? -car.steer : 0; w.spin.rotation.z = -(w.front ? car.spin : car.spinR); });
   blob.position.set(car.x, car.heave + 0.02, car.z); blob.rotation.y = -car.psi; const nt = uniforms.uNight.value > 0.1; player.lights.uTail.value = car.brk > 0.1 && !car.reverse ? 5 : lightsOn ? 1 : 0;
   moveCamera(dt); if ((tick++ & 15) === 0 || snap) props.cull(camera.position.x, camera.position.z);
   // shadow frustum follows the view, snapped to texels to stop shimmering
@@ -140,11 +146,11 @@ function frame(now) {
   for (const l of [...near, ...flood]) l.visible = nt;
   if (nt) { const px = playing ? car.x : camera.position.x, pz = playing ? car.z : camera.position.z, h = props.heads.map(p => [Math.hypot(p[0] - px, p[1] - pz), p]).sort((m, n) => m[0] - n[0]); near.forEach((l, i) => { l.position.set(h[i][1][0], 6.3, h[i][1][1]); l.intensity = 60 * uniforms.uNight.value * clamp((60 - h[i][0]) / 20, 0, 1); }); flood.forEach(l => (l.intensity = 900 * uniforms.uNight.value)); }
   if (sky.material.uniforms.time) sky.material.uniforms.time.value = now * 0.001; sky.position.set(camera.position.x, 0, camera.position.z); stars.position.copy(sky.position);
-  if (playing) hud.update(dt, car, traffic);
+  if (playing) { hud.update(dt, car, traffic); panel.update(); }
   composer.render();
   // adaptive resolution keeps slower GPUs playable
   frames++; ft += raw; if (ft > 2) { const fps = frames / ft; window.__fps = fps; if (document.visibilityState === 'visible' && !settled && ++slow > 1) { slow = 0; if (tried && fps < tried * 1.12) { ratio = best; settled = true; resize(); } else if (fps < 50 && ratio > 0.75) { best = ratio; tried = fps; ratio = Math.max(0.75, ratio * 0.75); resize(); } else settled = true; } frames = ft = 0; }
 }
 await status('Warming up the engine…'); await renderer.compileAsync(scene, camera); composer.render();
 $('#loading').remove(); $('#start').hidden = false; $('#start').focus(); renderer.setAnimationLoop(frame);
-if (import.meta.env.DEV) window.__game = { car, traffic, setTime, props, scene, renderer, camera, start, advance, frame, surf, colliders, setCam: m => { camMode = m; snap = true; }, THREE, composer, sun, setRatio: r => { ratio = r; resize(); } };
+if (import.meta.env.DEV) window.__game = { car, telemetry, tuning, traffic, setTime, props, scene, renderer, camera, start, advance, frame, surf, colliders, setCam: m => { camMode = m; snap = true; }, THREE, composer, sun, setRatio: r => { ratio = r; resize(); } };

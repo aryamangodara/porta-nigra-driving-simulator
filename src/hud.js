@@ -14,6 +14,7 @@ export class Hud {
     const kmh = Math.abs(car.speed) * 3.6; $('#speed').textContent = Math.round(kmh); $('#gear').textContent = car.reverse ? 'R' : kmh < 0.5 && car.thr < 0.02 ? 'N' : 'D' + car.gear;
     const g = this.g, a0 = Math.PI * 0.75, sweep = Math.PI * 1.5; g.clearRect(0, 0, 400, 400); g.lineCap = 'round'; g.lineWidth = 10; const ring = (r, a, b, col) => { g.strokeStyle = col; g.beginPath(); g.arc(200, 200, r, a, b); g.stroke(); };
     ring(170, a0, a0 + sweep, 'rgba(255,255,255,.14)'); ring(170, a0 + sweep * 0.9, a0 + sweep, 'rgba(214,69,51,.75)'); ring(170, a0, a0 + sweep * Math.min(1, Math.max(0.01, car.rpm / 6500)), '#f2f2ee');
+    if (car.boost > 0.01) ring(186, a0, a0 + sweep * car.boost, car.boosting ? '#fff3d0' : '#f0b44c');
     g.fillStyle = 'rgba(255,255,255,.6)'; g.font = '600 18px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (let i = 0; i <= 6; i++) { const a = a0 + (sweep * i * 1000) / 6500; g.fillText(i, 200 + Math.cos(a) * 143, 200 + Math.sin(a) * 143); }
     // heading-up minimap
     const m = this.mx, S = 360, z = 1.25, K = this.K, [x0, z0] = this.map.bounds; m.setTransform(1, 0, 0, 1, 0, 0); m.fillStyle = '#23272a'; m.fillRect(0, 0, S, S); m.translate(S / 2, S * 0.62); m.rotate(-car.psi - Math.PI / 2); m.scale(z, z); m.translate(-car.x, -car.z);

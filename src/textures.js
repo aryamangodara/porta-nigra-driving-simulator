@@ -85,9 +85,9 @@ export function makeTextures() {
     const f = fine(u, v), b = n1(u, v), m = n2(u, v), k = 0.55 + f * 0.6 + b * 0.25;
     return [(74 + m * 34) * k, (98 + m * 14) * k, 40 * k, f * 1.6];
   });
-  T.yard = surface(512, 1.5, (u, v) => {
-    const f = fine(u, v), b = n1(u, v), m = n2(u, v);
-    return rgb(132, 127, 118, 0.6 + f * 0.28 + b * 0.22 + (m > 0.6 ? -0.06 : 0), f);
+  T.yard = surface(512, 3, (u, v) => { // loose gravel
+    const f = fine(u, v), b = n1(u, v), m = n2(u, v), p = f > 0.6 ? 1.18 : f < 0.36 ? 0.7 : 1;
+    return rgb(150, 142, 128, (0.62 + f * 0.26 + b * 0.18 + (m > 0.6 ? -0.05 : 0)) * p, f * 1.5);
   });
   const st = blocks(8, 5, 3, 0.006, 0.6);
   T.stone = surface(1024, 5, (u, v) => {
