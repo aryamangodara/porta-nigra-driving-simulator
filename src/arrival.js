@@ -1,6 +1,14 @@
 // Has the car been parked? No Three.js in here, so that it can be tested on its own.
+import { DECKS, deckFrame } from './places.js';
+
 /** The parking space at the end of the drive: middle, direction, length and width. */
 export const BAY = { x: -1389.3, z: 829.35, psi: 0, L: 5.6, W: 2.8 };
+const bridge = deckFrame(DECKS.roman);
+/** Only reveal the parking space on the map once the player reaches the Römerbrücke or Trier-West. */
+export function bayOnMap(x, z) {
+  const [s, t] = bridge.from(x, z);
+  return (s >= 0 && Math.abs(t) < 20) || (s >= 175 && z > 600);
+}
 const HALF = [2.29, 0.9]; // the car
 const SLACK = 0.4; // so far may a wheel stand over the line
 const HOLD = 0.9; // seconds the car has to stand still

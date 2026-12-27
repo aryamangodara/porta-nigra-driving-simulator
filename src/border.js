@@ -1,9 +1,9 @@
 // Where the mapped area ends the Trier police have closed the roads: patrol cars, barriers, officers, flashing blue lights.
 import * as THREE from 'three';
 import { Parts } from './parts.js';
-import { carGeometry, shellMaterial, MATS, SPECS } from './cars.js';
+import { carGeometry, shellMaterial, MATS, SPECS, placed } from './cars.js';
 import { body, material, settle, standing } from './people.js';
-import { height } from './terrain.js';
+import { height, rigid } from './terrain.js';
 import { KERB } from './city.js';
 import { Area, shrink } from './area.js';
 import { DECKS, UNDER, deckFrame } from './places.js';
@@ -131,7 +131,8 @@ export function buildBorder(scene, map, surf, solid) {
   for (let i = 1; i < 14; i++)
     F.rod([-1.1 + i * 0.157, 0.22, 0], [-1.1 + i * 0.157, 1.08, 0], 0.009, '#b4b9bb', 0.009, 5);
   const meshes = [];
-  const tile = (list, geo, mat, y) => {
+  /** car: the kind of car these belong to; they stand stiffly on its wheels */
+  const tile = (list, geo, mat, y, car) => {
     const by = new Map();
     for (const q of list) {
       const k = Math.floor(q[0] / TILE) + ':' + Math.floor(q[1] / TILE);
@@ -139,8 +140,12 @@ export function buildBorder(scene, map, surf, solid) {
     }
     for (const l of by.values()) {
       const m = new THREE.InstancedMesh(geo, mat, l.length);
-      l.forEach((q, i) => m.setMatrixAt(i, M(q[0], y ?? (surf(q[0], q[1]) === 1 ? 0 : KERB), q[1], q[2])));
+      l.forEach((q, i) => {
+        const up = y ?? (surf(q[0], q[1]) === 1 ? 0 : KERB);
+        m.setMatrixAt(i, car ? placed(car, q[0], q[1], -q[2], up) : M(q[0], up, q[1], q[2]));
+      });
       m.castShadow = m.receiveShadow = true;
+      if (car) rigid(m);
       m.computeBoundingSphere();
       scene.add(m);
       meshes.push(m);
@@ -279,7 +284,7 @@ export function buildBorder(scene, map, surf, solid) {
     [bar.clone().translate(0.05, top + 0.05, 0.4), blue[0]],
     [bar.clone().translate(0.05, top + 0.05, -0.4), blue[1]],
   ])
-    tile(cars, geo, mat);
+    tile(cars, geo, mat, undefined, S);
 
   // ---- officers in dark blue with hi-vis vests and peaked caps
   const lin = (c) => new THREE.Color(c).toArray(),

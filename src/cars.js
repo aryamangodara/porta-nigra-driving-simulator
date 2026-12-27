@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lerp, clamp } from './util.js';
 import { LOW } from './quality.js';
+import { stand } from './stand.js';
+import { height, rigid } from './terrain.js';
 import { AROUND } from './reflections.js';
 
 /**
@@ -82,6 +84,17 @@ export const SPECS = {
     lean: 0.8,
   },
 };
+/** How a car of this kind stands on the ground at a place: see stand.js. */
+export const stance = (s, x, z, psi) => stand(height, x, z, psi, ...axles(s), s.W / 2 - 0.125);
+const holder = new THREE.Object3D();
+/** The matrix of a car that stands there. lift: above the ground; dive, lean: what its springs add to the tilt. */
+export function placed(s, x, z, psi, lift = 0, dive = 0, lean = 0) {
+  const g = stance(s, x, z, psi);
+  holder.position.set(x, g.y + lift, z);
+  holder.rotation.set(g.roll + lean, -psi, g.pitch - dive, 'YZX');
+  holder.updateMatrix();
+  return holder.matrix;
+}
 const axles = (s) => [s.wb / 2 + (s.off ?? 0.03), -s.wb / 2 + (s.off ?? 0.03)];
 /** Value at t on a line through [t, value] points. */
 const along = (pts, t) => {
@@ -508,7 +521,7 @@ export function shellMaterial(type, color = 0xffffff) {
       clearcoatRoughness: 0.03,
       side: THREE.DoubleSide,
     });
-  m.defines = { ...m.defines, ...(LOW ? {} : { AROUND: '' }) };
+  m.defines = { ...m.defines, ...(LOW ? {} : { AROUND: '' }), RIGID: '' };
   m.onBeforeCompile = (q) => {
     Object.assign(q.uniforms, u, AROUND);
     q.vertexShader =
@@ -643,6 +656,7 @@ export class Fleet {
       m.receiveShadow = true;
       m.userData.moves = true;
       m.frustumCulled = false;
+      rigid(m);
       scene.add(m);
       return [k, m];
     });
@@ -746,5 +760,6 @@ export function playerCar(color = '#7c0a11') {
       root.add(pivot);
       wheels.push({ pivot, spin, front: x > 0 });
     }
+  rigid(root);
   return { root, body, wheels, lights, spec: s };
 }

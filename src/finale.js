@@ -11,24 +11,21 @@ export const LINKS = [
   ['X', 'https://x.com/aryamangodara', '@aryamangodara'],
   ['Medium', 'https://medium.com/@aryamangodara', '@aryamangodara'],
 ];
-const CREDITS = [
-  ['A game by', ['Aryaman Godara']],
-  ['Find me on', LINKS],
-  ['The car', ['Godara', 'TR AG 007']],
-  [
-    'The places',
-    ['Porta Nigra', 'Hauptmarkt', 'Trierer Dom', 'Hauptbahnhof', 'Kornmarkt', 'Römerbrücke and Mosel', 'Westbahnhof'],
-  ],
-  [
-    'With thanks to',
-    [
-      ['Map data', 'https://www.openstreetmap.org/copyright', '© OpenStreetMap contributors'],
-      ['Terrain', 'https://lvermgeo.rlp.de/', '© GeoBasis-DE / LVermGeoRP (dl-de/by-2-0)'],
-      ['Weather', 'https://open-meteo.com/', 'Open-Meteo.com'],
-      ['Movement of the people', 'https://quaternius.com/', 'Quaternius'],
-      ['3D engine', 'https://threejs.org/', 'Three.js'],
-    ],
-  ],
+const PLACES = [
+  'Porta Nigra',
+  'Hauptmarkt',
+  'Trierer Dom',
+  'Hauptbahnhof',
+  'Kornmarkt',
+  'Römerbrücke & Mosel',
+  'Westbahnhof',
+];
+const THANKS = [
+  ['Map data', 'https://www.openstreetmap.org/copyright', '© OpenStreetMap contributors'],
+  ['Terrain', 'https://lvermgeo.rlp.de/', '© GeoBasis-DE / LVermGeoRP (dl-de/by-2-0)'],
+  ['Weather', 'https://open-meteo.com/', 'Open-Meteo.com'],
+  ['People animation', 'https://quaternius.com/', 'Quaternius'],
+  ['3D engine', 'https://threejs.org/', 'Three.js'],
 ];
 /** Pages that take a link to share; Instagram has none and gets a picture instead. */
 export const shareLinks = (text) => ({
@@ -47,40 +44,86 @@ const ICONS = {
 };
 const icon = (k) =>
     `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${ICONS[k]}"/></svg>`,
-  link = ([k, url, t]) => `<a href="${url}" target="_blank" rel="noopener"><small>${k}</small>${t}</a>`;
+  link = ([k, url, t]) =>
+    `<a class="pill" href="${url}" target="_blank" rel="noopener"><small>${k}</small><span>${t}</span></a>`;
 
 export class Finale {
   /** drive: go on driving, menu: back to the start screen */
   constructor({ drive, menu }) {
     this.on = false;
     this.timers = [];
+    this.raf = 0;
+    this.scrollY = 0;
+    this.paused = false;
+    this.pauseUntil = 0;
+    this.dragging = false;
     const el = (this.el = document.createElement('div'));
     el.id = 'finale';
     el.hidden = true;
     el.innerHTML = `
       <section class="won" role="dialog" aria-label="Congratulations">
+        <span class="eyebrow">Journey complete</span>
         <h2>Congratulations!</h2>
-        <p>You drove through Trier, crossed the Mosel and parked where the journey ends. That completes Porta Nigra Drive.</p>
+        <p>You explored Trier, crossed the Mosel, and found the reserved bay at the end of Porta Nigra Drive.</p>
         <dl><div><dt>Time</dt><dd></dd></div><div><dt>Distance</dt><dd></dd></div><div><dt>Top speed</dt><dd></dd></div></dl>
-        <button data-go="roll">Show credits</button>
+        <div class="won-actions">
+          <button data-go="roll">Show credits</button>
+          <button data-go="share" class="plain">Share drive</button>
+        </div>
       </section>
       <section class="roll" role="dialog" aria-label="Credits">
-        <div class="reel">
-          <div class="mark">${logo(120)}</div>
-          <h2>Porta Nigra Drive</h2>
-          ${CREDITS.map(
-            ([t, l]) =>
-              `<h3>${t}</h3><ul>${l.map((q) => `<li>${typeof q === 'string' ? q : link(q)}</li>`).join('')}</ul>`,
-          ).join('')}
-          <p>© 2026 Aryaman Godara<br />Thank you for playing.</p>
+        <div class="roll-stage">
+          <div class="reel">
+            <div class="hero">
+              <div class="mark">${logo(72)}</div>
+              <h2>Porta Nigra Drive</h2>
+              <p class="subtitle">Trier, Germany · Edition 1.8</p>
+              <div class="rule" aria-hidden="true"></div>
+            </div>
+            <div class="credit-block">
+              <h3>Created by</h3>
+              <p class="creator">Aryaman Godara</p>
+            </div>
+            <div class="credit-block">
+              <h3>Connect</h3>
+              <div class="social-grid">${LINKS.map(link).join('')}</div>
+            </div>
+            <div class="credit-block">
+              <h3>The car</h3>
+              <div class="car-badge">
+                <span class="make">Godara</span>
+                <span class="plate"><i aria-hidden="true">D</i><span>TR AG 007</span></span>
+              </div>
+            </div>
+            <div class="credit-block">
+              <h3>Landmarks of Trier</h3>
+              <ul class="places">${PLACES.map((p) => `<li>${p}</li>`).join('')}</ul>
+            </div>
+            <div class="credit-block">
+              <h3>With thanks to</h3>
+              <dl class="thanks">${THANKS.map(
+                ([role, url, name]) =>
+                  `<div><dt>${role}</dt><dd><a href="${url}" target="_blank" rel="noopener">${name}</a></dd></div>`,
+              ).join('')}</dl>
+            </div>
+            <div class="closing">
+              <div class="rule" aria-hidden="true"></div>
+              <p class="signoff">Thank you for playing.</p>
+              <p class="copy">© 2026 Aryaman Godara</p>
+            </div>
+          </div>
         </div>
-        <button data-go="share">Skip credits</button>
+        <div class="roll-bar">
+          <button data-act="pause" class="plain">Pause</button>
+          <button data-go="share">Skip credits</button>
+        </div>
       </section>
       <section class="share" role="dialog" aria-label="Share your drive">
         <img alt="Your parked car" />
         <div>
+          <span class="eyebrow">Trier-West · Finish</span>
           <h2>Share your drive</h2>
-          <p class="note" aria-live="polite">Challenge your friends to beat your time.</p>
+          <p class="note" aria-live="polite">Challenge your friends to find the finish and beat your time.</p>
           <div class="nets">${Object.keys(ICONS)
             .map((k) => `<button data-net="${k}">${icon(k)}${k}</button>`)
             .join('')}</div>
@@ -90,36 +133,98 @@ export class Finale {
       </section>`;
     document.body.append(el);
     this.note = el.querySelector('.note');
+    this.stage = el.querySelector('.roll-stage');
     this.reel = el.querySelector('.reel');
-    this.reel.addEventListener('animationend', () => this.step === 'roll' && this.show('share'));
+    this.pauseBtn = el.querySelector('[data-act="pause"]');
+    const nudge = () => {
+      this.scrollY = this.stage.scrollTop;
+      this.pauseUntil = performance.now() + 1600;
+    };
+    const endDrag = () => {
+      if (!this.dragging) return;
+      this.dragging = false;
+      nudge();
+    };
+    this.stage.addEventListener('wheel', nudge, { passive: true });
+    this.stage.addEventListener('touchmove', nudge, { passive: true });
+    this.stage.addEventListener('pointerdown', () => (this.dragging = true));
+    addEventListener('pointerup', endDrag);
+    addEventListener('pointercancel', endDrag);
     el.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
-      const { go, net } = b.dataset;
-      if (net) this.send(net);
+      const { go, net, act } = b.dataset;
+      if (act === 'pause') {
+        this.paused = !this.paused;
+        this.pauseBtn.textContent = this.paused ? 'Resume' : 'Pause';
+      } else if (net) this.send(net);
       else if (go === 'drive' || go === 'menu') {
         this.close();
         (go === 'drive' ? drive : menu)();
-      } else this.show(go);
+      } else if (go) this.show(go);
     });
+  }
+  stopScroll() {
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+  }
+  startScroll() {
+    this.stopScroll();
+    this.paused = false;
+    this.pauseUntil = 0;
+    this.dragging = false;
+    this.pauseBtn.textContent = 'Pause';
+    this.scrollY = 0;
+    this.appliedY = 0;
+    this.stage.scrollTop = 0;
+    let last = 0;
+    const step = (now) => {
+      if (!this.on || this.step !== 'roll') return;
+      const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+      last = now;
+      if (Math.abs(this.stage.scrollTop - this.appliedY) > 2) {
+        this.scrollY = this.appliedY = this.stage.scrollTop;
+        this.pauseUntil = now + 1600;
+      }
+      const hoveringLink = !!this.reel.querySelector('a:hover, a:focus-visible');
+      if (!this.paused && !this.dragging && !hoveringLink && now >= this.pauseUntil) {
+        const max = Math.max(0, this.stage.scrollHeight - this.stage.clientHeight);
+        if (this.scrollY >= max - 1) {
+          this.stopScroll();
+          this.timers.push(setTimeout(() => this.on && this.step === 'roll' && this.show('share'), 1600));
+          return;
+        }
+        this.scrollY = Math.min(max, this.scrollY + 54 * dt);
+        this.stage.scrollTop = this.scrollY;
+        this.appliedY = this.stage.scrollTop;
+      } else if (this.dragging || now < this.pauseUntil) {
+        this.scrollY = this.appliedY = this.stage.scrollTop;
+      }
+      this.raf = requestAnimationFrame(step);
+    };
+    this.raf = requestAnimationFrame(step);
   }
   /** Shows one of the three pages: won, roll, share. */
   show(step) {
     this.step = step;
     this.timers.forEach(clearTimeout);
     this.timers = [];
+    this.stopScroll();
     this.el.dataset.step = step;
     for (const s of this.el.children) s.inert = !s.classList.contains(step);
-    this.el.querySelector(`.${step} button`).focus({ preventScroll: true });
+    const focusTarget =
+      step === 'roll' ? this.el.querySelector('.roll [data-go="share"]') : this.el.querySelector(`.${step} button`);
+    focusTarget?.focus({ preventScroll: true });
     if (step === 'won') this.timers.push(setTimeout(() => this.show('roll'), 9000));
-    if (step === 'share') this.note.textContent = 'Challenge your friends to beat your time.';
+    if (step === 'roll') this.startScroll();
+    if (step === 'share') this.note.textContent = 'Challenge your friends to find the finish and beat your time.';
   }
   open({ time, dist, top }) {
     const km = (dist / 1000).toFixed(1);
     this.on = true;
     this.shot = false;
-    this.text = `I drove ${km} km through Trier in ${clock(time)} and parked at the finish of Porta Nigra Drive. Can you beat that?`;
-    const dd = this.el.querySelectorAll('dd');
+    this.text = `I found the finish and drove ${km} km through Trier in ${clock(time)} on Porta Nigra Drive. Can you beat that?`;
+    const dd = this.el.querySelectorAll('.won dd');
     dd[0].textContent = clock(time);
     dd[1].textContent = `${km} km`;
     dd[2].textContent = `${Math.round(top * 3.6)} km/h`;
@@ -130,6 +235,8 @@ export class Finale {
   close() {
     this.on = false;
     this.timers.forEach(clearTimeout);
+    this.timers = [];
+    this.stopScroll();
     this.el.hidden = true;
     document.activeElement?.blur();
   }

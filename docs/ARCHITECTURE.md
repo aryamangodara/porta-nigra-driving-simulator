@@ -47,6 +47,7 @@ The game is laid out and simulated on a **flat plan**. `terrain.js` patches the 
 - `loadTerrain()` must finish **before the first material is compiled**.
 - Long, thin geometry needs intermediate vertices, or it cuts through or floats over slopes. Ground is tessellated in `flatMesh()`.
 - Things that must stay level (buildings, the gate, the cathedral) add `height(x, z)` themselves and are marked with `rigid(root)`, which turns the lifting off.
+- Vehicles are `rigid` too. `placed()` and `stance()` in `cars.js` measure the ground under the four wheels (`stand.js`) and tilt the whole body, so it never bends.
 - Hand-written `ShaderMaterial`s are lifted only if they include the height function (see `particles.js`).
 - Lights and cameras are not meshes: add `height(x, z)` to their y.
 - `growBounds(scene)` runs once after building, because culling volumes are computed on the flat plan.

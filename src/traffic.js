@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Area } from './area.js';
 import { rng, pick, clamp, angDiff, damp } from './util.js';
-import { Fleet, COLORS, SPECS } from './cars.js';
+import { Fleet, COLORS, SPECS, placed } from './cars.js';
 
 const AWAY = 480; // cars further away than this come back into the streets around the player
 export class Traffic {
@@ -88,7 +88,6 @@ export class Traffic {
       };
     });
     this.fleets = Object.fromEntries(types.map((t) => [t, new Fleet(t, (per[t] ?? 0) + 1, scene)]));
-    this.o = new THREE.Object3D();
     this.time = 0;
     this.cars.forEach((c) => this.spawn(c, { x: 0, z: 0 }, 35));
   }
@@ -390,9 +389,6 @@ export class Traffic {
       }
   }
   place(c) {
-    this.o.position.set(c.x, 0, c.z);
-    this.o.rotation.set(c.roll, -c.psi, -c.pitch, 'YXZ');
-    this.o.updateMatrix();
-    this.fleets[c.type].set(c.idx, this.o.matrix, c.color);
+    this.fleets[c.type].set(c.idx, placed(SPECS[c.type], c.x, c.z, c.psi, 0, c.pitch, c.roll), c.color);
   }
 }

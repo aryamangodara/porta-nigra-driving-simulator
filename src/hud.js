@@ -1,6 +1,6 @@
 import { inside } from './util.js';
 import { THETA, toWorld } from './porta.js';
-import { BAY } from './arrival.js';
+import { BAY, bayOnMap } from './arrival.js';
 import { FOUNTAIN_G, DECKS, deckFrame } from './places.js';
 const $ = (s) => document.querySelector(s),
   bridge = deckFrame(DECKS.roman);
@@ -106,8 +106,8 @@ export class Hud {
       m.arc(c.x, c.z, 2.4, 0, 7);
       m.fill();
     }
-    // the parking space at the end of the drive; while it is far away its sign stays at the edge
-    {
+    // the parking space at the end of the drive: hidden until the player reaches the Römerbrücke (or Trier-West)
+    if (bayOnMap(car.x, car.z)) {
       const a = -car.psi - Math.PI / 2,
         [dx, dz] = [(BAY.x - car.x) * z, (BAY.z - car.z) * z],
         q = 26,

@@ -7,7 +7,8 @@ import { defaults } from './tuning.js';
 const G = 9.81,
   GEARS = [3.7, 2.15, 1.45, 1.08, 0.86, 0.72],
   FINAL = 3.9,
-  HW = 0.77;
+  HW = 0.77,
+  STEEP = 0.25; // steepest slope that is felt
 const S = (kind, mu, drag, rough, up, bump) => ({ kind, mu, drag, rough, up, bump });
 // surface codes from the map raster; mu is multiplied by the asphalt / gravel tuning values
 export const SURF = {
@@ -289,7 +290,8 @@ export class Car {
     );
     let drive =
       Math.min(T.forwardForce, (T.forwardForce * 17) / Math.max(au, 1)) * this.thr * (this.shift > 0.1 ? 0.45 : 1);
-    if (this.reverse) drive = au > 9 ? 0 : -drive * 0.6;
+    // as strong as the first gear, so that the car gets out backwards wherever it got in; ends at 36 km/h
+    if (this.reverse) drive *= -clamp((10 - au) / 2, 0, 1);
     else if (this.thr < 0.05 && au > 1.5) drive = -420;
 
     // ---- boost: slides fill the tank, Shift empties it
@@ -339,9 +341,12 @@ export class Car {
     this.r += (Mz / this.I) * dt;
 
     if (this.slope && (V > 0.6 || this.thr > 0.1)) {
-      const g = this.slope(this.x, this.z);
-      this.vx -= G * g[0] * dt;
-      this.vz -= G * g[1] * dt;
+      const [gx, gz] = this.slope(this.x, this.z),
+        steep = Math.hypot(gx, gz),
+        // never more than the engine can climb: nobody should be trapped on a bank
+        pull = (G * Math.min(steep, STEEP)) / (steep || 1);
+      this.vx -= pull * gx * dt;
+      this.vz -= pull * gz * dt;
     }
 
     // ---- low speed: blend to a rolling (kinematic) model, which cannot jitter

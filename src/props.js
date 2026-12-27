@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, inside, pick } from './util.js';
-import { carGeometry, SHELLS, MATS, COLORS, SPECS } from './cars.js';
+import { carGeometry, SHELLS, MATS, COLORS, SPECS, placed } from './cars.js';
+import { rigid } from './terrain.js';
 import { Q } from './quality.js';
 import { KERB, uniforms } from './city.js';
 import { stationWorld } from './station.js';
@@ -136,8 +137,10 @@ export function buildProps(scene, map, T, surf, taxis, cards, river) {
 
   // instance lists rebuilt around the camera, nearest-first cost stays bounded
   const culled = [],
-    far = (geos, mat, list, R) => {
-      const all = list.map((q) => ({ x: q[0], z: q[2], m: M(...q).clone(), c: q[5] }));
+    /** car: the kind of car, if these are cars; they stand stiffly on their wheels */
+    far = (geos, mat, list, R, car) => {
+      const place = (q) => (car ? placed(car, q[0], q[2], -q[3], q[1]) : M(...q)).clone(),
+        all = list.map((q) => ({ x: q[0], z: q[2], m: place(q), c: q[5] }));
       culled.push({
         all,
         R: R * R,
@@ -145,6 +148,7 @@ export function buildProps(scene, map, T, surf, taxis, cards, river) {
           const k = new THREE.InstancedMesh(g, mat[i], Math.max(1, list.length));
           k.castShadow = k.receiveShadow = true;
           k.frustumCulled = false;
+          if (car) rigid(k);
           if (all[0]?.c) k.setColorAt(0, all[0].c);
           scene.add(k);
           return k;
@@ -601,6 +605,7 @@ export function buildProps(scene, map, T, surf, taxis, cards, river) {
       [SHELLS[t], MATS.dark, MATS.chrome],
       parked[t].map((q) => [...q.slice(0, 4), 1, new THREE.Color(q[4] ?? pick(r, COLORS))]),
       Q.parked,
+      SPECS[t],
     );
   }
 

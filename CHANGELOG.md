@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.8.1 (2026-12-27)
+
+### Changed
+
+- New credits, with a pause button and scrolling by hand
+- The parking space at the end of the drive only shows on the small map once the player reaches the Römerbrücke
+- The game loads faster: the shaders of the shadows are built together with the others
+
+### Fixed
+
+- Cars bent like cloth on uneven ground. Every vehicle is now one stiff body that tilts on its four wheels
+- Reverse was too weak to get back up a bank; it now pulls as hard as first gear, and no slope is stronger than the engine
+
 ## 1.8.0 (2026-12-27)
 
 ### Added

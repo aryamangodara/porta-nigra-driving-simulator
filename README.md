@@ -102,7 +102,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 | `clouds.js` | Ray-marched clouds |
 | `shadows.js`, `reflections.js`, `cull.js` | Reuses the shadows of everything that stands still; the town mirrored in the car; tiles and drawing distance |
 | `people.js`, `body.js`, `traffic.js` | Crowd and cafés; the shape of a person; AI cars |
-| `cars.js`, `physics.js`, `tuning.js` | Car bodies; handling and collisions; handling variables |
+| `cars.js`, `stand.js`, `physics.js`, `tuning.js` | Car bodies; how they stand on uneven ground; handling and collisions; handling variables |
 | `bollards.js`, `bollard-logic.js` | Retractable bollards: looks and lights; when they open |
 | `assist.js`, `touch.js` | Easy mode; on-screen controls |
 | `post.js`, `textures.js`, `weather.js`, `quality.js` | Post-processing; generated textures; weather; PC and phone settings |

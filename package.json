@@ -1,6 +1,6 @@
 {
   "name": "porta-nigra-driving-simulator",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "Browser driving simulator around the Porta Nigra in Trier, Germany",
   "scripts": {
     "dev": "vite",

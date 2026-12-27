@@ -82,6 +82,8 @@ function patch() {
     L.uniforms.uTerrain = uTerrain;
   }
 }
+const RIGID_DEPTH = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
+RIGID_DEPTH.defines = { RIGID: '' };
 /** For things whose vertices already carry their true height, or that sit nowhere on the map. */
 export function rigid(root) {
   root.traverse((m) => {
@@ -89,10 +91,7 @@ export function rigid(root) {
     for (const k of [].concat(m.material)) {
       k.defines = { ...k.defines, RIGID: '' };
     }
-    if (m.castShadow) {
-      m.customDepthMaterial = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
-      m.customDepthMaterial.defines = { RIGID: '' };
-    }
+    if (m.castShadow) m.customDepthMaterial = RIGID_DEPTH;
   });
   return root;
 }

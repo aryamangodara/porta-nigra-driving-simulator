@@ -60,6 +60,7 @@ export class FxPass extends Pass {
     this.maskScene = new THREE.Scene();
     this.maskScene.matrixWorldAutoUpdate = false;
     this.maskScene.overrideMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false });
+    this.maskScene.overrideMaterial.defines = { RIGID: '' };
     this.maskScene.children.push(root); /* the root stays parented to the real scene */
   }
   constructor(camera) {

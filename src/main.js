@@ -48,7 +48,7 @@ import { buildPorta, toWorld, THETA } from './porta.js';
 import { buildProps, treeGeometry } from './props.js';
 import { buildStation, STATION_SPAWN } from './station.js';
 import { buildDetails } from './details.js';
-import { playerCar, SHELLS } from './cars.js';
+import { playerCar, stance, SHELLS } from './cars.js';
 import { Car, Colliders } from './physics.js';
 import { Traffic } from './traffic.js';
 import { Sound } from './audio.js';
@@ -699,6 +699,7 @@ const finish = () => {
   touch.release();
   if (!panel.el.hidden) panel.toggle();
   $('#hud').classList.remove('on');
+  $('#toast').classList.remove('on');
   sound.cheer();
   finale.open(arrival);
 };
@@ -706,7 +707,7 @@ const start = (at) => {
   if (playing) return;
   goTo(Array.isArray(at) ? at : SPAWN);
   arrival.start();
-  setTimeout(() => playing && hud.toast('Cross the Mosel and park at the P', 4200), 1200);
+  setTimeout(() => playing && hud.toast('Explore Trier and find the reserved parking spot', 4200), 1200);
   playing = true;
   $('#menu').classList.add('off');
   $('#hud').classList.add('on');
@@ -915,7 +916,7 @@ function moveCamera(dt) {
   }
   if (camMode > 1) {
     const [f, h] = camMode === 2 ? [0.42, 1.3] : [2.25, 0.62];
-    camera.position.set(car.x + c * f, y + h, car.z + s * f);
+    camera.position.set(car.x + c * f, y + h + (stood ? Math.sin(stood.pitch) * f : 0), car.z + s * f);
     const a = car.psi + orbit[0];
     camera.up.set(-s * car.roll * 0.6, 1, c * car.roll * 0.6);
     camera.lookAt(
@@ -982,6 +983,7 @@ let shadows = null, // these are set once everything is built
   reach = null;
 let sunk = 0; // seconds spent in the river
 /** How far the water carries the car above the river bed; it goes down slowly. */
+let stood = null; // how the car stands on the ground: see stand.js
 const afloat = () => (sunk ? Math.max(0, LEVEL - 0.5 - sunk * 0.75 - height(car.x, car.z)) : 0);
 function advance(dt, inp) {
   acc += dt;
@@ -1068,18 +1070,16 @@ function frame(now) {
     hemi.intensity = (time === 2 ? 0.8 : 0) + flash * 2.5;
   } // roads soak in 25 s, dry in 40 s
   car.hitForce = 0;
-  player.root.position.set(car.x, afloat(), car.z);
-  player.root.rotation.y = -car.psi;
+  // one stiff body on four wheels: it tilts with the ground, and the springs take up the rest
+  const st = (stood = stance(player.spec, car.x, car.z, car.psi));
+  player.root.position.set(car.x, st.y + afloat(), car.z);
+  player.root.rotation.set(st.roll, -car.psi, st.pitch, 'YZX');
   player.body.position.y = car.heave;
   player.body.rotation.set(car.roll * 1.55, 0, -car.pitch * 1.55, 'YZX');
-  lampRig.position.set(car.x, height(car.x, car.z) + car.heave + afloat(), car.z);
-  {
-    const g = slope(car.x, car.z),
-      [c, s] = car.fwd;
-    lampRig.rotation.set(0, -car.psi, g[0] * c + g[1] * s - car.pitch, 'YZX');
-  }
+  lampRig.position.set(car.x, st.y + car.heave + afloat(), car.z);
+  lampRig.rotation.set(0, -car.psi, st.pitch - car.pitch, 'YZX');
   player.wheels.forEach((w, i) => {
-    w.pivot.position.y = player.spec.R + car.h[i];
+    w.pivot.position.y = player.spec.R + car.h[i] + st.wheels[i];
     w.pivot.rotation.y = w.front ? -car.steer : 0;
     w.spin.rotation.z = -(w.front ? car.spin : car.spinR);
   });
@@ -1093,7 +1093,6 @@ function frame(now) {
   fx.dt = raw;
   player.root.updateMatrixWorld();
   fx.car.copy(player.root.matrixWorld);
-  fx.car.elements[13] += height(car.x, car.z);
   if ((tick++ & 15) === 0 || cut) {
     reach?.update(camera.position.x, camera.position.z);
     props.cull(camera.position.x, camera.position.z);
@@ -1223,24 +1222,108 @@ cutUp(scene);
 growBounds(scene);
 scene.traverse((o) => o.isMesh && weldGeometry(o.geometry, THREE.BufferAttribute));
 await status('Warming up the engine…');
+const _w0 = performance.now();
 // Build every shader now, for day and for night: building one later would freeze the drive.
 {
-  const seen = [],
-    lights = [...near, ...flood];
-  renderer.domElement.style.visibility = 'hidden';
+  const lights = [...near, ...flood],
+    nt = uniforms.uNight.value > 0.1,
+    // Shadow-depth materials follow the exact cache keys of WebGLShadowMap.getDepthMaterial.
+    depthScene = new THREE.Scene(),
+    seenDepth = new Set(),
+    depthMats = [],
+    depthGeos = [],
+    tri = (uv, norm) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3));
+      if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2));
+      if (norm) g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+      depthGeos.push(g);
+      return g;
+    },
+    shadowSide = {
+      [THREE.FrontSide]: THREE.BackSide,
+      [THREE.BackSide]: THREE.FrontSide,
+      [THREE.DoubleSide]: THREE.DoubleSide,
+    };
+  scene.traverse((o) => {
+    if (!o.isMesh || !o.castShadow) return;
+    const custom = o.customDepthMaterial,
+      hasHook = custom && custom.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile;
+    for (const m of [].concat(o.material)) {
+      if (!m) continue;
+      const side = m.shadowSide ?? shadowSide[m.side] ?? THREE.BackSide,
+        alphaTest = m.alphaToCoverage ? 0.5 : m.alphaTest,
+        hasUv = !!o.geometry.attributes.uv,
+        hasNorm = !!o.geometry.attributes.normal,
+        key = [
+          custom?.id ?? 'd',
+          +!!o.isInstancedMesh,
+          +!!o.instanceColor,
+          +!!o.isSkinnedMesh,
+          +o.receiveShadow,
+          +hasUv,
+          +hasNorm,
+          side,
+          alphaTest,
+          m.map ? 1 : 0,
+          m.alphaMap ? 1 : 0,
+        ].join('|');
+      if (seenDepth.has(key)) continue;
+      seenDepth.add(key);
+      let dm;
+      if (hasHook) {
+        dm = custom;
+      } else {
+        dm = custom ? custom.clone() : new THREE.MeshDepthMaterial();
+        dm.side = side;
+        dm.alphaTest = alphaTest;
+        dm.map = m.map ?? null;
+        dm.alphaMap = m.alphaMap ?? null;
+        depthMats.push(dm);
+      }
+      const g = hasHook ? o.geometry : tri(hasUv, hasNorm);
+      let p;
+      if (o.isInstancedMesh) {
+        p = new THREE.InstancedMesh(g, dm, 1);
+        if (o.instanceColor) p.setColorAt(0, new THREE.Color());
+      } else {
+        p = new THREE.Mesh(g, dm);
+      }
+      p.receiveShadow = o.receiveShadow;
+      depthScene.add(p);
+    }
+  });
+  // Compile against the composer's offscreen target so shaders match RenderPass (no inline toneMapping/sRGB).
+  renderer.setRenderTarget(composer.renderTarget1);
+  const savedFog = scene.fog,
+    seen = [];
   scene.traverse((o) => {
     if (!o.isMesh && !o.isLine && !o.isPoints) return;
     seen.push([o, o.visible, o.frustumCulled]);
     o.visible = true;
     o.frustumCulled = false;
   });
-  const nt = uniforms.uNight.value > 0.1;
+  renderer.domElement.style.visibility = 'hidden';
   for (const on of [!nt, nt]) {
+    const _p0 = performance.now();
     for (const l of lights) l.visible = on;
-    await renderer.compileAsync(scene, camera);
+    const pMain = renderer.compileAsync(scene, camera);
+    scene.fog = null; // WebGLShadowMap renders with scene = null (no fog)
+    const pDepth = renderer.compileAsync(depthScene, camera, scene);
+    scene.fog = savedFog;
+    await Promise.all([pMain, pDepth]);
+    // Then one real picture of everything: it finds the shadow shaders that the list above did not foresee.
+    shadows.dirty = true;
     composer.render();
     await new Promise((r) => setTimeout(r));
+    renderer.setRenderTarget(composer.renderTarget1);
+    console.info(
+      `warm(on=${on}, depth=${seenDepth.size}): ${(performance.now() - _p0).toFixed(0)}ms programs=${renderer.info.programs.length}`,
+    );
   }
+  // Do not dispose depthMats: material.dispose() releases the compiled WebGLPrograms from the renderer cache.
+  depthGeos.forEach((g) => g.dispose());
+  renderer.setRenderTarget(null);
   renderer.domElement.style.visibility = '';
   for (const [o, v, f] of seen) {
     o.visible = v;
@@ -1250,7 +1333,11 @@ await status('Warming up the engine…');
 }
 reach = new Reach(scene);
 // the first real picture is drawn before the loading picture fades away, so nothing dark shows in between
+const _f0 = performance.now();
 frame(performance.now());
+console.info(
+  `warm total=${(performance.now() - _w0).toFixed(0)}ms (first frame=${(performance.now() - _f0).toFixed(0)}ms)`,
+);
 $('#loading').remove();
 $('#cover')?.classList.add('off');
 setTimeout(() => $('#cover')?.remove(), 1500);

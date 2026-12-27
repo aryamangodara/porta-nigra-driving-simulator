@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Arrival, BAY, clock, guide, inBay } from '../src/arrival.js';
+import { Arrival, BAY, bayOnMap, clock, guide, inBay } from '../src/arrival.js';
+import { BRIDGE_SPAWN, KORN_SPAWN, KRAHNEN, WEST_SPAWN, ZOLLKRAN } from '../src/places.js';
 const at = (dx, dz, psi = BAY.psi, speed = 0) => ({ x: BAY.x + dx, z: BAY.z + dz, psi, speed });
 
 test('parking: forwards, backwards and a little askew all count', () => {
@@ -54,4 +55,10 @@ test('parking help: leads the car in from wherever it was turned towards the spa
 test('parking help: leaves everybody alone who only drives past', () => {
   for (const psi of [Math.PI / 2, -Math.PI / 2, Math.PI]) assert.equal(guide(at(-10, 0, BAY.psi + psi, 10)), null);
   assert.equal(guide(at(-60, 0)), null);
+});
+test('parking on map: hidden in central Trier, visible from Römerbrücke and Trier-West', () => {
+  for (const p of [[0, 0], [-200, 326], [552, 285], KORN_SPAWN, BRIDGE_SPAWN, ZOLLKRAN, KRAHNEN])
+    assert.equal(bayOnMap(p[0], p[1]), false, `hidden at ${p[0]}, ${p[1]}`);
+  for (const p of [[-1165, 871], [-1257, 863], [-1350, 855], [BAY.x, BAY.z], WEST_SPAWN])
+    assert.equal(bayOnMap(p[0], p[1]), true, `visible at ${p[0]}, ${p[1]}`);
 });
