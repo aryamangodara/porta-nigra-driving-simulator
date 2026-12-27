@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.10.1 (2026-12-27)
+
+### Changed
+
+- A cover picture for shared links with the Porta Nigra, the car and the name of the game, under a new file name so that WhatsApp and others fetch it again
+- The German texts call the goal "Zuhause des Entwicklers" instead of "Entwicklerhaus"
+
 ## 1.10.0 (2026-12-27)
 
 ### Added

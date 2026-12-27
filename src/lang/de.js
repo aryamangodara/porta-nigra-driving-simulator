@@ -3,7 +3,7 @@
 export default {
   // start screen
   "Somewhere in Trier is the developer's home. Explore the city, find it and park there. When you are nearby, a parking sign appears on the map. On the way are the Roman gate, the Hauptmarkt, the cathedral and the Roman bridge. You fit through the gateways.":
-    'Irgendwo in Trier steht das Entwicklerhaus. Erkunde die Stadt, finde es und parke dort. Bist du in der Nähe, erscheint ein Parkschild auf der Karte. Auf dem Weg liegen die Porta Nigra, der Hauptmarkt, der Dom und die Römerbrücke. Durch die Tore passt du hindurch.',
+    'Irgendwo in Trier ist das Zuhause des Entwicklers. Erkunde die Stadt, finde es und parke dort. Bist du in der Nähe, erscheint ein Parkschild auf der Karte. Auf dem Weg liegen die Porta Nigra, der Hauptmarkt, der Dom und die Römerbrücke. Durch die Tore passt du hindurch.',
   'A friend found it in {time}, starting from {place}. Can you beat that?':
     'Jemand hat es in {time} gefunden, ab {place}. Bist du schneller?',
   'Loading…': 'Lädt …',
@@ -87,7 +87,7 @@ export default {
   Tuning: 'Tuning',
 
   // while driving
-  "Find the developer's home and park there": 'Finde das Entwicklerhaus und parke dort',
+  "Find the developer's home and park there": 'Finde das Zuhause des Entwicklers und parke dort',
   'You found it!': 'Du hast es gefunden!',
   'Free drive': 'Freie Fahrt',
   '{time} · beat {best}': '{time} · Ziel: unter {best}',
@@ -127,7 +127,7 @@ export default {
   'Congratulations!': 'Glückwunsch!',
   'Journey complete': 'Ziel erreicht',
   "You explored Trier, found the developer's home and parked there.":
-    'Du hast Trier erkundet, das Entwicklerhaus gefunden und dort geparkt.',
+    'Du hast Trier erkundet, das Zuhause des Entwicklers gefunden und dort geparkt.',
   'This was a free drive without a time. "Drive again" starts a timed run.':
     'Das war eine freie Fahrt ohne Zeit. „Nochmal fahren“ startet eine Fahrt mit Zeit.',
   'Your best time from {place} is {time}.': 'Deine Bestzeit ab {place}: {time}.',
@@ -168,7 +168,7 @@ export default {
   'Your parked car': 'Dein geparktes Auto',
   'Trier-West · Finish': 'Trier-West · Ziel',
   "Challenge your friends to find the developer's home faster than you.":
-    'Fordere andere heraus, das Entwicklerhaus schneller zu finden als du.',
+    'Fordere andere heraus, das Zuhause des Entwicklers schneller zu finden als du.',
   Share: 'Teilen',
   'Copy text and link': 'Text und Link kopieren',
   'Text and link copied.': 'Text und Link kopiert.',
@@ -177,9 +177,9 @@ export default {
   'Picture saved. Create a post on Instagram and choose it there.':
     'Bild gespeichert. Erstelle auf Instagram einen Beitrag und wähle es dort aus.',
   "I found the developer's home in Trier in {time}, starting from {place}, on Porta Nigra Drive. Can you find it faster?":
-    'Ich habe bei Porta Nigra Drive das Entwicklerhaus in Trier in {time} gefunden, ab {place}. Bist du schneller?',
+    'Ich habe bei Porta Nigra Drive das Zuhause des Entwicklers in Trier in {time} gefunden, ab {place}. Bist du schneller?',
   "I found the developer's home in Trier on Porta Nigra Drive. Can you find it?":
-    'Ich habe bei Porta Nigra Drive das Entwicklerhaus in Trier gefunden. Findest du es auch?',
+    'Ich habe bei Porta Nigra Drive das Zuhause des Entwicklers in Trier gefunden. Findest du es auch?',
 
   // tuning panel
   'Tuning and telemetry': 'Tuning und Telemetrie',
