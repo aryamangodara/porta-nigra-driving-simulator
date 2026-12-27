@@ -10,6 +10,10 @@ Porta Nigra Drive is by Aryaman Godara ([LICENSE](LICENSE)). It uses the followi
 | © [GeoBasis-DE / LVermGeoRP](https://lvermgeo.rlp.de/), via [Mapterhorn](https://mapterhorn.com/attribution) | Ground heights. `public/data/terrain.bin` is modified: resampled, smoothed and levelled under landmarks. | [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0) |
 | [Open-Meteo](https://open-meteo.com/) | Current weather in Trier, requested live | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
+## Animation
+
+`public/data/people.bin` holds eight clips from the [Universal Animation Library](https://opengameart.org/content/universal-animation-library) (Standard version) by [Quaternius](https://quaternius.com/), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), resampled to 15 frames per second. Credit is not required but gladly given. The library's character model is not used.
+
 ## Software in the published game
 
 [Three.js](https://threejs.org/):

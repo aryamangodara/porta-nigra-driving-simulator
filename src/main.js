@@ -8,13 +8,14 @@ import { loadTerrain, height, slope, growBounds, rigid } from './terrain.js';
 import { buildDom, DOM_SPAWN } from './dom.js';
 import { buildMarket, FOUNTAIN, MARKET_SPAWN } from './market.js';
 import { buildFacades } from './facades.js';
-import { People, buildCafes, seat } from './people.js';
+import { People, buildCafes, seat, loadPeople } from './people.js';
 import { buildPlaza } from './plaza.js';
 import { buildBorder } from './border.js';
 import { buildDecals } from './decals.js';
 import { Particles } from './particles.js';
 import { Pigeons } from './pigeons.js';
 import { Assist } from './assist.js';
+import { buildBollards } from './bollards.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeTextures } from './textures.js';
 import { buildGround, buildCity, uniforms, KERB } from './city.js';
@@ -81,7 +82,10 @@ resize();
 
 await status('Reading the street map…');
 const map = await (await fetch(`${import.meta.env.BASE_URL}data/map.json`)).json();
-await loadTerrain(`${import.meta.env.BASE_URL}data/terrain.bin`);
+await Promise.all([
+  loadTerrain(`${import.meta.env.BASE_URL}data/terrain.bin`),
+  loadPeople(`${import.meta.env.BASE_URL}data/people.bin`),
+]);
 await status('Cutting sandstone…');
 const T = makeTextures();
 uniforms.uNoise.value = T.noise;
@@ -144,6 +148,7 @@ const station = buildStation(scene, map, T),
   props = buildProps(scene, map, T, surf, station.taxis),
   details = buildDetails(scene, map, T, surf);
 props.heads.push(...station.heads);
+const bollards = buildBollards(scene, details.bollards);
 const firstCol = new Colliders(
     [
       ...city.colliders,
@@ -154,7 +159,7 @@ const firstCol = new Colliders(
       ...station.colliders,
       ...details.colliders,
     ],
-    [...props.poles, ...station.poles, ...details.poles, ...plaza.poles, ...market.poles],
+    [...bollards.poles, ...props.poles, ...station.poles, ...details.poles, ...plaza.poles, ...market.poles],
   ),
   solid = (x, z, r) => {
     let h = false;
@@ -414,10 +419,11 @@ const colliders = new Colliders(
     ...market.poles,
     ...cafes.poles,
     ...decals.poles,
+    ...bollards.poles,
   ],
 );
 const people = new People(scene, surf, colliders);
-seat(people, cafes.seats);
+const updateGuests = seat(people, cafes.seats);
 people.eye = camera.position;
 const particles = new Particles(scene),
   pigeons = new Pigeons(scene, [
@@ -778,7 +784,9 @@ function advance(dt, inp) {
   sim += dt;
   props.updateSignals(sim);
   traffic.update(dt, car, people.list);
+  sound.motor = bollards.update(dt, car, traffic.cars);
   people.update(dt, car, share, rainAmt);
+  updateGuests(dt);
   pigeons.update(dt, car, surf);
   market.update(dt);
   particles.update(
@@ -957,6 +965,7 @@ if (import.meta.env.DEV)
   window.__game = {
     height,
     people,
+    bollards,
     pigeons,
     particles,
     facades,

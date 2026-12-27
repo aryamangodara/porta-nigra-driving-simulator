@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Parts } from './parts.js';
 import { carGeometry, shellMaterial, MATS, SPECS } from './cars.js';
-import { body, material, crowd } from './people.js';
+import { body, material, crowd, standing } from './people.js';
 import { height } from './terrain.js';
 import { KERB } from './city.js';
 import { rng } from './util.js';
@@ -231,7 +231,7 @@ export function buildBorder(scene, map, surf) {
     tile(cars, geo, mat, 0);
 
   // ---- officers in dark blue with hi-vis vests and peaked caps
-  const cg = body(),
+  const cg = body(true),
     cm = material(),
     { m: pm, pose } = crowd(scene, cg, cm, cops.length, r),
     lin = (c) => {
@@ -240,22 +240,19 @@ export function buildBorder(scene, map, surf) {
     };
   cops.forEach(([x, z, a], i) => {
     pm.setMatrixAt(i, M(x, surf(x, z) === 1 ? 0 : KERB, z, a));
-    pose.array.set([1.4, 0.12, 0], i * 3);
+    pm.geometry.attributes.iHair.array.set(lin('#f0f0ee'), i * 3); // the cap
     pm.geometry.attributes.iTop.array.set(lin(i % 2 ? '#d9e021' : '#15233f'), i * 3);
     pm.geometry.attributes.iLeg.array.set(lin('#141d33'), i * 3);
   });
   pm.computeBoundingSphere();
-  const C = new Parts();
-  C.cyl(0.15, 0.12, 0.09, 0, 1.79, 0, '#f0f0ee', 20)
-    .cyl(0.122, 0.122, 0.05, 0, 1.74, 0, '#15233f', 20)
-    .box(0.1, 0.015, 0.16, 0.13, 1.72, 0, '#0c0c0e');
-  tile(cops, C.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }));
   const lamp = new THREE.PointLight(0x2a5cff, 0, 38, 1.5);
   scene.add(lamp);
   let near = null;
   return {
     blocks,
     update(t, x, z, night) {
+      cops.forEach((_, i) => pose.array.set(standing(t * 0.4 + i * 0.37), i * 4));
+      pose.needsUpdate = true;
       const a = (t * 1.9) % 1,
         on = [a < 0.09 || (a > 0.16 && a < 0.25), (a > 0.5 && a < 0.59) || (a > 0.66 && a < 0.75)];
       blue.forEach((m, i) => (m.emissiveIntensity = on[i] ? 16 : 0.15));

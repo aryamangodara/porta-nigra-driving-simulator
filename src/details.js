@@ -333,7 +333,7 @@ export function buildDetails(scene, map, T, surf) {
       plat = map.platforms.find((q) => inside(q.p, ...p));
     if (!plat && (s === 1 || s === 5 || !s || Math.hypot(...p) < 26)) continue;
     (kind[k] ??= []).push([p[0], p[1], a != null ? (-(a - 90) * Math.PI) / 180 : face(...p), plat ? 0.87 : KERB, n]);
-    if (!plat && k !== 'taxi') {
+    if (!plat && k !== 'taxi' && k !== 'bollard') {
       if (k === 'shelter') {
         const c = Math.cos(kind[k].at(-1)[2]),
           q = -Math.sin(kind[k].at(-1)[2]);
@@ -376,18 +376,6 @@ export function buildDetails(scene, map, T, surf) {
       ],
     ],
     kind.bin ?? [],
-  );
-  put(
-    [
-      [
-        mergeGeometries([
-          cyl(0.055, 0.065, 0.9, 0, 0.45, 0),
-          new THREE.SphereGeometry(0.07, 20, 12).translate(0, 0.9, 0),
-        ]),
-        steel,
-      ],
-    ],
-    kind.bollard ?? [],
   );
   put(
     [
@@ -543,5 +531,5 @@ export function buildDetails(scene, map, T, surf) {
     }),
     false,
   );
-  return { colliders, poles, signs: cell, setNight: (n) => night.forEach((g) => g(n)) };
+  return { colliders, poles, bollards: kind.bollard ?? [], signs: cell, setNight: (n) => night.forEach((g) => g(n)) };
 }

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.0 (2026-12-27)
+
+### Added
+
+- Retractable bollards: red light while up, green as they sink for an approaching car, up again after it has passed
+
+### Changed
+
+- People have jointed bodies and professionally made animation (Quaternius, CC0): walking, standing, talking, running from the car, sitting in cafés and holding umbrellas. Their shadows move too.
+- Police officers move
+
 ## 1.1.0 (2026-12-27)
 
 ### Added

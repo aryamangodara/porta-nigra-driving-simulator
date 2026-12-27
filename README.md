@@ -4,7 +4,7 @@
 
 Created by **[Aryaman Godara](https://github.com/aryamangodara)**.
 
-A browser driving simulator set in Trier, Germany, around the Roman Porta Nigra, the Hauptmarkt, the cathedral and the Hauptbahnhof. Built with Three.js; no game engine and no image or model files.
+A browser driving simulator set in Trier, Germany, around the Roman Porta Nigra, the Hauptmarkt, the cathedral and the Hauptbahnhof. Built with Three.js; no game engine and no image or model files. People move with animation clips by [Quaternius](https://quaternius.com/) (CC0).
 
 **Play it:** https://aryamangodara.github.io/porta-nigra-driving-simulator/
 
@@ -53,6 +53,7 @@ Gamepads work too: left stick, triggers, A for handbrake, B for horn, X or RB fo
 - Ground heights come from the state survey's laser scan, so the city side of the Porta Nigra lies lower than the road side.
 - The Porta Nigra and its square, the Hauptmarkt with the Petrusbrunnen, the cathedral, the Liebfrauenkirche and the Hauptbahnhof are modelled by hand on their mapped outlines, with photos as reference. They are close, not survey-exact.
 - Facades, sign designs, parked cars, people, market stalls, lamps and the avenue trees are generated. The train, buses and taxis are generic.
+- Bollard positions are real. In the game all of them are retractable and open for any car.
 - Where the map ends, police roadblocks close the streets. Those are invented.
 
 ## Weather
@@ -84,6 +85,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 | `decals.js`, `particles.js`, `pigeons.js` | Road wear and poster columns; smoke, spray and sparks; birds |
 | `people.js`, `traffic.js` | Crowd and cafés; AI cars |
 | `cars.js`, `physics.js`, `tuning.js` | Car bodies; handling and collisions; handling variables |
+| `bollards.js`, `bollard-logic.js` | Retractable bollards: looks and lights; when they open |
 | `assist.js`, `touch.js` | Easy mode; on-screen controls |
 | `post.js`, `textures.js`, `weather.js`, `quality.js` | Post-processing; generated textures; weather; PC and phone settings |
 | `hud.js`, `panel.js`, `telemetry.js`, `audio.js` | Dials and map; tuning panel; logging; sound |

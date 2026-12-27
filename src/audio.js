@@ -54,6 +54,7 @@ export class Sound {
     this.wind = noise('lowpass', 500, 0.3);
     this.road = noise('lowpass', 160, 0.7);
     this.rainN = noise('highpass', 1700, 0.4);
+    this.servo = noise('bandpass', 240, 6);
     this.water = noise('bandpass', 1500, 0.5);
     this.crowdN = noise('bandpass', 420, 1.4);
     this.hornG = c.createGain();
@@ -85,6 +86,7 @@ export class Sound {
     set(this.wind.g.gain, clamp(v / 45, 0, 1) ** 2 * 0.3);
     set(this.road.g.gain, clamp(v / 14, 0, 1) * (0.1 + (car.rough ?? 0) * 0.9));
     set(this.rainN.g.gain, rain * 0.07);
+    set(this.servo.g.gain, (this.motor ?? 0) * 0.5); // bollards going up or down
     set(this.water.g.gain, 0.22 / (1 + (fountain / 7) ** 2));
     set(this.crowdN.g.gain, clamp(crowd, 0, 1) * 0.035 * (0.7 + 0.3 * Math.sin(t * 2.3) * Math.sin(t * 3.7)));
     set(this.hornG.gain, horn ? 0.09 : 0);

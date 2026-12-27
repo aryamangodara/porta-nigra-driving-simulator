@@ -7,7 +7,7 @@ How the game fits together and what to watch out for when changing it. For runni
 `src/main.js` is the only file that knows about everything. In order, it
 
 1. creates the renderer and post-processing chain,
-2. loads `public/data/map.json` and `public/data/terrain.bin`,
+2. loads `map.json`, `terrain.bin` and `people.bin` from `public/data`,
 3. builds the static scene (city, gate, squares, cathedral, station, details, police border),
 4. merges every builder's collision shapes into one `Colliders` grid,
 5. creates the moving things (car, traffic, people, pigeons, particles),
@@ -73,11 +73,12 @@ The car does not climb geometry; `car.slope` only applies gravity along the slop
 - `physics.js` is a planar rigid body with four ray-cast spring and damper struts. It has no Three.js in it and is covered by tests.
 - `assist.js` is easy mode for phones. It outputs the same pedal and steering values as a keyboard would, so physics does not know about it. It also has no Three.js in it.
 - `traffic.js` follows the one-way street graph. Cars keep distance with the Intelligent Driver Model, obey signals, give way at uncontrolled junctions, stop for people and go round a blocked lane.
-- `people.js` keeps a fixed number of walkers around the player and moves them when they fall too far behind. The walk is coded in the vertex shader; it is not motion capture.
+- `bollard-logic.js` decides when a row of bollards sinks. It shares its `[x, z, radius]` entries with `Colliders` and sets the radius negative while the posts are down, so nothing has to be rebuilt.
+- `people.js` keeps a fixed number of walkers around the player and moves them when they fall too far behind. Animation clips are stored in a small texture (`people.bin`, one row per frame, two texels per bone), and the vertex shader reads and blends them, so one draw call moves the whole crowd. Bodies are built in `body()` to fit that skeleton, with every part attached to one bone. `loadPeople()` must finish before `body()` is called. The clips are keyframed by an animator, not motion capture.
 
 ## Data
 
-`public/data` holds generated files; do not edit them by hand. To rebuild both, you need `curl` and `dwebp` (from the WebP tools).
+`public/data` holds generated files; do not edit them by hand. To rebuild the map and terrain, you need `curl` and `dwebp` (from the WebP tools).
 
 ```bash
 curl --data-urlencode data@tools/osm-query.overpassql https://overpass-api.de/api/interpreter -o osm.json
@@ -97,11 +98,19 @@ for f in dem/*.webp; do dwebp "$f" -ppm -o "${f%.webp}.ppm"; done
 npm run terrain -- dem public/data/map.json public/data/terrain.bin
 ```
 
+The animation needs `AnimationLibrary_Godot_Standard.glb` from the [Universal Animation Library](https://opengameart.org/content/universal-animation-library) (CC0):
+
+```bash
+npm run people -- AnimationLibrary_Godot_Standard.glb public/data/people.bin
+```
+
+To use other clips, change `CLIPS` in `tools/build-people.mjs`.
+
 Always rebuild the terrain after the map, because the terrain is levelled under the landmarks. To enlarge the drivable area, change `PLAY` and `BOUNDS` in `tools/build-map.mjs` and the box in the query, and fetch any extra tiles. The police roadblocks follow `PLAY` by themselves.
 
 ## Testing and debugging
 
-- `npm test` checks the physics, telemetry, tuning and easy mode without a browser.
+- `npm test` checks the physics, telemetry, tuning, easy mode and bollards without a browser.
 - In `npm run dev` only, `window.__game` exposes the running game, for example `__game.setTime(2)`, `__game.setWeather('rain', true)` or `__game.go(__game.SPOTS.DOM_SPAWN)`.
 - Also in development, `window.__cam = [x, y, z, targetX, targetY, targetZ, fov]` gives a free camera; `null` returns to the car.
 - There are no automated visual tests. After changing rendering, look at the gate, the Hauptmarkt, the cathedral and the station by day, at night and in rain, on both tiers.

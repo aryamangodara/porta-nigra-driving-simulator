@@ -1,4 +1,5 @@
 // Passers-by around the player, plus pavement cafes. People step or jump out of the way of the car.
+// They are moved on the GPU with clips from Quaternius' Universal Animation Library (CC0).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Parts } from './parts.js';
@@ -10,77 +11,152 @@ const SKIN = ['#f0c8a8', '#e3b08c', '#c98f68', '#8d5a3c', '#5d3a28'],
   LEG = ['#26303f', '#1b1c1f', '#6d6558', '#3a4a63', '#a39a88'],
   HAIR = ['#2a1d14', '#5b3a20', '#b98b4a', '#141210', '#8d8a86'];
 
-/** Facing +x, 1.75 m tall. aPart: which limb swings; aCol: 0 skin, 1 top, 2 legs, 3 hair, 4 shoes. */
-export function body() {
+// Animation baked by tools/build-people.mjs: one row per frame, two texels (position, rotation) per bone.
+let A = null;
+const anim = { value: null };
+export async function loadPeople(url) {
+  const b = await (await fetch(url)).arrayBuffer(),
+    n = new DataView(b).getUint32(0, true);
+  A = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)));
+  const t = new THREE.DataTexture(
+    new Uint16Array(b, 4 + n),
+    A.bones.length * 2,
+    A.rows,
+    THREE.RGBAFormat,
+    THREE.HalfFloatType,
+  );
+  t.minFilter = t.magFilter = THREE.LinearFilter; // blends neighbouring frames for free
+  t.needsUpdate = true;
+  anim.value = t;
+}
+/** Texture row for a point in a looping clip; phase counts loops. */
+const row = (clip, phase) => A.clips[clip].first + (phase - Math.floor(phase)) * A.clips[clip].frames;
+
+/** About 1.8 m tall. Every part hangs on one bone. aCol: 0 skin, 1 top, 2 legs, 3 hair or cap, 4 shoes. */
+export function body(cap = false) {
   const out = [],
-    n = LOW ? 6 : 9,
-    add = (g, part, col) => {
+    n = LOW ? 6 : 10,
+    { thigh, shin, upperArm, forearm } = A.size,
+    add = (bone, g, col) => {
       if (g.index) g = g.toNonIndexed();
       g.deleteAttribute('uv');
       const c = g.attributes.position.count;
-      g.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(c).fill(part), 1));
+      g.setAttribute('aBone', new THREE.BufferAttribute(new Float32Array(c).fill(A.bones.indexOf(bone)), 1));
       g.setAttribute('aCol', new THREE.BufferAttribute(new Float32Array(c).fill(col), 1));
       out.push(g);
     },
-    cap = (r, l, x, y, z) => new THREE.CapsuleGeometry(r, l, LOW ? 2 : 3, n).translate(x, y, z);
-  add(
-    new THREE.LatheGeometry(
-      [
-        [0, 0.86],
-        [0.15, 0.87],
-        [0.16, 0.98],
-        [0.145, 1.12],
-        [0.18, 1.32],
-        [0.17, 1.42],
-        [0.07, 1.49],
-        [0, 1.5],
-      ].map((p) => new THREE.Vector2(...p)),
-      n * 2,
-    ).scale(0.72, 1, 1.12),
-    0,
+    // modelled upright and facing +x, relative to the joint
+    upright = (bone, g, col) =>
+      add(bone, g.applyQuaternion(new THREE.Quaternion(...A.rest[A.bones.indexOf(bone)]).invert()), col),
+    ball = (x, y, z, rx, ry, rz) => new THREE.SphereGeometry(1, n + 2, n).scale(rx, ry, rz).translate(x, y, z),
+    lathe = (points) =>
+      new THREE.LatheGeometry(
+        points.map((p) => new THREE.Vector2(...p)),
+        n,
+      ),
+    // rounded, tapering limb along the bone (+y)
+    limb = (bone, L, r0, r1, col) =>
+      add(
+        bone,
+        lathe([
+          [0, -r0],
+          [r0 * 0.75, -r0 * 0.66],
+          [r0, 0],
+          [(r0 + r1) / 2 + 0.004, L * 0.45],
+          [r1, L],
+          [r1 * 0.7, L + r1 * 0.7],
+          [0, L + r1],
+        ]),
+        col,
+      );
+  upright('hips', ball(0, 0.01, 0, 0.115, 0.13, 0.155), 2);
+  const torso = (points) => lathe(points).scale(0.7, 1, 1);
+  upright(
+    'spine.002',
+    torso([
+      [0.165, -0.24],
+      [0.172, -0.2],
+      [0.158, -0.05],
+      [0.165, 0.1],
+      [0.12, 0.2],
+      [0, 0.22],
+    ]),
     1,
   );
-  add(cap(0.05, 0.08, 0, 1.51, 0), 0, 0);
-  add(new THREE.SphereGeometry(0.105, n * 2, n).scale(1, 1.18, 0.88).translate(0.01, 1.64, 0), 0, 0);
-  add(
-    new THREE.SphereGeometry(0.115, n * 2, n, 0, 6.3, 0, 1.75)
-      .scale(1, 1.15, 0.92)
-      .rotateZ(0.35)
-      .translate(-0.012, 1.655, 0),
-    0,
-    3,
+  upright(
+    'spine.003',
+    torso([
+      [0, -0.14],
+      [0.12, -0.11],
+      [0.168, 0],
+      [0.19, 0.09],
+      [0.165, 0.16],
+      [0.07, 0.205],
+      [0.055, 0.225],
+    ]),
+    1,
   );
-  for (const [s, leg, arm] of [
-    [1, 1, 4],
-    [-1, 2, 3],
-  ]) {
-    add(cap(0.075, 0.3, 0, 0.7, s * 0.085), leg, 2);
-    add(cap(0.058, 0.32, 0, 0.3, s * 0.085), leg, 2);
-    add(new THREE.BoxGeometry(0.25, 0.08, 0.09).translate(0.05, 0.04, s * 0.085), leg, 4);
-    add(cap(0.047, 0.46, 0, 1.17, s * 0.235), arm, 1);
-    add(new THREE.SphereGeometry(0.045, n, 8).translate(0, 0.87, s * 0.235), arm, 0);
+  upright('head', new THREE.CylinderGeometry(0.05, 0.056, 0.16, n).translate(-0.012, -0.02, 0), 0);
+  upright('head', ball(0.022, 0.13, 0, 0.094, 0.122, 0.078), 0);
+  upright('head', ball(0.118, 0.115, 0, 0.018, 0.022, 0.013), 0);
+  if (cap) {
+    upright('head', new THREE.CylinderGeometry(0.135, 0.108, 0.07, n * 2).translate(0.01, 0.25, 0), 3);
+    upright('head', new THREE.CylinderGeometry(0.106, 0.106, 0.045, n * 2).translate(0.01, 0.2, 0), 2);
+    upright('head', new THREE.BoxGeometry(0.09, 0.012, 0.14).translate(0.135, 0.18, 0), 4);
+  } else {
+    const hair = new THREE.SphereGeometry(1, n * 2, n, 0, 6.2832, 0, 1.75).scale(0.104, 0.122, 0.088);
+    upright('head', hair.rotateZ(0.42).translate(0.008, 0.142, 0), 3);
+  }
+  for (const s of ['L', 'R']) {
+    limb(`thigh.${s}`, thigh, 0.085, 0.063, 2);
+    limb(`shin.${s}`, shin - 0.03, 0.063, 0.05, 2);
+    limb(`upper_arm.${s}`, upperArm, 0.058, 0.046, 1);
+    limb(`forearm.${s}`, forearm - 0.015, 0.047, 0.037, 1);
+    add(`hand.${s}`, ball(0, 0.065, 0, 0.032, 0.085, 0.03), 0);
+    const shoe = ball(0.055, -0.045, 0, 0.145, 0.07, 0.048),
+      v = shoe.attributes.position;
+    for (let i = 0; i < v.count; i++) v.setY(i, Math.max(v.getY(i), -0.1)); // flat sole
+    shoe.computeVertexNormals();
+    upright(`foot.${s}`, shoe, 4);
   }
   return mergeGeometries(out);
 }
+
+/** iPose: row of clip A, row of clip B, blend between them, 1 when an umbrella is held up. */
+const skin = (s) => {
+  s.uniforms.uAnim = anim;
+  const f = (v) => v.toFixed(5);
+  s.vertexShader =
+    `attribute float aBone; attribute vec4 iPose; uniform highp sampler2D uAnim; vec3 pAt; vec4 pTurn;
+    vec4 pTexel(float row, float k) { return texture2D(uAnim, vec2((aBone * 2. + k + .5) / ${f(A.bones.length * 2)}, (row + .5) / ${f(A.rows)})); }
+    void pPose() {
+      vec2 rows = iPose.w > .5 && aBone > ${f(A.arm - 0.5)} && aBone < ${f(A.arm + 2.5)} ? vec2(${f(A.clips.hold.first)}) : iPose.xy;
+      pAt = mix(pTexel(rows.x, 0.).xyz, pTexel(rows.y, 0.).xyz, iPose.z);
+      vec4 a = pTexel(rows.x, 1.), b = pTexel(rows.y, 1.); pTurn = normalize(mix(a, dot(a, b) < 0. ? -b : b, iPose.z)); }
+    vec3 pRotate(vec3 v) { return v + 2. * cross(pTurn.xyz, cross(pTurn.xyz, v) + pTurn.w * v); }
+    ` +
+    s.vertexShader
+      .replace('void main() {', 'void main() { pPose();')
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = pRotate(normal);')
+      .replace('#include <begin_vertex>', 'vec3 transformed = pAt + pRotate(position);');
+};
 export function material() {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.85 });
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
+    skin(s);
     s.vertexShader =
-      `attribute float aPart, aCol; attribute vec3 iSkin, iTop, iLeg, iHair, iPose; varying vec3 vP;
-      ` +
+      'attribute float aCol; attribute vec3 iSkin, iTop, iLeg, iHair; varying vec3 vP;\n' +
       s.vertexShader.replace(
-        '#include <begin_vertex>',
-        `vec3 transformed = position; vP = aCol < .5 ? iSkin : aCol < 1.5 ? iTop : aCol < 2.5 ? iLeg : aCol < 3.5 ? iHair : vec3(.03);
-      { bool leg = aPart > .5 && aPart < 2.5, arm = aPart > 2.5; float sg = aPart == 1. || aPart == 3. ? 1. : -1.;
-        if (iPose.z > .5) { if (leg) { float y = transformed.y; if (y > .46) { transformed = vec3(.9 - y, .9 + transformed.x * .9, transformed.z); } else transformed.x += .44; } if (arm) { float d = 1.4 - transformed.y; transformed = vec3(transformed.x + d * .62, 1.4 - d * .72, transformed.z); } if (!leg || position.y > .46) transformed.y -= .42; }
-        else if (leg || arm) { float hy = leg ? .92 : 1.4, a = sin(iPose.x) * sg * iPose.y * (leg ? .5 : .42), c = cos(a), q = sin(a), y = transformed.y - hy; float x = transformed.x; if (leg && y < -.46) x -= max(0., -cos(iPose.x) * sg) * iPose.y * (-.46 - y) * .7; transformed.x = x * c - y * q; transformed.y = hy + x * q + y * c; }
-        if (iPose.z < .5) transformed.y += abs(cos(iPose.x)) * iPose.y * .035; }`,
+        'pPose();',
+        'pPose(); vP = aCol < .5 ? iSkin : aCol < 1.5 ? iTop : aCol < 2.5 ? iLeg : aCol < 3.5 ? iHair : vec3(.03);',
       );
     s.fragmentShader =
       'varying vec3 vP;\n' + s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= vP;');
   };
   return m;
 }
+const shadow = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }); // so that shadows move too
+shadow.onBeforeCompile = skin;
 const lin = (c) => {
   const k = new THREE.Color(c);
   return [k.r, k.g, k.b];
@@ -88,7 +164,7 @@ const lin = (c) => {
 export function crowd(scene, geo, mat, n, r) {
   const g = geo.clone(),
     m = new THREE.InstancedMesh(g, mat, Math.max(1, n)),
-    pose = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, n) * 3), 3);
+    pose = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, n) * 4), 4);
   g.setAttribute('iPose', pose);
   pose.setUsage(THREE.DynamicDrawUsage);
   for (const [k, list] of [
@@ -102,6 +178,7 @@ export function crowd(scene, geo, mat, n, r) {
     g.setAttribute(k, new THREE.InstancedBufferAttribute(a, 3));
   }
   m.castShadow = m.receiveShadow = true;
+  m.customDepthMaterial = shadow;
   m.count = n;
   scene.add(m);
   return { m, pose };
@@ -125,7 +202,11 @@ export class People {
       a: 0,
       road: false,
       v: 1.2,
-      ph: this.r() * 6,
+      ph: this.r(), // place in the walking loop
+      rest: this.r(), // place in the standing loop
+      still: this.r() < 0.35 ? 'talk' : 'idle',
+      gait: this.r() < 0.65 ? 'stroll' : 'walk',
+      run: 0,
       h: 0.92 + this.r() * 0.13,
       wait: 0,
       st: 0,
@@ -134,14 +215,13 @@ export class People {
       dodge: 0,
     }));
     const U = new Parts();
-    U.add(new THREE.ConeGeometry(0.58, 0.26, 10, 1, true).translate(0, 2.08, 0), '#fff').cyl(
-      0.012,
-      0.012,
-      1,
-      0,
-      1.6,
-      0,
+    const [hx, hy, hz] = A.hand; // carried in the raised hand, canopy over the head
+    U.add(new THREE.ConeGeometry(0.6, 0.26, 12, 1, true).translate(hx * 0.6, 2.12, hz * 0.6), '#fff').rod(
+      [hx, hy - 0.08, hz],
+      [hx * 0.6, 2.2, hz * 0.6],
+      0.011,
       '#444',
+      0.011,
       6,
     );
     this.umb = new THREE.InstancedMesh(
@@ -279,8 +359,11 @@ export class People {
         p.x = car.x + lx * c - k * s;
         p.z = car.z + lx * s + k * c;
       }
-      p.st += ((v > 0 ? Math.min(1.5, 0.55 + v * 0.33) : 0) - p.st) * Math.min(1, dt * 8);
-      p.ph += dt * (2.5 + v * 3.6);
+      p.st += ((v > 0 ? 1 : 0) - p.st) * Math.min(1, dt * 7);
+      p.run += ((v > 2 ? 1 : 0) - p.run) * Math.min(1, dt * 14);
+      const gait = A.clips[p.gait];
+      p.ph += v > 2 ? (dt / A.clips.jog.length) * 1.5 : (dt * v) / (gait.speed * p.h * gait.length); // feet do not slide
+      p.rest += dt / A.clips[p.still].length;
       const o = this.o,
         sf = this.surf(p.x, p.z);
       p.road = sf === 1;
@@ -290,7 +373,16 @@ export class People {
       o.updateMatrix();
       this.m.setMatrixAt(n, o.matrix);
       this.umb.setMatrixAt(n, o.matrix);
-      this.pose.array.set([p.ph, p.st, 0], n * 3);
+      const running = p.run > 0.02;
+      this.pose.array.set(
+        [
+          running ? row(p.gait, p.ph) : row(p.still, p.rest),
+          row(running ? 'jog' : p.gait, p.ph),
+          running ? p.run : p.st,
+          +(rain > 0.3),
+        ],
+        n * 4,
+      );
       n++;
     });
     this.m.count = n;
@@ -377,17 +469,27 @@ export function buildCafes(scene, map, surf, solid) {
   }
   return { poles, seats, tables: done.length };
 }
+/** Guests on the cafe chairs. Returns update(dt). */
 export function seat(people, seats) {
   const r = rng(17),
     { m, pose } = crowd(people.scene, people.geo, people.mat, seats.length, r),
-    o = new THREE.Object3D();
+    o = new THREE.Object3D(),
+    guests = seats.map(() => ({ clip: r() < 0.55 ? 'sitTalk' : 'sit', phase: r() }));
   seats.forEach(([x, z, a], i) => {
-    o.position.set(x, KERB, z);
+    o.position.set(x + Math.cos(a) * 0.3, KERB, z + Math.sin(a) * 0.3); // the clip sits behind its origin
     o.rotation.set(0, -a, 0);
     o.updateMatrix();
     m.setMatrixAt(i, o.matrix);
-    pose.array.set([0, 0, 1], i * 3);
   });
   m.computeBoundingSphere();
-  return m;
+  return (dt) => {
+    guests.forEach((g, i) => {
+      g.phase += dt / A.clips[g.clip].length;
+      const k = row(g.clip, g.phase);
+      pose.array.set([k, k, 0, 0], i * 4);
+    });
+    pose.needsUpdate = true;
+  };
 }
+/** Still, standing pose for people placed by other modules. */
+export const standing = (phase) => [row('idle', phase), row('idle', phase), 0, 0];
