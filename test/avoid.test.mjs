@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crosses, detour, inCar, pushOut } from '../src/avoid.js';
+import { crosses, detour, inCar, pushOut, refuge } from '../src/avoid.js';
 const car = (a) => ({ x: 5, z: -3, fwd: [Math.cos(a), Math.sin(a)] });
 test('people: walk round a standing car from every side and arrive', () => {
   for (let turn = 0; turn < 6; turn++)
@@ -35,4 +35,16 @@ test('people: a car that rolls into somebody pushes them out', () => {
     assert.ok(!inCar(c, ...p, -0.01));
   }
   assert.equal(pushOut(c, c.x + 9, c.z), null);
+});
+test('people: whoever has jumped onto the road finds the way back to the pavement', () => {
+  const free = (x, z) => Math.abs(z) > 4.5 && Math.abs(z) < 6.4; // a bridge: road, narrow walkways, railings
+  for (let z = -4.4; z <= 4.4; z += 0.4) {
+    const to = refuge(3, z, free);
+    assert.ok(to && free(...to), `from ${z.toFixed(1)}`);
+    assert.ok(Math.hypot(to[0] - 3, to[1] - z) < 4.5 - Math.abs(z) + 1.8, 'and takes the shorter way');
+  }
+  assert.equal(
+    refuge(0, 0, () => false),
+    null,
+  );
 });

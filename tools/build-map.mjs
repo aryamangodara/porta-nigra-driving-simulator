@@ -3,7 +3,7 @@
 // Units: metres. Origin: Porta Nigra. +x east, +z south. Data (c) OpenStreetMap contributors, ODbL.
 import fs from 'node:fs';
 import C from 'clipper-lib';
-import { DECKS, UNDER, deckBox } from '../src/places.js';
+import { DECKS, UNDER, balconyEdge, deckBox, deckFrame } from '../src/places.js';
 import { Area } from '../src/area.js';
 import { inside } from '../src/util.js';
 
@@ -343,7 +343,7 @@ for (const e of els) {
         one = t.oneway === 'yes';
       const main = /^(primary|secondary|tertiary)/.test(t.highway) || t.name === 'Römerbrücke';
       const w =
-        num(t.width) ??
+        (t.name === 'Römerbrücke' && lanes > 1 ? DECKS.roman.road : num(t.width)) ??
         (main
           ? (lanes ?? 2) * 3.3 + 0.6
           : t.highway === 'service'
@@ -360,6 +360,8 @@ for (const e of els) {
         if (one) r.o = 1;
         if (lanes) r.l = lanes;
         if (t.name) r.n = t.name;
+        if (t['cycleway:right'] === 'lane' && t.bridge) r.bike = DECKS.roman.bike;
+        if (t['turn:lanes:forward']) r.tl = t['turn:lanes:forward'];
         if (t['turn:lanes'] && one) r.tl = t['turn:lanes'];
         if (/designated/.test(t['psv:lanes'] ?? ''))
           r.bus = t['psv:lanes'].split('|').map((x) => +(x === 'designated'));
@@ -398,7 +400,10 @@ ped.push(ccw(toC(MARKET)));
 // ---- partition the ground so that no two surfaces overlap
 const rect = MODEL,
   within = (a) => paths(bool(ctIntersection, union(a), rect)),
-  TOPS = decks.map((d) => ccw(toC(d.top)));
+  TOPS = union([
+    ...decks.map((d) => ccw(toC(d.top))),
+    ccw(toC([...balconyEdge(), [71.4, 0]].map((q) => deckFrame(DECKS.roman).to(...q)))),
+  ]);
 let road = union(carriage.flat());
 road = offset(offset(road, 2.2), -2.2); // closing => rounded kerb corners
 road = clean(within(road));
@@ -450,7 +455,8 @@ const TILE = 160,
 out.ground = {
   road: emit(road),
   ped: emit(pedU),
-  walk: emit([...footU, ...walk, ...onDeck]),
+  walk: emit([...footU, ...walk]),
+  deck: emit(onDeck), // walkways on the bridges
   grass: emit(grassU),
   meadow: meadow.flat(),
   rest: [...rest.flat(), ...emit(gravelU)],

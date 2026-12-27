@@ -58,6 +58,8 @@ The car does not climb geometry; `car.slope` only applies gravity along the slop
 
 The height map holds one height per place, and on a bridge that is the road. `places.js` lists the bridges in `DECKS` and gives each a frame of its own (`deckFrame`). What lies below, within `UNDER` metres of the deck, is drawn by `bridge.js` at true heights, and `heightUnder()` gives the ground there. The rails below the flyover use it.
 
+The Römerbrücke is wider than the map tools would make it from its lanes, so `DECKS.roman` also gives its road and cycle lane. `balconyEdge()` is the outline of the balcony. The walkway (`ground.deck`), the height map, the driving surface, the railing and the lamp light all start from it, so after a change there, run both map tools again.
+
 ### Edge of the map
 
 The drivable area is a closed outline (`map.outline`), not a rectangle. `area.js` answers how far a point is from its edge and which way leads back in; car, traffic, people, roadblocks and minimap all use it. Beyond it, `landscape.js` draws simplified country and hills.

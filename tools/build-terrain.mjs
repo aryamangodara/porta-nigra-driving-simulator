@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { inside } from '../src/util.js';
-import { DECKS, LEVEL, UNDER, deckBox, deckFrame } from '../src/places.js';
+import { BALCONY, DECKS, LEVEL, PIERS, SHRINE, UNDER, deckBox, deckFrame } from '../src/places.js';
 const [dir, mapFile, outFile] = process.argv.slice(2),
   map = JSON.parse(fs.readFileSync(mapFile)),
   LA = 49.759657,
@@ -181,7 +181,9 @@ for (const { d, f } of frames)
     for (let i = 0; i < w; i++) {
       const [s, t] = f.from(x0 + i * S, z0 + j * S),
         out = Math.max(-s, s - f.len, 0),
-        across = Math.abs(t) - d.w / 2;
+        // level a little further out where the balcony hangs over the river
+        balcony = d === DECKS.roman && t < 0 && Math.abs(s - PIERS[SHRINE]) < BALCONY.half + 5,
+        across = Math.abs(t) - d.w / 2 - (balcony ? 3 : 0);
       if (out > 22 || across > 6) continue;
       const k = j * w + i,
         on = 1 - step(2.6, 6, across),

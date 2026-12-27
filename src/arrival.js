@@ -1,0 +1,75 @@
+// Has the car been parked? No Three.js in here, so that it can be tested on its own.
+/** The parking space at the end of the drive: middle, direction, length and width. */
+export const BAY = { x: -1389.3, z: 829.35, psi: 0, L: 5.6, W: 2.8 };
+const HALF = [2.29, 0.9]; // the car
+const SLACK = 0.4; // so far may a wheel stand over the line
+const HOLD = 0.9; // seconds the car has to stand still
+
+/** How far the outermost corner of the car lies outside the space; negative or zero when it is in. */
+export function overhang(car, bay = BAY) {
+  const [c, s] = [Math.cos(bay.psi), Math.sin(bay.psi)],
+    [a, b] = [Math.cos(car.psi), Math.sin(car.psi)];
+  let worst = -Infinity;
+  for (const i of [-1, 1])
+    for (const j of [-1, 1]) {
+      const x = car.x + a * i * HALF[0] - b * j * HALF[1] - bay.x,
+        z = car.z + b * i * HALF[0] + a * j * HALF[1] - bay.z;
+      worst = Math.max(worst, Math.abs(x * c + z * s) - bay.L / 2, Math.abs(-x * s + z * c) - bay.W / 2);
+    }
+  return worst;
+}
+export const inBay = (car, bay = BAY) => overhang(car, bay) <= SLACK;
+
+/**
+ * Parking help for easy driving. Once the car has been turned towards the space from its open side it is led in;
+ * null as long as it is elsewhere, passes by, or has missed the space.
+ */
+export function guide(car, bay = BAY) {
+  const [c, s] = [Math.cos(bay.psi), Math.sin(bay.psi)],
+    dx = car.x - bay.x,
+    dz = car.z - bay.z,
+    along = dx * c + dz * s,
+    aside = -dx * s + dz * c,
+    turned = Math.atan2(Math.sin(car.psi - bay.psi), Math.cos(car.psi - bay.psi));
+  if (inBay(car, bay) && along > -0.45) return { throttle: 0, brake: car.speed > 0.3 ? 1 : 0, steer: 0, handbrake: 1 };
+  if (along > -0.45 || along < -13 || Math.abs(aside) > 6 || Math.abs(turned) > 1.05) return null;
+  // head for a point on the middle line a few metres ahead
+  const far = Math.max(2.6, Math.min(4.2, -along * 0.5)),
+    to = Math.atan2(-aside, far) - turned;
+  if (Math.abs(to) > 1.3) return null;
+  const k = (2 * Math.sin(to)) / Math.hypot(aside, far),
+    want = Math.min(3.4, 0.9 + Math.max(0, -along - 0.4) * 0.7);
+  return {
+    throttle: car.speed < want ? Math.min(0.5, (want - car.speed) * 0.5 + 0.1) : 0,
+    brake: car.speed > want + 0.4 ? Math.min(1, (car.speed - want) * 0.35) : 0,
+    steer: Math.max(-1, Math.min(1, Math.atan(k * 2.69) / 0.5)),
+    handbrake: 0,
+  };
+}
+
+/** Measures the drive and says once when it has ended in the parking space. */
+export class Arrival {
+  constructor(bay = BAY) {
+    this.bay = bay;
+    this.start();
+  }
+  start() {
+    this.time = this.dist = this.top = this.still = 0;
+    this.done = false;
+  }
+  /** Returns true in the one step in which the car counts as parked. */
+  update(dt, car) {
+    const v = Math.abs(car.speed);
+    if (this.done) {
+      if (Math.hypot(car.x - this.bay.x, car.z - this.bay.z) > 25) this.start(); // driven on: it can be done again
+      return false;
+    }
+    this.time += dt;
+    this.dist += v * dt;
+    this.top = Math.max(this.top, v);
+    this.still = v < 0.25 && inBay(car, this.bay) ? this.still + dt : 0;
+    return this.still >= HOLD ? (this.done = true) : false;
+  }
+}
+/** 754 seconds: "12:34" */
+export const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;

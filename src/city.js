@@ -241,6 +241,7 @@ export function buildGround(map, T) {
   flat(map.ground.road, 0, groundMat(T.asphalt, 3.1, { normalScale: new THREE.Vector2(0.6, 0.6) }, 1));
   flat(map.ground.ped, KERB, groundMat(T.cobble, 3.45, { normalScale: new THREE.Vector2(1.1, 1.1) }, 0.85, true));
   flat(map.ground.walk, KERB, groundMat(T.slab, 4.8, {}, 0.6));
+  flat(map.ground.deck, KERB, groundMat(T.grit, 1.6, {}, 0.6));
   flat(map.ground.grass, KERB, groundMat(T.grass, 4));
   flat(map.ground.rest, KERB, groundMat(T.yard, 4));
   flat(map.ground.meadow, KERB, groundMat(T.grass, 5), 1.6); // down into the river
@@ -340,6 +341,40 @@ function markings(map) {
       [0, 1, 0],
     );
   };
+  /** Low kerb of rubber, black with a pale band. */
+  const hump = (x, z, dx, dz) => {
+    for (const [l, w, h, c] of [
+      [1.1, 0.2, 0.05, 0.05],
+      [0.3, 0.202, 0.052, 0.8],
+    ]) {
+      const p = (u, v, y) => [x + dx * u * l - dz * v * w, y, z + dz * u * l + dx * v * w],
+        t = [0, 0],
+        q = [t, t, t, t],
+        k = [c, c, c],
+        [A, B, D, E] = [p(-0.5, -0.5, 0), p(0.5, -0.5, 0), p(0.5, 0.5, 0), p(-0.5, 0.5, 0)],
+        [a, b, d, e] = [p(-0.46, -0.3, h), p(0.46, -0.3, h), p(0.46, 0.3, h), p(-0.46, 0.3, h)];
+      for (const f of [
+        [e, d, b, a],
+        [A, a, b, B],
+        [B, b, d, D],
+        [D, d, e, E],
+        [E, e, a, A],
+      ])
+        s.quad(...f, q, k);
+    }
+  };
+  /** Turn-right arrow, its foot at x, z. */
+  const arrow = (x, z, dx, dz) => {
+    const at = (u, v) => [x + dx * u - dz * v, z + dz * u + dx * v],
+      [m, b] = [at(1.2, 0), at(2.35, 0.3)];
+    strip(...m, dx, dz, 2.5, 0.14);
+    strip(...b, -dz, dx, 0.72, 0.16);
+    const p = (u, v) => {
+      const [i, j] = at(u, v);
+      return [i, Y, j];
+    };
+    s.tri(p(2.35, 1.2), p(2.75, 0.62), p(1.95, 0.62), [0, 1, 0], [0, 0], [0, 0], [0, 0], col);
+  };
   const blocked = [];
   for (const r of map.roads) if (r.j) r.p.forEach((p, i) => r.j[i] && blocked.push([p[0], p[1], 9]));
   for (const c of map.crossings) blocked.push([...c.p, 3.2]);
@@ -350,8 +385,11 @@ function markings(map) {
       lanes = r.l ?? (r.o ? 1 : 2);
     if (lanes < 2 || (!main && r.n !== 'Paulinstraße')) continue;
     const offs = [];
-    const lw = (r.w - 0.6) / lanes;
-    for (let i = 1; i < lanes; i++) offs.push([-r.w / 2 + 0.3 + i * lw, r.bus?.[i - 1] || r.bus?.[i]]);
+    const lw = (r.w - (r.bike ?? 0.6)) / lanes,
+      side = r.bike ? 0 : 0.3;
+    for (let i = 1; i < lanes; i++)
+      offs.push([-r.w / 2 + side + i * lw, r.bus?.[i - 1] || r.bus?.[i], r.bike && lanes > 2 && i === 1]);
+    if (r.bike) offs.push([r.w / 2 - r.bike, 0, 1]);
     let run = 0;
     for (let i = 1; i < r.p.length; i++) {
       const a = r.p[i - 1],
@@ -360,9 +398,9 @@ function markings(map) {
       if (L < 0.1) continue;
       const dx = (b[0] - a[0]) / L,
         dz = (b[1] - a[1]) / L;
-      for (const [o, bus] of offs) {
+      for (const [o, bus, solid] of offs) {
         const step = bus ? 2.4 : 9,
-          len = bus ? 1.5 : 3;
+          len = bus ? 1.5 : solid ? 9.05 : 3;
         for (let d = step - (run % step); d < L; d += step) {
           const x = a[0] + dx * d - dz * o,
             z = a[1] + dz * d + dx * o;
@@ -370,6 +408,16 @@ function markings(map) {
         }
       }
       run += L;
+      if (!r.bike) continue;
+      // rubber bumps keep the cars out of the cycle lane; arrows on the lanes towards the town
+      for (let d = 1.5; d < L; d += 3)
+        hump(a[0] + dx * d - dz * (r.w / 2 - r.bike), a[1] + dz * d + dx * (r.w / 2 - r.bike), dx, dz);
+      if (r.tl && L > 40)
+        for (const d of [16, 44])
+          for (let k = 1; k < lanes; k++) {
+            const o = -r.w / 2 + (k + 0.5) * lw;
+            arrow(a[0] + dx * (L - d) - dz * o, a[1] + dz * (L - d) + dx * o, dx, dz);
+          }
     }
   }
   for (const c of map.crossings) {

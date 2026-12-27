@@ -11,8 +11,22 @@ import { buildFacades } from './facades.js';
 import { People, buildCafes, seat, loadPeople } from './people.js';
 import { buildPlaza } from './plaza.js';
 import { buildBorder } from './border.js';
-import { BRIDGE_SPAWN, DECKS, FOUNTAIN_G, KORN_SPAWN, LEVEL, UNDER, WEST_SPAWN, deckBox } from './places.js';
+import {
+  BRIDGE_SPAWN,
+  DECKS,
+  balconyEdge,
+  deckFrame,
+  FOUNTAIN_G,
+  KORN_SPAWN,
+  LEVEL,
+  UNDER,
+  WEST_SPAWN,
+  deckBox,
+} from './places.js';
 import { cutUp, Reach } from './cull.js';
+import { Arrival, BAY, guide } from './arrival.js';
+import { Finale } from './finale.js';
+import { buildParking } from './parking.js';
 import { buildLandscape, cardGeometry, cardMaterial, treePicture } from './landscape.js';
 import { River } from './river.js';
 import { buildBridges } from './bridge.js';
@@ -149,6 +163,7 @@ const surf = (() => {
     fill([deckBox(d, UNDER).flat()], 5); // nobody walks or drives below a bridge
     fill([deckBox(d).flat()], 3);
   }
+  fill([balconyEdge().flatMap((q) => deckFrame(DECKS.roman).to(...q))], 3);
   all('ped', 2);
   all('road', 1);
   fill([map.station.flat()], 5);
@@ -208,8 +223,9 @@ const tree = treeGeometry(5),
   cranes = buildCranes(scene),
   station = buildStation(scene, map, T),
   props = buildProps(scene, map, T, surf, station.taxis, cards, country.river),
-  details = buildDetails(scene, map, T, surf);
-props.heads.push(...station.heads);
+  details = buildDetails(scene, map, T, surf),
+  parking = buildParking(scene);
+props.heads.push(...station.heads, ...parking.heads);
 const bollards = buildBollards(scene, details.bollards);
 const firstCol = new Colliders(
     [
@@ -513,6 +529,7 @@ const colliders = new Colliders(
     ...bollards.poles,
     ...west.poles,
     ...cranes.poles,
+    ...parking.poles,
   ],
 );
 const people = new People(scene, surf, colliders);
@@ -660,14 +677,36 @@ function skids() {
 // ------------------------------------------------------------------ input
 const keys = new Set();
 let camMode = 0,
+  ended = 0, // seconds since the car was parked at the end of the drive
   playing = false,
   paused = false,
   orbit = [0, 0],
   idle = 9;
 const CAMS = ['Chase', 'Far', 'Bonnet', 'Bumper'];
+const arrival = new Arrival(),
+  finale = new Finale({
+    drive: () => {
+      ended = 0;
+      snap = true;
+      $('#hud').classList.add('on');
+    },
+    menu: () => toMenu(),
+  });
+/** The car stands in its parking space: the end of the game. */
+const finish = () => {
+  ended = 0.001;
+  keys.clear();
+  touch.release();
+  if (!panel.el.hidden) panel.toggle();
+  $('#hud').classList.remove('on');
+  sound.cheer();
+  finale.open(arrival);
+};
 const start = (at) => {
   if (playing) return;
   goTo(Array.isArray(at) ? at : SPAWN);
+  arrival.start();
+  setTimeout(() => playing && hud.toast('Cross the Mosel and park at the P', 4200), 1200);
   playing = true;
   $('#menu').classList.add('off');
   $('#hud').classList.add('on');
@@ -678,6 +717,8 @@ const start = (at) => {
 /** Back to the start screen, with the car where a new drive begins. */
 const toMenu = () => {
   playing = paused = false;
+  ended = 0;
+  if (finale.on) finale.close();
   keys.clear();
   touch.release();
   go(SPAWN);
@@ -694,6 +735,10 @@ $('#start-dom').onclick = () => start(DOM_SPAWN);
 addEventListener('keydown', (e) => {
   if (e.target.type === 'range' && e.code !== 'KeyG' && e.code !== 'Escape') return; // let the sliders have their arrow keys
   if (!playing && e.target.closest?.('button, a')) return; // the chosen button does its own thing
+  if (finale.on) {
+    if (e.code === 'Escape') toMenu();
+    return; // the buttons have the keyboard now
+  }
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   if (!playing) {
@@ -773,6 +818,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 });
 let inDt = 1 / 60;
 function input() {
+  if (ended) return { throttle: 0, brake: 0, steer: 0, handbrake: 1 };
   const k = (...c) => +c.some((q) => keys.has(q)),
     i = {
       throttle: k('KeyW', 'ArrowUp'),
@@ -796,8 +842,18 @@ function input() {
     if (p.buttons[1]?.pressed) i.horn = 1;
     if (p.buttons[5]?.pressed || p.buttons[2]?.pressed) i.boost = 1;
   }
-  if (touch.on && touch.easy && !p && ![...keys].some((q) => /^(Key[WASD]|Arrow|Space)/.test(q)))
+  if (touch.on && touch.easy && !p && ![...keys].some((q) => /^(Key[WASD]|Arrow|Space)/.test(q))) {
+    // easy driving also leads the car into the parking space, unless the player steers or brakes
+    const t = touch.state(),
+      help = arrival.done || t.left || t.right || t.brake || t.fast ? null : guide(car);
+    if (help) {
+      const [c, s] = car.fwd;
+      if (traffic.cars.some((o) => Math.hypot(o.x - car.x - c * 4.5, o.z - car.z - s * 4.5) < 2.6))
+        Object.assign(help, { throttle: 0, brake: 0.6 });
+      return { ...help, analog: true, horn: i.horn, boost: 0 };
+    }
     return { ...assist.update(inDt, touch.state(), traffic.cars), horn: i.horn, boost: i.boost };
+  }
   return touch.apply(i);
 }
 
@@ -834,6 +890,26 @@ function moveCamera(dt) {
     camera.up.set(0, 1, 0);
     camera.lookAt(0, 11, 0);
     camera.fov = 52 + tall();
+    camera.updateProjectionMatrix();
+    return;
+  }
+  if (ended) {
+    // slowly to and fro in the open part of the yard, with the car in front of the houses
+    ended += dt;
+    const a = car.psi + Math.PI - 0.72 - Math.sin(ended * 0.16) * 0.42,
+      r = 6.6 + tall() * 0.09;
+    camera.position.set(car.x + Math.cos(a) * r, y0 + 1.75, car.z + Math.sin(a) * r);
+    camera.up.set(0, 1, 0);
+    // once the picture for sharing is taken, make room for the text: car to the right, or up on an upright phone
+    const e = clamp((ended - 0.8) / 2.2, 0, 1),
+      k = e * e * (3 - 2 * e),
+      wide = camera.aspect > 1 ? 1.75 * k : 0;
+    camera.lookAt(
+      car.x - Math.sin(a) * wide,
+      y0 + 1.05 - (camera.aspect > 1 ? 0.35 : 1.5) * k,
+      car.z + Math.cos(a) * wide,
+    );
+    camera.fov = 48 + tall();
     camera.updateProjectionMatrix();
     return;
   }
@@ -965,7 +1041,9 @@ function frame(now) {
   if (!paused) {
     advance(dt, inp);
     skids();
+    if (playing && arrival.update(dt, car)) finish();
   }
+  parking.update(now / 1000, Math.hypot(car.x - BAY.x, car.z - BAY.z), uniforms.uNight.value, ended);
   sound.update(
     car,
     inp.horn,
@@ -1074,6 +1152,10 @@ function frame(now) {
   river.mirror(camera);
   around?.update(car.x, height(car.x, car.z) + 1.2, car.z, time + W.name, cut);
   composer.render();
+  if (ended > 0.6 && !finale.shot) {
+    finale.shot = true;
+    finale.photograph(renderer.domElement);
+  }
   // adaptive resolution keeps slower GPUs playable
   if (!playing) began = now; // loading and the menu say nothing about the speed of the game
   frames++;
@@ -1203,6 +1285,8 @@ if (import.meta.env.DEV || new URLSearchParams(location.search).has('perf'))
     go,
     goTo,
     SPAWN,
+    arrival,
+    finale,
     SPOTS: { MARKET_SPAWN, DOM_SPAWN, STATION_SPAWN, KORN_SPAWN, BRIDGE_SPAWN, WEST_SPAWN },
     touch,
     input,

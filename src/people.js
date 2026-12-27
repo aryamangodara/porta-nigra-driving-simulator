@@ -2,7 +2,7 @@
 // They are moved on the GPU with clips from Quaternius' Universal Animation Library (CC0).
 import * as THREE from 'three';
 import { person } from './body.js';
-import { crosses, detour, inCar, pushOut } from './avoid.js';
+import { crosses, detour, inCar, pushOut, refuge } from './avoid.js';
 import { Parts } from './parts.js';
 import { KERB } from './city.js';
 import { LOW, Q } from './quality.js';
@@ -254,6 +254,15 @@ export class People {
   goal(p, spread = 1.1) {
     // a straight, unobstructed stretch, roughly onwards
     p.then = null;
+    if (!this.free(p.x, p.z)) {
+      // jumped onto the road: straight back to the pavement
+      const to = refuge(p.x, p.z, (x, z) => this.free(x, z));
+      if (to) {
+        [p.tx, p.tz] = to;
+        p.wait = Math.min(p.wait, 0.5);
+        return;
+      }
+    }
     for (let k = 0; k < 7; k++) {
       const a = p.a + (this.r() - 0.5) * 2 * (spread + k * 0.35),
         L = 5 + this.r() * 16,

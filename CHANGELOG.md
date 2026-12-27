@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.8.0 (2026-12-27)
+
+### Added
+
+- The monument on the Römerbrücke after photographs: two pillars with their balls and copper flags, the crucifix above the balustrade, and Saint Nicholas in the niche towards the river
+- The viewing balcony opposite, with the bronze block and its small model of the bridge, and the plaque about the 2nd of March 1945
+- An end to the drive: a parking space in Trier-West, shown as a P on the small map. Park there for congratulations, the credits and a window to share the drive; on phones the car helps with parking
+- The player's car is now a Godara, with its own emblem
+- Cycle lane with rubber kerbs, turning arrows and a solid centre line on the bridge
+
+### Changed
+
+- The Römerbrücke has its real proportions: wider walkways with a rough coating, higher piers of dark basalt with pale joints, plain concrete edges, round handrails and swan-neck lamps
+
+### Fixed
+
+- People who had jumped out of the way of a car stayed standing on the road; they now walk back to the pavement
+- Lamps on the bridge lit the river instead of the road
+
 ## 1.7.0 (2026-12-27)
 
 ### Added

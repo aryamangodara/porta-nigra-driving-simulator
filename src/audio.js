@@ -168,6 +168,29 @@ export class Sound {
     s.start(t, Math.random());
     s.stop(t + 4.1);
   }
+  /** Rising chord of soft bells when the car has been parked at the end of the drive. */
+  cheer() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + 0.15;
+    [392, 493.9, 587.3, 784, 987.8].forEach((f, i) => {
+      for (const [k, v] of [
+        [1, 0.16],
+        [2.01, 0.045],
+        [3.02, 0.018],
+      ]) {
+        const o = this.ctx.createOscillator(),
+          g = this.ctx.createGain(),
+          at = t + i * 0.13;
+        o.frequency.value = f * k;
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.exponentialRampToValueAtTime(v, at + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + 2.6 / k);
+        o.connect(g).connect(this.master);
+        o.start(at);
+        o.stop(at + 2.7);
+      }
+    });
+  }
   mute() {
     this.off = !this.off;
     if (this.master) this.master.gain.value = this.off ? 0 : 0.6;

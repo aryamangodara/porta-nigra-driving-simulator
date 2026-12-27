@@ -88,6 +88,8 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 | `porta.js`, `plaza.js` | The gate and its square |
 | `market.js`, `dom.js`, `station.js`, `station-square.js` | Hauptmarkt; cathedral and Liebfrauenkirche; Hauptbahnhof; its square with the street clock and Haus Michelle |
 | `kornmarkt.js`, `bridge.js`, `cranes.js`, `westbahnhof.js` | Georgsbrunnen; Römerbrücke and railway flyover; the two river cranes; Westbahnhof and Trier West |
+| `monument.js`, `lookout.js` | On the Römerbrücke: pillars, crucifix and Saint Nicholas; the balcony with the bronze block and the plaque |
+| `arrival.js`, `parking.js`, `finale.js`, `brand.js` | End of the drive: parked or not, the parking space, congratulations, credits and sharing; the Godara emblem |
 | `river.js`, `landscape.js` | The Mosel with its reflections and the boat; hills, woods and far houses |
 | `places.js`, `area.js` | Fixed points and bridges shared with the map tools; the outline of the drivable area |
 | `signs.js` | Which wall carries which shop sign |

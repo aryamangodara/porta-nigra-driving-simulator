@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Arrival, BAY, clock, guide, inBay } from '../src/arrival.js';
+const at = (dx, dz, psi = BAY.psi, speed = 0) => ({ x: BAY.x + dx, z: BAY.z + dz, psi, speed });
+
+test('parking: forwards, backwards and a little askew all count', () => {
+  for (const c of [at(0, 0), at(0, 0, BAY.psi + Math.PI), at(0.4, 0.3), at(0, 0, BAY.psi + 0.12)]) assert.ok(inBay(c));
+});
+test('parking: across, half out or beside the space does not count', () => {
+  for (const c of [at(0, 0, BAY.psi + Math.PI / 2), at(-2, 0), at(0, 1.6), at(0, 0, BAY.psi + 0.6)])
+    assert.ok(!inBay(c));
+});
+test('parking: the drive ends once, and only when the car stands still', () => {
+  const a = new Arrival();
+  let ends = 0;
+  const run = (c, s) => {
+    for (let t = 0; t < s; t += 1 / 60) ends += a.update(1 / 60, c);
+  };
+  run(at(-300, 0, 0, 10), 60);
+  run(at(0, 0, 0, 3), 2); // rolling through
+  assert.equal(ends, 0);
+  run(at(0, 0), 0.5);
+  assert.equal(ends, 0);
+  run(at(0, 0), 5);
+  assert.equal(ends, 1);
+  assert.ok(Math.abs(a.time - 63) < 0.5 && Math.abs(a.dist - 606) < 2 && a.top === 10);
+  run(at(-60, 0, 0, 5), 1); // driven on and come back
+  run(at(0, 0), 2);
+  assert.equal(ends, 2);
+});
+test('parking: times read like a clock', () => {
+  assert.equal(clock(754.9), '12:34');
+  assert.equal(clock(5), '0:05');
+});
+test('parking help: leads the car in from wherever it was turned towards the space', () => {
+  for (const dx of [-12, -9.5])
+    for (const dz of [-2, 0, 2.5])
+      for (const psi of [-0.5, 0, 0.5]) {
+        const c = at(dx, dz, BAY.psi + psi, 5),
+          a = new Arrival();
+        let done = false;
+        for (let i = 0; i < 60 * 30 && !done; i++) {
+          const h = guide(c);
+          assert.ok(h, `help stays on (${dx} ${dz} ${psi}) at ${(c.x - BAY.x).toFixed(1)} ${(c.z - BAY.z).toFixed(1)}`);
+          c.speed = Math.max(0, c.speed + (h.throttle * 4 - h.brake * 7 - h.handbrake * 5 - 0.1) / 60);
+          c.psi += ((c.speed * Math.tan(h.steer * 0.5)) / 2.69) * (1 / 60);
+          c.x += (Math.cos(c.psi) * c.speed) / 60;
+          c.z += (Math.sin(c.psi) * c.speed) / 60;
+          done = a.update(1 / 60, c);
+        }
+        assert.ok(done, `parked (${dx} ${dz} ${psi})`);
+      }
+});
+test('parking help: leaves everybody alone who only drives past', () => {
+  for (const psi of [Math.PI / 2, -Math.PI / 2, Math.PI]) assert.equal(guide(at(-10, 0, BAY.psi + psi, 10)), null);
+  assert.equal(guide(at(-60, 0)), null);
+});

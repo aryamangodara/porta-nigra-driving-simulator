@@ -190,6 +190,14 @@ export function makeTextures() {
       1 - e * (0.14 + id * 0.14),
     );
   });
+  // non-slip coating with light grains, on the walkways of the bridges
+  T.grit = surface(512, 1.6, (u, v) => {
+    const f = fine(u, v),
+      m = n2(u, v),
+      grain = fine((u * 2.7 + 0.31) % 1, (v * 2.7 + 0.17) % 1) > 0.71 ? 1.55 : 1,
+      k = (0.7 + f * 0.24 + n1(u, v) * 0.22) * grain;
+    return [126 * k, 116 * k, 107 * k, f * 0.9 + (grain > 1 ? 0.7 : 0) + m * 0.3, 0.96 - (grain > 1 ? 0.25 : 0)];
+  });
   T.grass = surface(512, 2.5, (u, v) => {
     const f = fine(u, v),
       b = n1(u, v),
@@ -256,9 +264,13 @@ export function makeTextures() {
       f = fine(u, v),
       b = n1(u, v),
       m = n2(u, v),
-      dark = id < 0.62 ? 1 : 0, // black basalt, with paler blocks from later repairs in between
-      k = (0.42 + 0.58 * e) * (0.8 + f * 0.3) * (0.7 + b * 0.55),
-      c = dark ? [62 + id * 26, 60 + id * 24, 58 + id * 20] : [150 + id * 26, 138 + id * 22, 114 + id * 16],
+      shade = (id * 9.7) % 1,
+      dark = id < 0.76 ? 1 : 0, // black basalt, with paler blocks from later repairs in between
+      k = (0.8 + f * 0.3) * (0.66 + b * 0.62) * (0.8 + m * 0.34),
+      s = dark
+        ? [48 + shade * 42, 47 + shade * 38, 46 + shade * 32]
+        : [100 + shade * 48, 95 + shade * 45, 84 + shade * 40],
+      c = s.map((q, i) => lerp([146, 133, 112][i], q, e)), // lime mortar shows between them
       moss = clamp((m - 0.6) * 4, 0, 0.5);
     return [
       lerp(c[0] * k, 74, moss),

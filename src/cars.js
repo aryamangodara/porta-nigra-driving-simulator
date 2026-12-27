@@ -1,5 +1,6 @@
 // Procedural car bodies: lofted shell with real wheel arches, greenhouse, lights, wheels.
 // Local frame: +x forward, +y up, +z right. Ground at y = 0.
+import { emblem, lettering } from './brand.js';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lerp, clamp } from './util.js';
@@ -466,7 +467,8 @@ export function carGeometry(type, hi = false) {
       );
     }
   }
-  const badge = (x, y) => new THREE.CylinderGeometry(0.043, 0.043, 0.014, 28).rotateZ(Math.PI / 2).translate(x, y, 0);
+  const badge = (x, y, r = hi ? 0.053 : 0.043) =>
+    new THREE.CylinderGeometry(r, r, 0.014, 28).rotateZ(Math.PI / 2).translate(x, y, 0);
   G.chrome.push(badge(h + 0.094, s.hood - 0.115), badge(-h - 0.094, s.boot - 0.155));
   const out = { shell: G.shell, dark: merge(G.dark), chrome: merge(G.chrome) };
   if (!hi) {
@@ -708,6 +710,19 @@ export function playerCar(color = '#7c0a11') {
     p.rotation.y = r;
     body.add(p);
   }
+  // the make of the car: emblems in front, behind and on the wheels, its name on the tailgate
+  const make = emblem(),
+    h = s.L / 2,
+    sign = (w, mat, x, y, r, geo = new THREE.CircleGeometry(w / 2, 40)) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, 0);
+      m.rotation.y = r;
+      body.add(m);
+    };
+  sign(0.1, make, h + 0.1035, s.hood - 0.115, Math.PI / 2);
+  sign(0.1, make, -h - 0.1035, s.boot - 0.155, -Math.PI / 2);
+  sign(0, lettering(), -h - 0.0935, s.boot - 0.2235, -Math.PI / 2, new THREE.PlaneGeometry(0.36, 0.034));
+  const cap = new THREE.CircleGeometry(0.036, 28).translate(0, 0, 0.0995);
   const wg = wheelGeometry(s.R, true),
     wheels = [];
   for (const x of axles(s))
@@ -724,6 +739,9 @@ export function playerCar(color = '#7c0a11') {
         k.castShadow = true;
         spin.add(k);
       }
+      const c = new THREE.Mesh(cap, make);
+      if (z < 0) c.rotation.y = Math.PI;
+      spin.add(c);
       pivot.add(spin);
       root.add(pivot);
       wheels.push({ pivot, spin, front: x > 0 });

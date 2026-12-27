@@ -58,3 +58,16 @@ export function pushOut(car, x, z) {
   const [c, s] = car.fwd;
   return [car.x + a * c - b * s, car.z + a * s + b * c];
 }
+/** Nearest free place, for somebody who has jumped onto the road and needs to get back to the pavement; or null. */
+export function refuge(x, z, free, far = 12) {
+  for (let d = 0.8; d <= far; d += 0.6)
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2,
+        c = Math.cos(a),
+        s = Math.sin(a);
+      // half a metre further in, so that nobody stops right on the kerb
+      if (free(x + c * d, z + s * d) && free(x + c * (d + 0.5), z + s * (d + 0.5)))
+        return [x + c * (d + 0.5), z + s * (d + 0.5)];
+    }
+  return null;
+}

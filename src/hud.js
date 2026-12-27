@@ -1,5 +1,6 @@
 import { inside } from './util.js';
 import { THETA, toWorld } from './porta.js';
+import { BAY } from './arrival.js';
 import { FOUNTAIN_G, DECKS, deckFrame } from './places.js';
 const $ = (s) => document.querySelector(s),
   bridge = deckFrame(DECKS.roman);
@@ -105,6 +106,32 @@ export class Hud {
       m.arc(c.x, c.z, 2.4, 0, 7);
       m.fill();
     }
+    // the parking space at the end of the drive; while it is far away its sign stays at the edge
+    {
+      const a = -car.psi - Math.PI / 2,
+        [dx, dz] = [(BAY.x - car.x) * z, (BAY.z - car.z) * z],
+        q = 26,
+        px = S / 2 + dx * Math.cos(a) - dz * Math.sin(a),
+        pz = S * 0.62 + dx * Math.sin(a) + dz * Math.cos(a),
+        k = Math.min(
+          1,
+          (S / 2 - q) / Math.max(1e-6, Math.abs(px - S / 2)),
+          (pz < S * 0.62 ? S * 0.62 - q : S * 0.38 - q) / Math.max(1e-6, Math.abs(pz - S * 0.62)),
+        );
+      m.setTransform(1, 0, 0, 1, S / 2 + (px - S / 2) * k, S * 0.62 + (pz - S * 0.62) * k);
+      m.fillStyle = '#0b5cc2';
+      m.strokeStyle = '#fff';
+      m.lineWidth = 3;
+      m.beginPath();
+      m.roundRect(-17, -17, 34, 34, 7);
+      m.fill();
+      m.stroke();
+      m.fillStyle = '#fff';
+      m.font = '700 26px system-ui';
+      m.textAlign = 'center';
+      m.textBaseline = 'middle';
+      m.fillText('P', 0, 2);
+    }
     m.setTransform(1, 0, 0, 1, S / 2, S * 0.62);
     m.fillStyle = '#e33b2e';
     m.strokeStyle = '#fff';
@@ -150,11 +177,11 @@ export class Hud {
       }
     }
   }
-  toast(s) {
+  toast(s, ms = 1600) {
     const t = $('#toast');
     t.textContent = s;
     t.classList.add('on');
     clearTimeout(this.tt);
-    this.tt = setTimeout(() => t.classList.remove('on'), 1600);
+    this.tt = setTimeout(() => t.classList.remove('on'), ms);
   }
 }

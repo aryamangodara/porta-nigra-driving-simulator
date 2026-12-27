@@ -7,7 +7,8 @@ import { Q } from './quality.js';
 import { KERB, uniforms } from './city.js';
 import { stationWorld } from './station.js';
 import { SQUARE_TREES } from './station-square.js';
-import { DECKS, KRAHNEN, ZOLLKRAN, deckFrame } from './places.js';
+import { DECKS, KRAHNEN, PIERS, SHRINE, ZOLLKRAN, balconyEdge, deckFrame } from './places.js';
+import { LOW } from './quality.js';
 import { MIRROR } from './river.js';
 
 const lineDist = (x, z, a, b) => {
@@ -280,7 +281,9 @@ export function buildProps(scene, map, T, surf, taxis, cards, river) {
 
   // ---- street lamps
   const lamps = [],
-    roads = map.roads.filter((q) => q.nd && q.k !== 'service');
+    necks = [],
+    roman = deckFrame(DECKS.roman),
+    roads = map.roads.filter((q) => q.nd && q.k !== 'service' && !q.bike); // the Römerbrücke has its own
   for (const q of [...roads, ...map.roads.filter((k) => k.k === 'ped').map((k) => ({ ...k, w: 7 }))]) {
     let run = 12,
       side = 1;
@@ -311,7 +314,27 @@ export function buildProps(scene, map, T, surf, taxis, cards, river) {
       run -= L;
     }
   }
-  for (const l of lamps) l[3] = Math.atan2(-l[5][1], l[5][0]);
+  // on the Römerbrücke swan-neck lamps stand in pairs beside the railings, and a few tall bare masts between them
+  const masts = [];
+  {
+    const edge = DECKS.roman.w / 2 - 0.42,
+      [o, a] = [roman.to(0, 0), roman.to(0, 1)];
+    for (let s = PIERS[SHRINE] - 46.4; s < roman.len; s += 27)
+      for (const k of [1, -1]) {
+        const [x, z] = roman.to(s, k * edge);
+        necks.push([x, KERB, z, 0, 1, [-(a[0] - o[0]) * k, -(a[1] - o[1]) * k]]);
+      }
+    for (const [s, k] of [
+      [20, 1],
+      [30, -1],
+      [88, -1],
+      [142, -1],
+    ]) {
+      const [x, z] = roman.to(s, k * edge);
+      masts.push([x, KERB, z]);
+    }
+  }
+  for (const l of [...lamps, ...necks]) l[3] = Math.atan2(-l[5][1], l[5][0]);
   const steel = new THREE.MeshStandardMaterial({ color: 0x30363a, roughness: 0.5, metalness: 0.6 });
   const lampPosts = inst(
     mergeGeometries([
@@ -330,6 +353,47 @@ export function buildProps(scene, map, T, surf, taxis, cards, river) {
     lamps.map((l) => l.slice(0, 5)),
     false,
   );
+  const alu = new THREE.MeshStandardMaterial({ color: 0xa6abaa, roughness: 0.42, metalness: 0.55 }),
+    neck = new THREE.CatmullRomCurve3(
+      [
+        [0, 0],
+        [0, 3.6],
+        [0, 7.2],
+        [0.1, 7.95],
+        [0.42, 8.38],
+        [0.9, 8.44],
+        [1.3, 8.2],
+        [1.5, 7.86],
+      ].map(([x, y]) => new THREE.Vector3(x, y, 0)),
+      false,
+      'centripetal',
+    ),
+    bell = [
+      [0.035, 7.9],
+      [0.07, 7.86],
+      [0.085, 7.74],
+      [0.16, 7.66],
+      [0.25, 7.5],
+      [0.26, 7.44],
+    ].map(([x, y]) => new THREE.Vector2(x, y));
+  const neckPosts = inst(
+      mergeGeometries([
+        new THREE.TubeGeometry(neck, LOW ? 18 : 40, 0.052, LOW ? 6 : 10),
+        new THREE.CylinderGeometry(0.085, 0.085, 1.1, 14).translate(0, 0.55, 0),
+        new THREE.LatheGeometry(bell.reverse(), LOW ? 10 : 18).translate(1.5, 0, 0),
+      ]),
+      alu,
+      necks.map((l) => l.slice(0, 5)),
+    ),
+    neckBulbs = inst(
+      new THREE.SphereGeometry(0.2, 12, 6).scale(1, 0.5, 1).translate(1.5, 7.46, 0),
+      bulb,
+      necks.map((l) => l.slice(0, 5)),
+      false,
+    );
+  const bare = inst(new THREE.CylinderGeometry(0.065, 0.11, 11.5, 14).translate(0, 5.75, 0), alu, masts);
+  lamps.push(...necks);
+  for (const l of masts) poles.push([l[0], l[2], 0.13]);
   const heads = lamps.map((l) => [l[0] + l[5][0] * 1.55, l[2] + l[5][1] * 1.55]);
   const pool = new THREE.MeshBasicMaterial({
     map: T.glow,
@@ -349,10 +413,37 @@ export function buildProps(scene, map, T, surf, taxis, cards, river) {
   const pools = inst(
     new THREE.PlaneGeometry(22, 22).rotateX(-Math.PI / 2),
     pool,
-    heads.map((h) => [h[0], KERB + 0.04, h[1]]),
+    heads.slice(0, -necks.length).map((h) => [h[0], KERB + 0.04, h[1]]),
     false,
   );
-  pools.receiveShadow = false;
+  // on the bridge the light ends at the railings instead of falling through to the river
+  const strip = new THREE.PlaneGeometry(12.8, 22, 2, 4).rotateX(-Math.PI / 2).translate(6, 0, 0);
+  for (let i = 0, p = strip.attributes.position, u = strip.attributes.uv; i < u.count; i++)
+    u.setXY(i, (p.getX(i) - 1.55) / 22 + 0.5, p.getZ(i) / 22 + 0.5);
+  const deckPools = inst(
+    strip,
+    pool,
+    necks.map((l) => [l[0], KERB + 0.04, l[2], l[3], 1]),
+    false,
+  );
+  pools.receiveShadow = deckPools.receiveShadow = false;
+  // ... and on the balcony, from the lamp beside it
+  const bay = new THREE.ShapeGeometry(new THREE.Shape(balconyEdge().map((q) => new THREE.Vector2(...q)))),
+    bayPool = new THREE.Mesh(bay, pool);
+  {
+    const lamp = [PIERS[SHRINE] - 46.4 + 54, 1.97 - DECKS.roman.w / 2],
+      p = bay.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const [s, t] = [p.getX(i), p.getY(i)],
+        [x, z] = roman.to(s, t);
+      bay.attributes.uv.setXY(i, (s - lamp[0]) / 22 + 0.5, (t - lamp[1]) / 22 + 0.5);
+      bay.attributes.normal.setXYZ(i, 0, 1, 0);
+      p.setXYZ(i, x, KERB + 0.04, z);
+    }
+    bay.computeBoundingSphere();
+    pool.side = THREE.DoubleSide;
+    scene.add(bayPool);
+  }
   for (const l of lamps) poles.push([l[0], l[2], 0.12]);
 
   // ---- traffic lights
@@ -516,7 +607,7 @@ export function buildProps(scene, map, T, surf, taxis, cards, river) {
   const setNight = (n) => {
     bulb.emissiveIntensity = n * 9;
     pool.opacity = n * 0.3;
-    pools.visible = n > 0.02;
+    pools.visible = deckPools.visible = bayPool.visible = n > 0.02;
   };
   return {
     cull,
@@ -526,7 +617,7 @@ export function buildProps(scene, map, T, surf, taxis, cards, river) {
     updateSignals,
     signalState,
     setNight,
-    mirrored: [lampPosts, bulbs],
+    mirrored: [lampPosts, bulbs, neckPosts, neckBulbs, bare],
     count: { trees: trees.length, lamps: lamps.length, parked: taken.length },
   };
 }

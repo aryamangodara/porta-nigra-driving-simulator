@@ -26,6 +26,11 @@ export class Traffic {
         main = r.k.startsWith('secondary'),
         lanes = r.l ?? 1,
         sd = dirs.get(r.nd[j]);
+      // with a cycle lane the cars' lanes lie off the middle: one against the way, the others along it
+      const lane = r.bike && (r.w - r.bike) / lanes,
+        beside =
+          r.bike &&
+          (j < i ? [r.w / 2 - lane / 2] : Array.from({ length: lanes - 1 }, (_, k) => -r.w / 2 + lane * (k + 1.5)));
       const e = {
         a,
         b,
@@ -34,13 +39,15 @@ export class Traffic {
         d,
         L,
         v: main ? 13.4 : 8,
-        off: r.o
-          ? main && lanes > 1
-            ? [-1, 1].map((k) => ((k * (r.w - 0.6)) / lanes) * (lanes > 2 ? 1 : 0.5))
-            : [main ? 0 : -0.75]
-          : main
-            ? [r.w / 4]
-            : [Math.min(r.w / 4, 1.35)],
+        off:
+          beside ||
+          (r.o
+            ? main && lanes > 1
+              ? [-1, 1].map((k) => ((k * (r.w - 0.6)) / lanes) * (lanes > 2 ? 1 : 0.5))
+              : [main ? 0 : -0.75]
+            : main
+              ? [r.w / 4]
+              : [Math.min(r.w / 4, 1.35)]),
         sig: sig.has(r.nd[j]) && sd && sd[0] * d[0] + sd[1] * d[1] > 0.5 ? r.nd[j] : 0,
         j: r.j[j],
       };
