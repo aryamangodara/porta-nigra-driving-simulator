@@ -285,6 +285,7 @@ export function buildBorder(scene, map, surf, solid) {
     officers.look.iTop[i] = lin(i % 2 ? '#d9e021' : '#15233f');
     officers.look.iLeg[i] = lin('#141d33');
     officers.look.iHair[i] = lin('#f0f0ee'); // the cap
+    officers.look.iKind[i] = [0, 1, 0.3];
   });
   const lamp = new THREE.PointLight(0x2a5cff, 0, 38, 1.5);
   scene.add(lamp);

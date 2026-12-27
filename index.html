@@ -159,9 +159,27 @@
         margin-right: 5px;
         color: #fff;
       }
-      #menu small {
+      #menu footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 6px 40px;
         margin-top: 18px;
         color: #a49c8d;
+      }
+      #menu footer small:first-child {
+        flex: none;
+      }
+      #credits {
+        font-size: 11px;
+        line-height: 1.4;
+        text-align: right;
+      }
+      @media (max-width: 560px) {
+        #menu footer {
+          flex-direction: column;
+          align-items: stretch;
+        }
       }
       #menu a {
         color: inherit;
@@ -642,7 +660,7 @@
         font-size: 16px;
       }
       @media (max-height: 460px) {
-        .touch #menu small {
+        .touch #menu footer {
           margin-top: 10px;
         }
         .touch h1 {
@@ -764,13 +782,16 @@
         ><span><kbd>R</kbd>back to road</span><span><kbd>P</kbd>pause</span><span><kbd>Esc</kbd>main menu</span
         ><span><kbd>M</kbd>mute</span><span>Drag to look around</span>
       </div>
-      <small
-        ><span id="now"></span><br />© 2026 <a href="https://github.com/aryamangodara">Aryaman Godara</a>. Weather from
-        <a href="https://open-meteo.com/">Open-Meteo</a>. Map data ©
-        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Terrain ©
-        <a href="https://lvermgeo.rlp.de/">GeoBasis-DE / LVermGeoRP</a> (dl-de/by-2-0), via
-        <a href="https://mapterhorn.com/attribution">Mapterhorn</a></small
-      >
+      <footer>
+        <small><span id="now"></span><br />© 2026 <a href="https://github.com/aryamangodara">Aryaman Godara</a></small>
+        <small id="credits"
+          >Weather from <a href="https://open-meteo.com/">Open-Meteo</a>. Map data ©
+          <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Terrain ©
+          <a href="https://lvermgeo.rlp.de/">GeoBasis-DE / LVermGeoRP</a>
+          <span style="white-space: nowrap">(dl-de/by-2-0)</span>, via
+          <a href="https://mapterhorn.com/attribution">Mapterhorn</a></small
+        >
+      </footer>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>

@@ -1,7 +1,7 @@
 // All textures are generated at load time - no image assets needed.
 import * as THREE from 'three';
 import { rng, clamp } from './util.js';
-import { Q } from './quality.js';
+import { LOW, Q } from './quality.js';
 
 /** Tileable fractal value noise, returned as a sampler over [0,1)^2. */
 function noise(seed, base = 4, oct = 5) {
@@ -65,7 +65,7 @@ function normalFrom(h, W, H, k) {
   x.putImageData(im, 0, 0);
   return finish(c, false);
 }
-/** fn(u,v) -> [r,g,b (0..255), height, roughness 0..1] */
+/** fn(u,v) -> [r,g,b (0..255), height, roughness 0..1, relief 0..1 for the ground shader (optional)] */
 function surface(size, k, fn) {
   if (size > Q.tex) {
     k *= Q.tex / size;
@@ -88,6 +88,7 @@ function surface(size, k, fn) {
       d[o * 4 + 2] = q[2];
       d[o * 4 + 3] = 255;
       h[o] = q[3];
+      ri.data[o * 4] = clamp(q[5] ?? 0, 0, 1) * 255;
       ri.data[o * 4 + 1] = clamp(q[4] ?? 1, 0, 1) * 255;
       ri.data[o * 4 + 3] = 255;
     }
@@ -108,7 +109,7 @@ function blocks(rows, cols, seed, gap, jitter = 0.5) {
     const fx = x - rx,
       fy = y - Math.floor(y);
     const e = Math.min(Math.min(fx, 1 - fx) / cols, Math.min(fy, 1 - fy) / rows);
-    return [clamp(e / gap, 0, 1), ids[ry * (cols + 1) + rx]];
+    return [clamp(e / gap, 0, 1), ids[ry * (cols + 1) + rx], fx, fy];
   };
 }
 
@@ -140,20 +141,40 @@ export function makeTextures() {
       b = n1(u, v);
     return rgb(166, 157, 143, (0.62 + 0.3 * e) * (0.88 + id * 0.16) * (0.82 + b * 0.24 + f * 0.1), e * 1.2 + f * 0.25);
   });
-  const cb = blocks(14, 12, 9, 0.014, 0.3);
-  T.cobble = surface(1024, 5, (u, v) => {
-    const w = (n2(u, v) - 0.5) * 0.02,
-      [e, id] = cb((u + w + 1) % 1, (v + w + 1) % 1),
+  // worn setts: every stone has its own colour, tilt and height, so that low sun picks them out one by one
+  const CR = 24,
+    CC = 21,
+    cb = blocks(CR, CC, 9, 0.0098, 0.42),
+    SETT = [
+      [130, 121, 111],
+      [140, 127, 111],
+      [118, 113, 108],
+      [149, 137, 122],
+      [124, 111, 99],
+      [136, 130, 123],
+    ];
+  T.cobble = surface(LOW ? 768 : 1536, LOW ? 2.4 : 3.4, (u, v) => {
+    const w = (n2(u, v) - 0.5) * 0.013,
+      U = (u + w + 1) % 1,
+      V = (v + (n2(v, u) - 0.5) * 0.011 + 1) % 1,
+      [e, id, fx, fy] = cb(U, V),
       f = fine(u, v),
-      s = Math.sqrt(e);
-    return rgb(
-      134,
-      122,
-      110,
-      (0.42 + 0.5 * s) * (0.78 + id * 0.34) * (0.85 + f * 0.25),
-      s * 2 + f * 0.3,
-      1 - s * (0.3 + id * 0.14) + f * 0.06,
-    );
+      m = n2((u * 2) % 1, (v * 2) % 1),
+      id2 = (id * 57.31) % 1,
+      id3 = (id * 191.7) % 1,
+      s = Math.min(1, e * 1.15) ** 0.55, // rounded shoulders
+      top = s * (0.82 + id2 * 0.3) + s * ((fx - 0.5) * (id2 - 0.5) + (fy - 0.5) * (id3 - 0.5)) * 0.3,
+      c = SETT[Math.floor(id3 * SETT.length)],
+      dirt = 1 - s,
+      k = (0.3 + 0.6 * s) * (0.84 + id * 0.26) * (0.8 + f * 0.2 + m * 0.22);
+    return [
+      (c[0] * (1 - dirt * 0.4) + 92 * dirt * 0.4) * k,
+      (c[1] * (1 - dirt * 0.4) + 80 * dirt * 0.4) * k,
+      (c[2] * (1 - dirt * 0.4) + 62 * dirt * 0.4) * k,
+      top * 1.7 + f * 0.2 + m * 0.35,
+      1 - s * (0.3 + id * 0.2) + f * 0.08,
+      top * 0.8,
+    ];
   });
   const sl = blocks(16, 16, 15, 0.0035, 0.2);
   T.slab = surface(512, 2, (u, v) => {
@@ -298,6 +319,181 @@ function glow() {
   return finish(c, true);
 }
 
+/** What stands in shop window number n: clothes, books, shoes, bags, bread or flowers in a lit room. */
+function display(c, x, y, w, h, n, r) {
+  const rect = (a, b, cw, ch, col) => {
+      c.fillStyle = col;
+      c.fillRect(x + a, y + b, cw, ch);
+    },
+    disc = (a, b, rx, ry, col) => {
+      c.fillStyle = col;
+      c.beginPath();
+      c.ellipse(x + a, y + b, rx, ry, 0, 0, 7);
+      c.fill();
+    },
+    any = (l) => l[Math.floor(r() * l.length)],
+    CLOTH = ['#7d3038', '#28374f', '#b9ab92', '#4d5b46', '#1f2022', '#9a7f4e', '#6e7f8d', '#c8c3b8'],
+    kind = [0, 1, 2, 0, 3, 4, 0, 5, 1, 0, 3, 2, 0, 5, 4, 0][n];
+  c.save();
+  c.beginPath();
+  c.rect(x, y, w, h);
+  c.clip();
+  // the room behind: back wall, ceiling, floor, spotlights
+  const wall = c.createLinearGradient(0, y, 0, y + h);
+  wall.addColorStop(0, '#2a2119');
+  wall.addColorStop(0.3, any(['#6d5840', '#655a4b', '#5b5146', '#4e5253']));
+  wall.addColorStop(1, '#2f271f');
+  rect(0, 0, w, h, wall);
+  rect(0, 0, w, 16, '#17130f');
+  rect(0, h - 20, w, 20, '#54483a');
+  for (let k = 0; k < 5; k++) {
+    const a = (k + 0.5) * (w / 5),
+      g = c.createRadialGradient(x + a, y + 15, 1, x + a, y + 42, 46);
+    g.addColorStop(0, 'rgba(255,226,170,.8)');
+    g.addColorStop(0.25, 'rgba(255,206,140,.26)');
+    g.addColorStop(1, 'rgba(255,200,130,0)');
+    rect(0, 10, w, h - 30, g);
+    rect(a - 3, 12, 6, 3, '#fff3d8');
+  }
+  const shelves = (a, cw, rows, goods) => {
+    rect(a - 2, 30, cw + 4, h - 48, 'rgba(24,18,13,.75)');
+    for (let k = 0; k < rows; k++) {
+      const top = 34 + (k * (h - 56)) / rows,
+        sh = (h - 56) / rows;
+      goods(a, top, cw, sh - 3);
+      rect(a - 2, top + sh - 3, cw + 4, 3, '#8d7354');
+    }
+  };
+  const row = (a, cw, step, f) => {
+    for (let p = a; p < a + cw - 2;) p += f(p) + step;
+  };
+  if (kind === 0) {
+    // clothes: rails behind, dummies in front
+    row(8, w - 20, 1, (p) => (rect(p, 46 + r() * 3, 5, 30 + r() * 16, any(CLOTH)), 5));
+    rect(6, 44, w - 12, 2, '#b9b2a6');
+    for (let k = 0; k < 3; k++) {
+      const a = w * (0.2 + k * 0.3) + r() * 8,
+        top = any(CLOTH),
+        low = any(CLOTH),
+        b = h - 20;
+      disc(a, b - 104, 5.5, 7.5, '#d8c9b4');
+      rect(a - 2, b - 98, 4, 6, '#d8c9b4');
+      c.fillStyle = top;
+      c.beginPath();
+      c.moveTo(x + a - 6, y + b - 93);
+      c.lineTo(x + a + 6, y + b - 93);
+      c.lineTo(x + a + 14, y + b - 86);
+      c.lineTo(x + a + 15, y + b - 54);
+      c.lineTo(x + a + 10, y + b - 54);
+      c.lineTo(x + a + 9, y + b - 46);
+      c.lineTo(x + a - 9, y + b - 46);
+      c.lineTo(x + a - 10, y + b - 54);
+      c.lineTo(x + a - 15, y + b - 54);
+      c.lineTo(x + a - 14, y + b - 86);
+      c.fill();
+      if (r() < 0.4) {
+        c.fillStyle = low;
+        c.beginPath();
+        c.moveTo(x + a - 8, y + b - 47);
+        c.lineTo(x + a + 8, y + b - 47);
+        c.lineTo(x + a + 14, y + b - 16);
+        c.lineTo(x + a - 14, y + b - 16);
+        c.fill();
+        for (const s of [-6, 3]) rect(a + s, b - 16, 3, 15, '#d8c9b4');
+      } else for (const s of [-8, 1]) rect(a + s, b - 47, 7, 46, low);
+      rect(a - 12, b - 1, 24, 3, '#b9b2a6');
+      rect(a + 4, b - 92, 9, 44, 'rgba(0,0,0,.2)');
+    }
+  } else if (kind === 1) {
+    // books
+    for (const a of [6, w / 2 + 3])
+      shelves(a, w / 2 - 10, 5, (p0, top, cw, sh) =>
+        row(p0, cw, 0.6, (p) => {
+          const t = 2.5 + r() * 3,
+            hh = sh * (0.62 + r() * 0.3);
+          rect(
+            p,
+            top + sh - hh,
+            t,
+            hh,
+            any(['#7c2f2c', '#2d4560', '#c9bd9f', '#3f5a44', '#a9803a', '#d9d4c6', '#51394f', '#222']),
+          );
+          return t;
+        }),
+      );
+    for (let k = 0; k < 7; k++)
+      rect(8 + k * 27 + r() * 5, h - 40, 17, 23, any(['#b23a32', '#e4dcc6', '#2f5673', '#d8a93c', '#46624a']));
+  } else if (kind === 2) {
+    // shoes
+    shelves(8, w - 18, 4, (p0, top, cw, sh) =>
+      row(p0 + 3, cw - 8, 5, (p) => {
+        const col = any(['#2a2420', '#7a4a2c', '#d6d1c6', '#8c2f2f', '#35465c', '#b38a5a']);
+        disc(p + 9, top + sh - 3, 9, 3, col);
+        disc(p + 4, top + sh - 6, 4.5, 5, col);
+        rect(p, top + sh - 1, 19, 1.4, '#ddd6c8');
+        return 19;
+      }),
+    );
+  } else if (kind === 3) {
+    // bags, watches and jewellery on plinths
+    for (let k = 0; k < 5; k++) {
+      const a = 8 + k * 38,
+        hh = 26 + ((k * 17) % 34),
+        col = any(['#6d3b24', '#20201f', '#9c2f33', '#b89a6a', '#3f4a3c']);
+      rect(a, h - 18 - hh, 28, hh, '#cfc6b6');
+      rect(a + 21, h - 18 - hh, 7, hh, 'rgba(0,0,0,.2)');
+      c.strokeStyle = col;
+      c.lineWidth = 1.8;
+      c.beginPath();
+      c.arc(x + a + 14, y + h - 36 - hh, 7, Math.PI, 0);
+      c.stroke();
+      rect(a + 3, h - 37 - hh, 22, 19, col);
+      rect(a + 12, h - 32 - hh, 4, 3, '#d9b765');
+    }
+    rect(w * 0.3, 34, w * 0.4, 34, '#e7dfcf');
+    rect(w * 0.3 + 4, 38, w * 0.4 - 8, 26, any(['#7a2a33', '#22384c', '#4c5b45']));
+  } else if (kind === 4) {
+    // bakery: bread behind, cakes in the counter
+    shelves(8, w - 18, 3, (p0, top, cw, sh) =>
+      row(p0 + 4, cw - 10, 2.5, (p) => {
+        const t = 8 + r() * 6;
+        disc(p + t / 2, top + sh - 5, t / 2 + 1, 5 + r() * 2.5, any(['#b9793a', '#a3642c', '#cf9a55', '#8a5226']));
+        disc(p + t / 2 - 1, top + sh - 8, t / 4, 1.6, 'rgba(255,228,170,.5)');
+        return t;
+      }),
+    );
+    rect(4, h - 52, w - 8, 34, '#d9d3c7');
+    rect(6, h - 50, w - 12, 18, '#3b2f25');
+    row(9, w - 22, 4, (p) => (rect(p, h - 42, 12, 9, any(['#e8d3a6', '#a7443c', '#6b3d23', '#f0e8da'])), 12));
+  } else {
+    // flowers in buckets
+    for (let k = 0; k < 7; k++) {
+      const a = 14 + k * 27,
+        b = h - 20 - (k % 2) * 18;
+      rect(a - 8, b - 16, 16, 18, any(['#7f8a8c', '#4b5558', '#a59c8c']));
+      for (let f = 0; f < 26; f++)
+        disc(
+          a + (r() - 0.5) * 27,
+          b - 20 - r() * 34,
+          2 + r() * 2,
+          2 + r() * 2,
+          f < 14
+            ? any(['#3d5c33', '#567a42', '#2d4728'])
+            : any(['#d2566a', '#e8c04c', '#efe9dd', '#9a5aa0', '#d8713a']),
+        );
+    }
+  }
+  // the street mirrored in the pane
+  const sheen = c.createLinearGradient(x, y, x + w, y + h);
+  sheen.addColorStop(0, 'rgba(170,190,205,.2)');
+  sheen.addColorStop(0.32, 'rgba(120,135,150,.05)');
+  sheen.addColorStop(0.36, 'rgba(180,200,215,.13)');
+  sheen.addColorStop(0.5, 'rgba(120,135,150,.03)');
+  sheen.addColorStop(1, 'rgba(0,0,0,.18)');
+  rect(0, 0, w, h, sheen);
+  c.restore();
+}
+
 /** 4x4 cells (bay x floor). Three canvases: colour, mask (R glass, G untinted trim), height. */
 function facade(seed, kind) {
   const S = 1024,
@@ -305,8 +501,10 @@ function facade(seed, kind) {
     q = S / N,
     r = rng(seed * 77),
     nz = noise(seed, 8, 6);
-  const [C, M, H] = [canvas(S), canvas(S), canvas(S)],
+  const fine = kind === 'shop' && !LOW ? 2 : 1, // shop windows are seen from close by
+    [C, M, H] = [canvas(S * fine), canvas(S), canvas(S)],
     [c, m, h] = [C, M, H].map((k) => k.getContext('2d', { willReadFrequently: true }));
+  c.scale(fine, fine);
   c.fillStyle = '#ececec';
   c.fillRect(0, 0, S, S);
   m.fillStyle = '#000';
@@ -411,16 +609,7 @@ function facade(seed, kind) {
         box(x + 20, y + 22, q - 40, 34, sign, TRIM, 215);
         box(x + 24, y + 64, q - 48, q - 82, '#3a3a3a', TRIM, 90);
         pane(x + 30, y + 70, q - 60, q - 94, false);
-        const g = c.createLinearGradient(0, y + 70, 0, y + q);
-        g.addColorStop(0, 'rgba(255,214,150,.42)');
-        g.addColorStop(1, 'rgba(120,90,60,.2)');
-        c.fillStyle = g;
-        c.fillRect(x + 30, y + 70, q - 60, q - 94);
-        for (let k = 0; k < 7; k++) {
-          c.fillStyle = `hsla(${r() * 360},35%,${35 + r() * 30}%,.7)`;
-          const bh = 20 + r() * 65;
-          c.fillRect(x + 36 + k * 26, y + q - 26 - bh, 18, bh);
-        }
+        display(c, x + 30, y + 70, q - 60, q - 94, i + j * N, r);
         if (i === 1) {
           box(x + 96, y + 70, 5, q - 88, '#222', TRIM, 130);
           box(x + 160, y + 70, 5, q - 88, '#222', TRIM, 130);
@@ -450,19 +639,26 @@ function facade(seed, kind) {
       }
     }
   // plaster grain, staining and micro height
-  const ci = c.getImageData(0, 0, S, S),
+  const ci = c.getImageData(0, 0, S * fine, S * fine),
     hi = h.getImageData(0, 0, S, S),
     ht = new Float32Array(S * S),
     gr = noise(seed + 50, 128, 3);
   for (let j = 0, o = 0; j < S; j++)
     for (let i = 0; i < S; i++, o++) {
-      const a = nz(i / S, j / S),
-        g = gr(i / S, j / S),
-        k = 0.8 + a * 0.26 + g * 0.1;
-      ci.data[o * 4] *= k;
-      ci.data[o * 4 + 1] *= k;
-      ci.data[o * 4 + 2] *= k;
-      ht[o] = hi.data[o * 4] / 40 + g * 0.18;
+      const u = i / S,
+        v = j / S,
+        a = nz(u, v),
+        g = gr(u, v),
+        run = nz((u * 3) % 1, (v * 0.25) % 1), // rain streaks
+        k = 0.74 + a * 0.3 + g * 0.16 - Math.max(0, run - 0.55) * 0.35;
+      for (let b = 0; b < fine; b++)
+        for (let n = 0; n < fine; n++) {
+          const p = ((j * fine + b) * S * fine + i * fine + n) * 4;
+          ci.data[p] *= k;
+          ci.data[p + 1] *= k;
+          ci.data[p + 2] *= k;
+        }
+      ht[o] = hi.data[o * 4] / 40 + g * 0.42 + a * 0.3;
     }
   c.putImageData(ci, 0, 0);
   if (Q.facade < S) {

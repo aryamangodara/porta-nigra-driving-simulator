@@ -56,7 +56,7 @@ export const Q = LOW
       particles: 900,
       decals: 1500,
       birds: 34,
-      tex: 1024,
+      tex: 1536,
       facade: 1024,
       trees: 330,
       parked: 170,

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Soup, rng } from './util.js';
+import { uniforms } from './city.js';
 import { LOW } from './quality.js';
 
 export const THETA = (33.1 * Math.PI) / 180;
@@ -583,21 +584,26 @@ export function buildPorta(T) {
   mat.normalScale.set(1.3, 1.3);
   mat.onBeforeCompile = (s) => {
     // rain-washed streaks, soot under cornices, damp base
-    s.uniforms.uNoise = { value: T.noise };
+    Object.assign(s.uniforms, { uNoise: { value: T.noise }, uLift: uniforms.uLift });
     s.vertexShader =
       'varying vec3 vL;\n' +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = position;');
     s.fragmentShader =
-      'varying vec3 vL; uniform sampler2D uNoise;\n' +
-      s.fragmentShader.replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
+      'varying vec3 vL; uniform sampler2D uNoise; uniform float uLift;\n' +
+      s.fragmentShader
+        .replace(
+          '#include <lights_fragment_end>',
+          '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= uLift;',
+        )
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
       vec2 q = vec2(vL.x + vL.z, vL.y); float st = texture2D(uNoise, q * vec2(.11, .012)).g; float bl = texture2D(uNoise, q * .03).r;
       float roman = 1. - smoothstep(16.9, 17.6, vL.x), edge = min(abs(vL.y - 9.2), min(abs(vL.y - 16.2), min(abs(vL.y - 23.1), abs(vL.y - 29.3))));
       float black = smoothstep(.34, .66, st * .6 + bl * .45 + .16 * (1. - smoothstep(0., 1.8, edge)) - .1) * mix(.35, 1., roman); // the soot that gave the gate its name
       vec3 pale = diffuseColor.rgb * vec3(2.05, 1.72, 1.34), dark = diffuseColor.rgb * vec3(.58, .53, .5);
       diffuseColor.rgb = mix(pale, dark, black) * mix(.72, 1., smoothstep(0., 2.5, vL.y));`,
-      );
+        );
   };
   const g = new THREE.Group(),
     body = new THREE.Mesh(mergeGeometries(geos), mat),

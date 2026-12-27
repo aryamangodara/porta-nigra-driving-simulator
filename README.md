@@ -52,8 +52,9 @@ Gamepads work too: left stick, triggers, A for handbrake, B for horn, X or RB fo
 
 - Streets, one-way directions, lanes, building footprints, storey counts, traffic lights and many trees come from OpenStreetMap (about 800 x 535 m drivable). So do shop names, walls, fences, benches, bus stops, tracks and platforms.
 - Ground heights come from the state survey's laser scan, so the city side of the Porta Nigra lies lower than the road side.
-- The Porta Nigra and its square, the Hauptmarkt with the Petrusbrunnen, the cathedral, the Liebfrauenkirche and the Hauptbahnhof are modelled by hand on their mapped outlines, with photos as reference. They are close, not survey-exact.
+- The Porta Nigra and its square, the Hauptmarkt with the Petrusbrunnen, the cathedral, the Liebfrauenkirche and the Hauptbahnhof with its square are modelled by hand on their mapped outlines, with photos as reference. They are close, not survey-exact.
 - Facades, sign designs, parked cars, people, market stalls, lamps and the avenue trees are generated. The train, buses and taxis are generic.
+- The clocks show the real time in Trier, whatever time of day the game has.
 - Bollard positions are real. In the game all of them are retractable and open for any car.
 - Where the map ends, police roadblocks close the streets, and only police stand behind them. Those are invented.
 
@@ -80,14 +81,15 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 | `main.js` | Start-up, input, camera, time of day, frame loop |
 | `city.js`, `facades.js`, `details.js`, `props.js` | Ground and buildings; window and shutter depth; shop signs, walls and benches; trees, lamps, signals and parked cars |
 | `porta.js`, `plaza.js` | The gate and its square |
-| `market.js`, `dom.js`, `station.js` | Hauptmarkt; cathedral and Liebfrauenkirche; Hauptbahnhof |
+| `market.js`, `dom.js`, `station.js`, `station-square.js` | Hauptmarkt; cathedral and Liebfrauenkirche; Hauptbahnhof; its square with the street clock and Haus Michelle |
+| `trier-time.js` | The time in Trier for every clock |
 | `border.js` | Police roadblocks at the edge of the map |
 | `terrain.js` | Ground heights |
 | `decals.js`, `particles.js`, `pigeons.js` | Road wear and poster columns; smoke, spray and sparks; birds |
 | `bus.js` | City buses at the station |
 | `clouds.js` | Ray-marched clouds |
-| `shadows.js` | Reuses the shadows of everything that stands still |
-| `people.js`, `traffic.js` | Crowd and cafés; AI cars |
+| `shadows.js`, `reflections.js` | Reuses the shadows of everything that stands still; the town mirrored in the car |
+| `people.js`, `body.js`, `traffic.js` | Crowd and cafés; the shape of a person; AI cars |
 | `cars.js`, `physics.js`, `tuning.js` | Car bodies; handling and collisions; handling variables |
 | `bollards.js`, `bollard-logic.js` | Retractable bollards: looks and lights; when they open |
 | `assist.js`, `touch.js` | Easy mode; on-screen controls |

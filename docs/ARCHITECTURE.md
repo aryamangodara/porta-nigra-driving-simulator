@@ -61,6 +61,7 @@ The car does not climb geometry; `car.slope` only applies gravity along the slop
 - **Alpha channel is data, not opacity.** Opaque pixels write `1 + emission`, which drives bloom; below 1 means standing water. Blended materials work normally.
 - **Ambient occlusion pass** also gathers light bounced from nearby surfaces. This is screen-space only: things outside the picture bounce no light.
 - **Volumetric light** marches through the sun's shadow map at half resolution. `haze()` in `main.js` sets its density from time and weather.
+- **Reflections** in the player's car come from a small cube picture of the town (`reflections.js`). Objects on layer 5 are drawn into it, one side per frame, and only after the car has moved a few metres or the light has changed.
 - **Colour grading** is `gradePass()`, applied after ACES tone mapping. The looks are the `LOOK`, `WET` and `SNOW` tables.
 - **Resolution** adapts at the start: below 50 fps it is lowered until that stops helping.
 
@@ -74,7 +75,7 @@ The car does not climb geometry; `car.slope` only applies gravity along the slop
 - `assist.js` is easy mode for phones. It outputs the same pedal and steering values as a keyboard would, so physics does not know about it. It also has no Three.js in it.
 - `traffic.js` follows the one-way street graph. Cars keep distance with the Intelligent Driver Model, obey signals, give way at uncontrolled junctions, stop for people and go round a blocked lane.
 - `bollard-logic.js` decides when a row of bollards sinks. It shares its `[x, z, radius]` entries with `Colliders` and sets the radius negative while the posts are down, so nothing has to be rebuilt.
-- `people.js` keeps a fixed number of walkers around the player and moves them when they fall too far behind. Animation clips are stored in a small texture (`people.bin`, one row per frame, two texels per bone), and the vertex shader reads and blends them, so one draw call moves the whole crowd. Bodies are built in `body()` to fit that skeleton, with every part attached to one bone. `loadPeople()` must finish before `body()` is called. The clips are keyframed by an animator, not motion capture.
+- `people.js` keeps a fixed number of walkers around the player and moves them when they fall too far behind. Animation clips are stored in a small texture (`people.bin`, one row per frame, two texels per bone), and the vertex shader reads and blends them, so one draw call moves the whole crowd. `body.js` builds the bodies to fit that skeleton. A vertex follows one bone or, near a joint, two; the fourth value of `aBone` says what it is (skin, sleeve, hair, shoe...), and the vertex shader colours it from the person's own colours and hides hairstyles and rucksacks they do not have. Beyond 16 m people get a light body of about 800 triangles. `loadPeople()` must finish before `body()` is called. The clips are keyframed by an animator, not motion capture.
 
 ## Data
 

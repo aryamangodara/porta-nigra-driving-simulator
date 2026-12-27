@@ -5,6 +5,7 @@ import { Q } from './quality.js';
 // sun: share of direct light; cov/dens: clouds; fog: density; grey: how far the haze turns grey
 export const WEATHERS = {
   clear: { name: 'Clear', sun: 1, cov: 0.38, dens: 0.45, fog: 0.00085, grey: 0, rain: 0, snow: 0 },
+  sunny: { name: 'Sunny spells', sun: 0.92, cov: 0.6, dens: 0.6, fog: 0.001, grey: 0.15, rain: 0, snow: 0 },
   cloudy: { name: 'Overcast', sun: 0.22, cov: 0.93, dens: 0.9, fog: 0.0016, grey: 0.6, rain: 0, snow: 0 },
   rain: { name: 'Rain', sun: 0.16, cov: 0.95, dens: 0.95, fog: 0.0032, grey: 0.75, rain: 0.75, snow: 0 },
   storm: {
@@ -43,7 +44,7 @@ export const fromCode = (c) =>
         : c === 45 || c === 48
           ? 'fog'
           : c === 3
-            ? 'cloudy'
+            ? 'sunny' // a grey sky takes the life out of the old town; Overcast stays one key press away
             : 'clear';
 /** Current weather in Trier from Open-Meteo (free, no key); null when offline. */
 export async function trierNow() {

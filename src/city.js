@@ -5,19 +5,28 @@ import { height, slope, rigid, glsl } from './terrain.js';
 import { LOW } from './quality.js';
 import { Soup, rng, area, inside, pick, clamp, normal } from './util.js';
 
-export const uniforms = { uNight: { value: 0 }, uNoise: { value: null }, uWet: { value: 0 }, uSnow: { value: 0 } }; // uWet: 0 dry, 1 after steady rain
+export const uniforms = {
+  uNight: { value: 0 },
+  uNoise: { value: null },
+  uWet: { value: 0 },
+  uSnow: { value: 0 },
+  uSunXZ: { value: new THREE.Vector3() },
+  uLift: { value: 1 }, // sky light on the gate, whose street side never sees the sun
+}; // uWet: 0 dry, 1 after steady rain
 export const KERB = 0.11;
 
 /** World-space ground material: breaks tiling with a large scale tint. */
-export function groundMat(t, scale, extra = {}, wet = 0) {
-  // wet: how readily this surface holds puddles
+export function groundMat(t, scale, extra = {}, wet = 0, relief = false) {
+  // wet: how readily this surface holds puddles; relief: stones stand out and shade each other
   const m = new THREE.MeshStandardMaterial({ ...t, roughness: 1, ...extra });
   if (wet) m.defines = { ...m.defines, WET_GROUND: '' };
+  if (relief && !LOW) m.defines = { ...m.defines, RELIEF: '' };
   m.onBeforeCompile = (s) => {
     s.uniforms.uNoise = uniforms.uNoise;
     s.uniforms.uWet = uniforms.uWet;
     s.uniforms.uSnow = uniforms.uSnow;
-    s.vertexShader = s.vertexShader
+    s.uniforms.uSunXZ = uniforms.uSunXZ;
+    s.vertexShader = ('#ifdef RELIEF\nvarying vec3 vEye;\n#endif\n' + s.vertexShader)
       .replace(
         '#include <beginnormal_vertex>',
         `#include <beginnormal_vertex>
@@ -28,7 +37,11 @@ export function groundMat(t, scale, extra = {}, wet = 0) {
       .replace(
         '#include <uv_vertex>',
         `
-      vec2 gw = (modelMatrix * vec4(position,1.)).xz; vMapUv = gw * ${(1 / scale).toFixed(4)};
+      vec3 gp = (modelMatrix * vec4(position,1.)).xyz; vec2 gw = gp.xz;
+      #ifdef RELIEF
+      vEye = gp - cameraPosition;
+      #endif
+      vMapUv = gw * ${(1 / scale).toFixed(4)};
       #ifdef USE_NORMALMAP
       vNormalMapUv = vMapUv;
       #endif
@@ -37,11 +50,29 @@ export function groundMat(t, scale, extra = {}, wet = 0) {
       #endif`,
       );
     s.fragmentShader =
+      `#ifdef RELIEF
+      varying vec3 vEye; uniform vec3 uSunXZ;
+      #endif
+` +
       'uniform sampler2D uNoise; uniform float uWet, uSnow; float wetDamp = 0., wetPool = 0., snowK = 0.;\n' +
       s.fragmentShader
         .replace(
           '#include <map_fragment>',
-          `#include <map_fragment>
+          `
+      #ifdef RELIEF
+      vec2 guv = vMapUv; float gShade = 1.;
+      { float far = 1. - smoothstep(9., 26., length(vEye)); if (far > 0.) { // tall stones hide the joints behind them, and the sun leaves shade in the joints
+          vec2 e = vEye.xz / max(-vEye.y, .35 * length(vEye)); guv += e * (texture2D(roughnessMap, guv).r - .7) * ${(0.009 / scale).toFixed(5)} * far;
+          float h0 = texture2D(roughnessMap, guv).r, h1 = texture2D(roughnessMap, guv + uSunXZ.xy * ${(0.01 / scale).toFixed(5)}).r, h2 = texture2D(roughnessMap, guv + uSunXZ.xy * ${(0.022 / scale).toFixed(5)}).r;
+          gShade = 1. - uSunXZ.z * far * clamp(max(h1 - h0, h2 - h0 - .12) * .42 - .03, 0., .24); } }
+      #define vMapUv guv
+      #define vNormalMapUv guv
+      #define vRoughnessMapUv guv
+      #endif
+      #include <map_fragment>
+      #ifdef RELIEF
+      diffuseColor.rgb *= gShade;
+      #endif
       vec3 gn = texture2D(uNoise, vMapUv * ${(scale / 61).toFixed(4)}).rgb; vec3 gn2 = texture2D(uNoise, vMapUv * ${(scale / 17).toFixed(4)}).rgb;
       diffuseColor.rgb *= .62 + .5 * gn.r + .26 * gn2.r;
       #ifdef WET_GROUND
@@ -61,7 +92,7 @@ export function groundMat(t, scale, extra = {}, wet = 0) {
       roughnessFactor *= .8 + .3 * gn.g; roughnessFactor = mix(mix(roughnessFactor, roughnessFactor * .5, wetDamp), .035, wetPool); roughnessFactor = mix(roughnessFactor, .85, snowK);`,
         );
   };
-  m.customProgramCacheKey = () => 'ground' + scale + wet;
+  m.customProgramCacheKey = () => 'ground' + scale + wet + relief;
   return m;
 }
 
@@ -186,7 +217,7 @@ export function buildGround(map, T) {
   const g = new THREE.Group(),
     flat = (...a) => g.add(flatMesh(...a));
   flat(map.ground.road, 0, groundMat(T.asphalt, 3.1, { normalScale: new THREE.Vector2(0.6, 0.6) }, 1));
-  flat(map.ground.ped, KERB, groundMat(T.cobble, 2.3, { normalScale: new THREE.Vector2(0.75, 0.75) }, 0.85));
+  flat(map.ground.ped, KERB, groundMat(T.cobble, 3.45, { normalScale: new THREE.Vector2(1.1, 1.1) }, 0.85, true));
   flat(map.ground.walk, KERB, groundMat(T.slab, 4.8, {}, 0.6));
   flat(map.ground.grass, KERB, groundMat(T.grass, 4));
   flat(map.ground.rest, KERB, groundMat(T.yard, 4));
@@ -433,6 +464,7 @@ function inset(p, d) {
   return area(q) * area(p) > 0 ? q : null;
 }
 
+const STATION_EAST = [606.3, 235.4];
 export function buildCity(map, T) {
   const L = {
     old: new Soup(),
@@ -507,6 +539,7 @@ export function buildCity(map, T) {
       hit = (x, z) => inside(p, x, z),
       red = hit(-187.6, 285.5) || b.n === 'Rotes Haus',
       steipe = b.n === 'Steipe',
+      brick = hit(...STATION_EAST), // the red office block left of the station
       timber = Math.hypot(cx + 183, cz - 272) < 14 && A < 260;
     const church = ['church', 'cathedral', 'chapel'].includes(b.k),
       small = ['garage', 'garages', 'shed', 'carport', 'roof', 'kiosk'].includes(b.k) || A < 28;
@@ -546,6 +579,7 @@ export function buildCity(map, T) {
     let col = safe(b.c) ?? lin(church ? '#c2a58a' : pick(r, PLASTER));
     const j = 0.86 + r() * 0.16;
     col = col.map((v) => v * j);
+    if (brick) col = lin('#b8614a');
     if (red) col = lin('#8e2f28');
     if (steipe) col = lin('#ece7da');
     const rc = safe(b.rc) ?? lin(r() < 0.72 ? pick(r, SLATE) : pick(r, TILE));

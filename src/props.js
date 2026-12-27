@@ -5,6 +5,8 @@ import { rng, inside, pick } from './util.js';
 import { carGeometry, SHELLS, MATS, COLORS, SPECS } from './cars.js';
 import { Q } from './quality.js';
 import { KERB, uniforms } from './city.js';
+import { stationWorld } from './station.js';
+import { SQUARE_TREES } from './station-square.js';
 
 const lineDist = (x, z, a, b) => {
   const dx = b[0] - a[0],
@@ -133,10 +135,18 @@ export function buildProps(scene, map, T, surf, taxis = []) {
     }
   };
 
+  // the station and its clock stay in view from Bahnhofstraße
+  const [S0, S1] = [stationWorld(0, 0), stationWorld(1, 0)],
+    clear = (x, z) => {
+      const a = (x - S0[0]) * (S1[0] - S0[0]) + (z - S0[1]) * (S1[1] - S0[1]),
+        b = -(x - S0[0]) * (S1[1] - S0[1]) + (z - S0[1]) * (S1[0] - S0[0]);
+      return a > 3 && a < 26.5 && b > -62 && b < 0;
+    };
   // ---- trees: surveyed ones from OSM + avenue planting inside the green belt
   const trees = map.trees
-    .filter((p) => surf(...p) !== 1 && surf(...p) !== 5)
+    .filter((p) => surf(...p) !== 1 && surf(...p) !== 5 && !clear(...p))
     .map((p) => [p[0], p[1], 0.75 + r() * 0.3]);
+  for (const [a, b, s, red] of SQUARE_TREES) trees.push([...stationWorld(a, b), s, red]);
   const near = (x, z, d) => trees.some((t) => (t[0] - x) ** 2 + (t[1] - z) ** 2 < d * d);
   for (const [ring] of map.ground.grass) {
     const P = [];
@@ -156,6 +166,7 @@ export function buildProps(scene, map, T, surf, taxis = []) {
             [0, -2],
           ].every(([i, j]) => surf(a + i, b + j) === 4) &&
           Math.hypot(a, b) > 34 &&
+          !clear(a, b) &&
           !near(a, b, 7)
         )
           trees.push([a, b, 0.85 + r() * 0.5]);
@@ -184,10 +195,14 @@ export function buildProps(scene, map, T, surf, taxis = []) {
         '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.7, .74, .8), uSnow * .6);',
       );
   };
+  const GREEN = new THREE.Color(1, 1, 1),
+    BEECH = new THREE.Color(1.15, 0.24, 0.42); // copper beech
   const barkMat = new THREE.MeshStandardMaterial({ ...T.bark, roughness: 1 });
   for (let v = 0; v < 3; v++) {
     const g = treeGeometry(5 + v * 9),
-      l = trees.filter((_, i) => i % 3 === v).map((t) => [t[0], KERB, t[1], (t[0] * 7) % 6, t[2]]);
+      l = trees
+        .filter((_, i) => i % 3 === v)
+        .map((t) => [t[0], KERB, t[1], (t[0] * 7) % 6, t[2], t[3] ? BEECH : GREEN]);
     far([g.wood, g.leaf], [barkMat, leafMat], l, Q.trees);
   }
   for (const t of trees) poles.push([t[0], t[1], 0.3 * t[2]]);

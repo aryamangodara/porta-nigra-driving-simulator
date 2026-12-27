@@ -15,6 +15,38 @@ const seg = (x, z, a, b) => {
   return [Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z), t * Math.sqrt(L2), Math.sqrt(L2)];
 };
 
+/** A yellow German post box: rounded edges, sloping lid with an overhang above the slot. */
+function postBox() {
+  const w = 0.31,
+    d = 0.21,
+    c = 0.045,
+    q = new THREE.Shape();
+  q.moveTo(-w + c, -d)
+    .lineTo(w - c, -d)
+    .quadraticCurveTo(w, -d, w, -d + c)
+    .lineTo(w, d - c);
+  q.quadraticCurveTo(w, d, w - c, d)
+    .lineTo(-w + c, d)
+    .quadraticCurveTo(-w, d, -w, d - c);
+  q.lineTo(-w, -d + c).quadraticCurveTo(-w, -d, -w + c, -d);
+  const slab = (h, y, bevel, k) =>
+    new THREE.ExtrudeGeometry(q, {
+      depth: h,
+      bevelSize: bevel,
+      bevelThickness: bevel,
+      bevelSegments: 3,
+      curveSegments: 5,
+    })
+      .rotateX(-Math.PI / 2)
+      .scale(k, 1, k)
+      .translate(0, y, 0);
+  const lid = slab(0.07, 1.46, 0.02, 1),
+    p = lid.attributes.position;
+  for (let i = 0; i < p.count; i++) if (p.getY(i) > 1.5) p.setY(i, p.getY(i) - Math.abs(p.getZ(i)) * 0.22);
+  lid.computeVertexNormals();
+  return mergeGeometries([slab(0.6, 0.79, 0.008, 0.98), lid]);
+}
+
 export function buildDetails(scene, map, T, surf) {
   const colliders = [],
     poles = [],
@@ -379,8 +411,24 @@ export function buildDetails(scene, map, T, surf) {
   );
   put(
     [
-      [box(0.62, 0.8, 0.42, 0, 1.15, 0), yellow],
-      [mergeGeometries([box(0.1, 0.8, 0.1, 0, 0.4, 0), box(0.42, 0.04, 0.44, 0, 1.38, 0)]), steel],
+      [postBox(), yellow],
+      [
+        mergeGeometries(
+          [
+            box(0.1, 0.8, 0.1, 0, 0.4, 0),
+            box(0.46, 0.035, 0.45, 0, 1.4, 0),
+            box(0.6, 0.012, 0.432, 0, 0.93, 0),
+            ...[1, -1].flatMap((s) => [
+              // the post horn, and the plate with the collection times
+              new THREE.TorusGeometry(0.062, 0.013, 6, 20).translate(-0.02, 1.2, s * 0.216),
+              box(0.17, 0.02, 0.012, 0.05, 1.147, s * 0.218),
+              new THREE.CylinderGeometry(0.03, 0.01, 0.06, 10).rotateZ(-Math.PI / 2).translate(0.15, 1.147, s * 0.214),
+              box(0.2, 0.09, 0.008, 0, 1.03, s * 0.216),
+            ]),
+          ].map((g) => g.toNonIndexed()),
+        ),
+        steel,
+      ],
     ],
     kind.post ?? [],
   );

@@ -1,6 +1,7 @@
 // Trier Cathedral and the Liebfrauenkirche, hand-modelled on the surveyed towers, apses and heights in OpenStreetMap.
 // Local frame: origin in the middle of the west front, +x south along the front, +z west towards the Domfreihof.
 import * as THREE from 'three';
+import { handAngles, trierTime } from './trier-time.js';
 import { Parts } from './parts.js';
 import { LOW } from './quality.js';
 import { uniforms } from './city.js';
@@ -461,7 +462,7 @@ function cathedral(m) {
     .cone(3.3, 47.6, 60.5, 8, 0.04, PI / 8)
     .finial(60.5, 1.4);
   // golden clock with the motto band above it
-  m.at(15, 29.3, -2.9);
+  m.at(...CLOCK);
   m.put(new THREE.TorusGeometry(1.55, 0.09, 8, 48), GOLD, m.gold).put(
     new THREE.TorusGeometry(1.05, 0.05, 8, 40),
     GOLD,
@@ -473,11 +474,6 @@ function cathedral(m) {
       GOLD,
       m.gold,
     );
-  m.put(new THREE.BoxGeometry(0.13, 1.35, 0.06).translate(0, 0.55, 0.09).rotateZ(-0.4), GOLD, m.gold).put(
-    new THREE.BoxGeometry(0.17, 0.95, 0.06).translate(0, 0.35, 0.09).rotateZ(1.2),
-    GOLD,
-    m.gold,
-  );
   for (let i = 0; i < 24; i++)
     if (i % 6 !== 5) m.put(new THREE.BoxGeometry(0.16, 0.34, 0.05).translate(-3.45 + i * 0.3, 2.5, 0.03), GOLD, m.gold);
   // ---- aisles, nave, transept
@@ -772,6 +768,7 @@ function liebfrauen(m) {
 }
 
 export const DOM_SPAWN = [-111, 371, 0.47];
+const CLOCK = [15, 29.3, -2.9]; // on the south-west tower
 export function buildDom(scene, T) {
   const root = new THREE.Group(),
     night = [];
@@ -820,6 +817,9 @@ export function buildDom(scene, T) {
       emissive: 0xc98a20,
       emissiveIntensity: 0,
     });
+  const handMat = gold.clone();
+  handMat.vertexColors = false;
+  handMat.color.set(GOLD);
   stone.onBeforeCompile = (s) => {
     s.uniforms.uNight = uniforms.uNight;
     s.vertexShader =
@@ -839,8 +839,21 @@ export function buildDom(scene, T) {
   };
   night.push((n) => {
     glass.emissiveIntensity = n * 0.55;
-    gold.emissiveIntensity = n * 0.4;
+    gold.emissiveIntensity = handMat.emissiveIntensity = n * 0.4;
   });
+  // hands of the tower clock, set to the time in Trier
+  const hands = [
+    [0.19, 0.98],
+    [0.13, 1.42],
+  ].map(([w, l]) => {
+    const h = new THREE.Mesh(new THREE.BoxGeometry(w, l, 0.06).translate(0, l / 2 - 0.14, 0.1), handMat);
+    h.position.set(...CLOCK);
+    root.add(h);
+    return h;
+  });
+  const setClock = () => handAngles(trierTime()).forEach((a, i) => (hands[i].rotation.z = -a));
+  setClock();
+  setInterval(setClock, 10000);
   let tris = 0;
   for (const f of [cathedral, liebfrauen]) {
     const m = new Mason();
@@ -858,5 +871,5 @@ export function buildDom(scene, T) {
       root.add(k);
     }
   }
-  return { tris, setNight: (n) => night.forEach((q) => q(n)) };
+  return { root, tris, setNight: (n) => night.forEach((q) => q(n)) };
 }

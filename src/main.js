@@ -32,6 +32,7 @@ import { Traffic } from './traffic.js';
 import { Sound } from './audio.js';
 import { Hud } from './hud.js';
 import { Telemetry } from './telemetry.js';
+import { Around } from './reflections.js';
 import { Rain, Snow, WEATHERS, trierNow } from './weather.js';
 import { LOW, Q } from './quality.js';
 import { Touch, immersive } from './touch.js';
@@ -147,7 +148,8 @@ const surf = (() => {
 })();
 
 await status('Laying cobblestones…');
-scene.add(buildGround(map, T));
+const ground = buildGround(map, T);
+scene.add(ground);
 await status(`Raising ${map.buildings.length} buildings…`);
 const city = buildCity(map, T);
 scene.add(city.group);
@@ -222,15 +224,15 @@ envGround.defines = { RIGID: '' };
 const TIMES = [
   {
     name: 'Afternoon',
-    el: 38,
-    az: 215,
-    ray: 1.1,
-    mie: 0.004,
-    sun: '#fff1dc',
-    si: 6.2,
-    ei: 0.5,
+    el: 30,
+    az: 192,
+    ray: 1.25,
+    mie: 0.005,
+    sun: '#ffdcb0',
+    si: 9,
+    ei: 0.21,
     exp: 0.62,
-    fog: '#b4c3d1',
+    fog: '#c3c6c6',
     night: 0,
     g: 0.32,
     bloom: 0.22,
@@ -332,13 +334,20 @@ function setTime(i) {
   env?.dispose();
   env = pmrem.fromScene(envScene, 0, 0.1, 2000);
   scene.environment = env.texture;
-  scene.environmentIntensity = t.ei;
+  // the less sun comes through, the more light comes from the whole sky; phones lack the light bounced off houses
+  scene.environmentIntensity = t.ei + (i ? 0 : 0.42 * (1 - W.sun) + (LOW ? 0.12 : 0.02));
+  uniforms.uLift.value = i ? 1 : 1 + 1.1 * W.sun;
   sky.visible = i !== 2;
   stars.visible = i === 2;
   hemi.intensity = i === 2 ? 0.8 : 0;
   bounce.intensity = [0.7, 0.6, 0.12][i] * W.sun;
   if (t.el < 5) sunDir.setFromSphericalCoords(1, 0.9, 1.2);
   sun.color.set(t.sun);
+  uniforms.uSunXZ.value.set(
+    sunDir.x / Math.hypot(sunDir.x, sunDir.z),
+    sunDir.z / Math.hypot(sunDir.x, sunDir.z),
+    i === 2 ? 0 : W.sun,
+  ); // paving relief
   sun.intensity = t.si * (i === 2 ? Math.max(0.3, W.sun) : W.sun);
   renderer.toneMappingExposure = t.exp * (W.dark && i !== 2 ? W.dark : 1);
   scene.fog.color.set(t.fog);
@@ -821,7 +830,8 @@ const H = 1 / 120,
   tmp = new THREE.Vector3(),
   rgt = new THREE.Vector3(),
   upv = new THREE.Vector3();
-let shadows = null; // set once everything is built
+let shadows = null, // both are set once everything is built
+  around = null;
 function advance(dt, inp) {
   acc += dt;
   while (acc >= H) {
@@ -955,6 +965,7 @@ function frame(now) {
     hud.update(dt, car, traffic);
     panel.update();
   }
+  around?.update(car.x, height(car.x, car.z) + 1.2, car.z, time + W.name, cut);
   composer.render();
   // adaptive resolution keeps slower GPUs playable
   if (!playing) began = now; // loading and the menu say nothing about the speed of the game
@@ -1013,6 +1024,10 @@ function haze(nt) {
 }
 fx.sun = sun;
 shadows = new ShadowCache(renderer, scene, sun);
+if (!LOW) {
+  around = new Around(renderer, scene);
+  around.show(sky, nightClouds, city.group, ground, dom.root, market.root, porta.group, station.root);
+}
 clouds.fill();
 growBounds(scene);
 scene.traverse((o) => o.isMesh && weldGeometry(o.geometry, THREE.BufferAttribute));

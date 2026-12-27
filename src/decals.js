@@ -229,29 +229,110 @@ export function buildDecals(scene, map, surf, solid) {
   scene.add(G);
 
   // advertising columns with posters
-  const pc = Object.assign(document.createElement('canvas'), { width: 1024, height: 512 }),
+  const pr = rng(12);
+  const pc = Object.assign(document.createElement('canvas'), { width: 1536, height: 944 }),
     p = pc.getContext('2d');
-  p.fillStyle = '#cfc8b6';
-  p.fillRect(0, 0, 1024, 512);
-  [
-    ['MOSEL', 'WEIN-FEST', '#5b1530', '#f3dfa8'],
-    ['THEATER', 'TRIER', '#10203a', '#f4f1e8'],
-    ['ALTSTADT', 'FEST', '#d9a21b', '#22190c'],
-    ['ORGEL', 'IM DOM', '#e9e3d2', '#7d1c1c'],
-  ].forEach(([a, b, bg, fg], i) => {
-    p.fillStyle = bg;
-    p.fillRect(i * 256 + 12, 26 + (i % 2) * 16, 232, 430);
-    p.fillStyle = fg;
+  p.fillStyle = '#b9b09c';
+  p.fillRect(0, 0, 1536, 944);
+  for (let k = 0; k < 260; k++) {
+    // torn remains of older posters
+    p.fillStyle = `hsla(${pr() * 360},${pr() * 22}%,${55 + pr() * 30}%,.5)`;
+    p.fillRect(pr() * 1536, pr() * 944, 20 + pr() * 70, 8 + pr() * 40);
+  }
+  const SHEETS = [
+    // title, second line, small print, paper, ink, accent, picture
+    ['WEINFEST', 'an der Mosel', 'Live-Musik · Winzerhöfe', '#5b1530', '#f3dfa8', '#c9a24a', 0],
+    ['THEATER', 'Spielzeit', 'Oper · Schauspiel · Tanz', '#10203a', '#f4f1e8', '#b8413a', 1],
+    ['ALTSTADTFEST', 'Trier', 'Hauptmarkt · Domfreihof', '#d9a21b', '#22190c', '#8a2f22', 2],
+    ['ORGEL', 'im Dom', 'Internationale Orgeltage', '#e9e3d2', '#5e1c1c', '#a88b4e', 3],
+    ['JAZZ', 'im Brunnenhof', 'donnerstags · 20 Uhr', '#1d2b2a', '#e8b65a', '#5f9c92', 4],
+    ['FLOHMARKT', 'am Moselufer', 'jeden 3. Samstag', '#e6e0d0', '#24405e', '#d0643a', 2],
+    ['RÖMER', 'Leben in Augusta Treverorum', 'Ausstellung', '#7e3a22', '#f0dfc0', '#d49a54', 3],
+    ['KINO', 'Sommer Open Air', 'Filme unter Sternen', '#20182e', '#f2ead9', '#c4517a', 1],
+    ['MARATHON', 'Trier läuft', 'Start: Porta Nigra', '#d7e0df', '#1f3b46', '#cf4a30', 4],
+    ['CHORKONZERT', 'Basilika', 'Eintritt frei', '#f0ebdf', '#33302b', '#74825f', 0],
+  ];
+  const poster = (x, y, w, h, [a, b, c, paper, ink, accent, pic]) => {
+    p.save();
+    p.translate(x + w / 2, y + h / 2);
+    p.rotate((pr() - 0.5) * 0.02);
+    p.fillStyle = 'rgba(30,24,16,.35)';
+    p.fillRect(-w / 2 + 3, -h / 2 + 4, w, h);
+    p.fillStyle = paper;
+    p.fillRect(-w / 2, -h / 2, w, h);
+    const R = Math.min(w, h * 0.6) * 0.3,
+      Y = -h * 0.1;
+    p.fillStyle = accent;
+    p.strokeStyle = accent;
+    p.lineWidth = R * 0.12;
     p.beginPath();
-    p.arc(i * 256 + 128, 190, 62, 0, 7);
+    if (pic === 0)
+      for (let k = 0; k < 10; k++)
+        (p.ellipse(
+          ((k % 4) - 1.5 + (Math.floor(k / 4) % 2) * 0.5) * R * 0.42,
+          Y - R * 0.5 + Math.floor(k / 4) * R * 0.42,
+          R * 0.2,
+          R * 0.2,
+          0,
+          0,
+          7,
+        ),
+          p.closePath());
+    else if (pic === 1) (p.arc(0, Y, R, 0, 7), p.moveTo(R * 1.25, Y), p.arc(0, Y, R * 1.25, 0, 7), p.closePath());
+    else if (pic === 2)
+      for (let k = 0; k < 6; k++)
+        p.rect(
+          (k - 3) * R * 0.45,
+          Y + R - R * (0.7 + ((k * 7) % 5) * 0.27),
+          R * 0.38,
+          R * (0.7 + ((k * 7) % 5) * 0.27),
+        );
+    else if (pic === 3)
+      for (let k = 0; k < 5; k++)
+        p.rect((k - 2.4) * R * 0.5, Y - R * (1 - Math.abs(k - 2) * 0.22), R * 0.34, R * (1.9 - Math.abs(k - 2) * 0.22));
+    else
+      for (let k = 0; k < 9; k++)
+        (p.moveTo(-R * 1.4, Y + Math.sin(k) * R),
+          p.lineTo(R * 1.4, Y + Math.cos(k * 1.7) * R),
+          p.lineTo(R * 1.4, Y + Math.cos(k * 1.7) * R + R * 0.12),
+          p.closePath());
     p.fill();
-    p.font = '800 46px Georgia';
+    p.fillStyle = ink;
     p.textAlign = 'center';
-    p.fillText(a, i * 256 + 128, 340, 210);
-    p.fillText(b, i * 256 + 128, 400, 210);
-  });
+    p.font = `800 ${w * 0.17}px Georgia`;
+    p.fillText(a, 0, -h * 0.36, w * 0.88);
+    p.font = `600 ${w * 0.085}px Georgia`;
+    p.fillText(b, 0, h * 0.3, w * 0.86);
+    p.font = `500 ${w * 0.055}px Arial`;
+    p.fillText(c, 0, h * 0.385, w * 0.86);
+    p.fillStyle = accent;
+    p.fillRect(-w * 0.42, h * 0.43, w * 0.84, h * 0.012);
+    const worn = p.createLinearGradient(-w / 2, 0, w / 2, h * 0.2);
+    worn.addColorStop(0, 'rgba(255,248,230,.14)');
+    worn.addColorStop(1, 'rgba(40,30,16,.16)');
+    p.fillStyle = worn;
+    p.fillRect(-w / 2, -h / 2, w, h);
+    p.restore();
+  };
+  // sheets of different size, pasted in five columns all round
+  let sheet = 0;
+  for (const [x, w, rows] of [
+    [8, 300, [430, 470]],
+    [318, 262, [300, 290, 300]],
+    [592, 330, [490, 410]],
+    [934, 270, [300, 300, 290]],
+    [1216, 308, [420, 480]],
+  ]) {
+    let y = 10 + pr() * 6;
+    for (const h of rows) {
+      poster(x, y, w, h - 12, SHEETS[(sheet * 7 + 2) % SHEETS.length]);
+      sheet++;
+      y += h + 6;
+    }
+  }
   const pt = new THREE.CanvasTexture(pc);
   pt.colorSpace = THREE.SRGBColorSpace;
+  pt.anisotropy = 8;
   const C = new Parts(),
     spots = [];
   for (let k = 0; k < 4000 && spots.length < 9; k++) {

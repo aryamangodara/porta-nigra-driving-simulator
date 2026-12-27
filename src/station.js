@@ -5,8 +5,10 @@ import { buildBuses } from './bus.js';
 import { Soup, rng } from './util.js';
 import { snowCap } from './weather.js';
 import { flatMesh, groundMat, uniforms, KERB } from './city.js';
+import { clockFace } from './trier-time.js';
+import { buildMichelle, buildSquare } from './station-square.js';
 
-// Local frame: origin at the middle of the hall front, +x north-east along the facade, +z into the building.
+// Local frame: +x north-east along the facade (the wings' front is z = 0, the hall is centred on x = 17.7), +z into the building.
 const O = [555.34, 308.57],
   A = Math.atan2(0.843, 0.538),
   CA = Math.cos(A),
@@ -65,54 +67,108 @@ export function buildStation(scene, map, T) {
     for (const d of cross ? [-h / 2 + t / 2, 0, h / 2 - t / 2] : [h / 2 - t / 2, h / 2 - 1.2])
       P.white.push(box(w, t, 0.12, x, y + d, z + s * 0.04));
   };
-  const wing = (x0, x1, z0, bays, first, step) => {
+  const wing = (x0, x1, z0, H, groups) => {
     const w = x1 - x0,
       m = (x0 + x1) / 2,
-      H = 12.6,
       d = BACK - z0;
     P.plaster.push(box(w, H, d, m, H / 2, z0 + d / 2));
     P.dark.push(box(w + 0.1, 0.75, d + 0.1, m, 0.37, z0 + d / 2));
     P.wood.push(box(w + 1.8, 0.14, d + 2, m, H + 0.05, z0 + d / 2));
     P.roof.push(box(w + 2, 0.32, d + 2.2, m, H + 0.28, z0 + d / 2), box(w - 3, 0.5, d - 5, m, H + 0.65, z0 + d / 2));
-    for (let i = 0; i < bays; i++)
-      for (const [z, s] of [
-        [z0, -1],
-        [BACK, 1],
-      ]) {
-        const x = first + i * step;
-        win(x, 2.95, 2, 4.2, z, s, false);
-        win(x, 7.35, 1.85, 2, z, s);
-        win(x, 10.6, 1.85, 2, z, s);
-      }
+    // groups of window columns: [first, step, how many, width, [[middle, height], ...], front only]
+    for (const [first, step, n, ww, rows, front] of groups)
+      for (let i = 0; i < n; i++)
+        for (const [y, h] of rows) {
+          win(first + i * step, y, ww, h, z0, -1, h < 3);
+          if (!front) win(first + i * step, y, ww, h, BACK, 1, h < 3);
+        }
   };
-  wing(10.5, 59.4, 1, 11, 12.9, 3.7);
-  wing(-32.7, -10.5, 3.5, 5, -13.2, -3.8);
-  // hall: six sandstone piers, tall glazing between them, dark canopy over the doors
-  P.plaster.push(box(20.2, 15, BACK - 1.5, 0, 7.5, 1.5 + (BACK - 1.5) / 2));
+  // as in the 1953 plans and on photographs: ten window columns, the hall, six columns, then the lower annex
+  const UP = [
+    [7.3, 1.65],
+    [10.4, 1.65],
+  ];
+  wing(24.9, 59.4, 0, 12, [
+    [29.9, 2.74, 10, 1.22, [[3.05, 3.4], ...UP]],
+    [
+      27.1,
+      1,
+      1,
+      0.72,
+      [
+        [7.4, 1.2],
+        [10.5, 1.2],
+      ],
+      true,
+    ],
+  ]);
+  wing(-10.5, 10.5, 0, 12, [[-7.4, 2.74, 6, 1.22, [[3.05, 3.4], ...UP]]]);
+  wing(-32.7, -10.5, 3.4, 11.4, [
+    [
+      -13.9,
+      -2.9,
+      6,
+      1.2,
+      [
+        [6.8, 1.65],
+        [9.8, 1.65],
+      ],
+    ],
+  ]);
+  P.plaster.push(box(15.6, 4.7, 2, -19.6, 2.35, 2.5));
+  P.dark.push(box(15.7, 0.75, 2.1, -19.6, 0.37, 2.5));
+  P.roof.push(box(16.8, 0.26, 3.1, -19.4, 4.83, 2.1));
+  for (let i = 0; i < 4; i++) {
+    win(-14.2 - i * 3.4, 3, 1.3, 1.85, 1.5, -1);
+    P.stone.push(box(1.98, 0.9, 0.2, -14.2 - i * 3.4, 1.45, 1.46));
+  }
+  // the hall stands 4 m forward: stone piers, five bays of tall glazing, the clock over the middle door
+  const HX = 17.7,
+    HF = -4,
+    HH = 13,
+    HW = 14.4,
+    bays = [
+      [-5.55, 1.7],
+      [-2.95, 2.4],
+      [0, 2.4],
+      [2.95, 2.4],
+      [5.55, 1.7],
+    ];
+  P.plaster.push(box(HW - 0.1, HH, BACK - HF - 1.4, HX, HH / 2, HF + 1.4 + (BACK - HF - 1.4) / 2));
   P.stone.push(
-    box(0.5, 15, 3.4, -10.25, 7.5, 1.7),
-    box(0.5, 15, 1.2, 10.25, 7.5, 0.6),
-    box(20.4, 0.9, 1.1, 0, 14.6, 0.95),
-    box(20.4, 0.5, 0.9, 0, 4.35, 1),
+    box(HW, HH - 10.9, 0.8, HX, (HH + 10.9) / 2, HF + 0.75), // wall above the glass
+    box(HW, 0.3, 0.8, HX, 3.62, HF + 0.75),
   );
-  for (let i = 0; i < 6; i++) P.stone.push(box(0.95, 14.9, 1.1, -10 + i * 4, 7.45, 0.45));
-  P.hall = [box(19.4, 9.6, 0.1, 0, 9.4, 1.35)];
-  P.doors = [box(19.4, 3.9, 0.1, 0, 2.05, 1.35)];
-  for (let i = 0; i < 5; i++) {
-    const c = -8 + i * 4;
-    for (const x of [-0.76, 0, 0.76]) P.dark.push(box(0.07, 9.6, 0.12, c + x, 9.4, 1.28));
-    for (const y of [6.2, 7.8, 9.4, 11, 12.6]) P.dark.push(box(3.05, 0.07, 0.12, c, y, 1.28));
-    for (const x of [-1.5, -0.5, 0.5, 1.5]) P.dark.push(box(0.1, 3.9, 0.14, c + x, 2.05, 1.28));
-    P.dark.push(box(3.05, 0.14, 0.14, c, 2.75, 1.28));
+  for (const s of [-1, 1]) {
+    P.stone.push(box(0.8, HH, 4.2, HX + s * 6.82, HH / 2, HF + 2.1)); // corner piers reach back to the wings
+    P.stone.push(box(1.75, 3.1, 0.5, HX + s * 5.55, 2.05, HF + 0.75)); // outer bays are closed at street level
+    for (const c of [1.475, 4.43]) P.stone.push(box(0.55, HH, 1.05, HX + s * c, HH / 2, HF + 0.52));
   }
-  P.wood.push(box(22.6, 0.14, BACK + 2.2, 0, 15.05, BACK / 2 - 0.2));
-  P.roof.push(box(22.9, 0.36, BACK + 2.5, 0, 15.3, BACK / 2 - 0.2), box(18, 0.6, BACK - 5, 0, 15.7, BACK / 2));
-  P.dark.push(box(19, 0.5, 5.6, 0, 3.95, -2.4));
-  P.soffit = [box(18.4, 0.05, 5, 0, 3.68, -2.4)];
-  for (const x of [-8.6, -3, 3, 8.6]) {
-    P.dark.push(box(0.26, 3.7, 0.26, x, 1.85, -4.6));
-    poles.push([...stationWorld(x, -4.6), 0.2]);
+  P.hall = [];
+  P.doors = [];
+  for (const [c, w] of bays) {
+    const x = HX + c,
+      z = HF + 0.8;
+    P.hall.push(box(w, 7.2, 0.08, x, 7.3, z));
+    const n = w > 2 ? 4 : 3;
+    for (let i = 0; i <= n; i++) P.dark.push(box(0.06, 7.2, 0.12, x - w / 2 + (w * i) / n, 7.3, z - 0.05));
+    for (const y of [3.75, 5, 6.3, 7.6, 9.2, 10.85]) P.dark.push(box(w, 0.06, 0.12, x, y, z - 0.05));
+    if (w < 2) continue;
+    P.doors.push(box(w, 2.95, 0.08, x, 2, z));
+    for (const i of [-0.5, -0.17, 0.17, 0.5]) P.dark.push(box(0.08, 2.95, 0.14, x + i * w, 2, z - 0.05));
+    P.dark.push(box(w, 0.1, 0.14, x, 2.85, z - 0.05), box(w, 0.12, 0.14, x, 0.58, z - 0.05));
   }
+  P.dark.push(box(HW - 1.4, 0.18, 1.3, HX, 3.62, HF - 0.1));
+  P.soffit = [box(HW - 2, 0.04, 1, HX, 3.52, HF - 0.15)];
+  P.wood.push(box(HW + 2, 0.14, BACK - HF + 2, HX, HH + 0.05, (HF + BACK) / 2 - 0.2));
+  P.roof.push(
+    box(HW + 2.3, 0.36, BACK - HF + 2.3, HX, HH + 0.3, (HF + BACK) / 2 - 0.2),
+    box(HW - 3, 0.5, 14, HX, HH + 0.7, 8),
+  );
+  const steps = [];
+  for (let i = 0; i < 4; i++)
+    steps.push(box(HW - 0.6, 0.14, 0.9 + i * 0.36, HX, 0.52 - i * 0.14, HF - 0.05 - i * 0.18));
+  P.steps = steps;
   P.roof.push(box(92, 0.24, 4.4, 13.3, 4.5, BACK + 2));
   for (let x = -30; x < 59; x += 8) P.dark.push(box(0.2, 3.7, 0.2, x, 2.6, BACK + 3.4)); // platform 11 roof
 
@@ -129,51 +185,32 @@ export function buildStation(scene, map, T) {
       std({ color: 0x2b2f2f, roughness: 0.06, metalness: 0.4, emissive: 0xffdca8 }),
       (n) => 0.04 + n * 0.42,
     ),
-    hall: glowing(std({ color: 0x11181d, roughness: 0.04, metalness: 0.55, emissive: 0xffca86 }), (n) => n * 0.26),
+    hall: glowing(std({ color: 0x56666c, roughness: 0.06, metalness: 0.6, emissive: 0xffca86 }), (n) => n * 0.26),
     doors: glowing(
       std({ color: 0x1b1e1f, roughness: 0.06, metalness: 0.3, emissive: 0xffd9a0 }),
       (n) => 0.08 + n * 0.6,
     ),
+    steps: std({ ...T.slab, color: 0x9a958c }),
     soffit: glowing(std({ color: 0x777777, emissive: 0xfff0d0 }), (n) => 0.15 + n * 1.5),
   };
   for (const k in P) mesh(P[k], M[k], g);
 
-  const clock = canvasTex(256, 256, (x) => {
-    x.fillStyle = '#f6f6f2';
-    x.fillRect(0, 0, 256, 256);
-    x.translate(128, 128);
-    x.fillStyle = '#141414';
-    for (let i = 0; i < 60; i++) {
-      x.save();
-      x.rotate((i * Math.PI) / 30);
-      i % 5 ? x.fillRect(-1.5, -118, 3, 10) : x.fillRect(-4.5, -118, 9, 30);
-      x.restore();
-    }
-  });
-  const face = new THREE.Group();
-  face.position.set(2, 11.2, -0.35);
+  // the station clock hangs in front of the middle bay and is lit from inside
+  const clock = clockFace(),
+    face = new THREE.Group();
+  face.position.set(HX, 8.35, HF - 0.12);
   face.rotation.y = Math.PI;
   g.add(face);
-  mesh([new THREE.CylinderGeometry(1.32, 1.32, 0.3, 48).rotateX(Math.PI / 2)], M.dark, face);
+  mesh([new THREE.CylinderGeometry(1.24, 1.24, 0.3, 48).rotateX(Math.PI / 2)], M.dark, face);
   mesh(
-    [new THREE.CircleGeometry(1.22, 48).translate(0, 0, 0.16)],
-    glowing(std({ map: clock, emissiveMap: clock, emissive: 0xffffff, roughness: 0.4 }), (n) => 0.1 + n * 0.75),
+    [new THREE.CircleGeometry(1.14, 48).translate(0, 0, 0.16)],
+    glowing(
+      std({ map: clock.tex, emissiveMap: clock.tex, emissive: 0xffffff, roughness: 0.4 }),
+      (n) => 0.12 + n * 0.75,
+    ),
     face,
     false,
   );
-  const hand = (w, l, z) => {
-      const h = mesh([box(w, l, 0.02, 0, l / 2 - 0.15, z)], M.dark, face, false);
-      return h;
-    },
-    hh = hand(0.12, 0.8, 0.19),
-    mh = hand(0.08, 1.15, 0.21);
-  const setClock = () => {
-    const d = new Date(),
-      m = d.getMinutes() + d.getSeconds() / 60;
-    mh.rotation.z = (-m * Math.PI) / 30;
-    hh.rotation.z = (-(d.getHours() % 12) - m / 60) * (Math.PI / 6);
-  };
-  setClock();
   const sign = (tex, w, h, x, y, z, ry, k = 1.4, parent = g) => {
     const m = mesh(
       [new THREE.PlaneGeometry(w, h)],
@@ -188,21 +225,6 @@ export function buildStation(scene, map, T) {
     m.rotation.y = ry;
     return m;
   };
-  const db = canvasTex(256, 180, (x) => {
-    x.fillStyle = '#fff';
-    x.fillRect(0, 0, 256, 180);
-    x.strokeStyle = x.fillStyle = '#ec0016';
-    x.lineWidth = 18;
-    x.beginPath();
-    x.roundRect(16, 16, 224, 148, 26);
-    x.stroke();
-    x.font = '800 118px Arial';
-    x.textAlign = 'center';
-    x.textBaseline = 'middle';
-    x.fillText('DB', 128, 96);
-  });
-  mesh([box(2.2, 1.6, 0.4, -4.5, 5, -4.7)], M.dark, g);
-  sign(db, 2, 1.42, -4.5, 5, -4.92, Math.PI, 1.6);
   const word = (s, bg, fg, w = 512, font = '700 46px Arial') =>
     canvasTex(w, 72, (x) => {
       x.fillStyle = bg;
@@ -213,12 +235,18 @@ export function buildStation(scene, map, T) {
       x.textBaseline = 'middle';
       x.fillText(s, w / 2, 39, w - 24);
     });
-  sign(word('PRESSE & BUCH', '#dedacf', '#55585a'), 5.6, 0.62, 31.4, 5.75, 0.83, Math.PI, 0.5);
-  sign(word('Abfahrten · Departures', '#1c2f74', '#fff'), 4.2, 0.55, 2, 3.3, -4.75, Math.PI, 1);
+  sign(word('PRESSE & BUCH', '#dedacf', '#4d5f77'), 5.6, 0.62, 46, 5.75, -0.17, Math.PI, 0.5);
+  sign(word('Abfahrten · Departures', '#1c2f74', '#fff'), 2.3, 0.3, HX, 3.25, HF + 0.35, Math.PI, 1);
+  const square = buildSquare(g, clock, glowing);
+  colliders.push(...square.colliders.map(([a, b, c, d]) => [...stationWorld(a, b), ...stationWorld(c, d)]));
+  poles.push(...square.poles.map(([x, z, r]) => [...stationWorld(x, z), r]));
+  buildMichelle(root, [526.74, 311.58], [526.29, 304.65], T, glowing);
   for (const [x0, x1, z0] of [
-    [-32.7, -10.5, 3.5],
+    [-32.7, -10.5, 3.4],
+    [-27.4, -11.8, 1.5],
     [-10.5, 10.5, 0],
-    [10.5, 59.4, 1],
+    [10.5, 24.9, HF - 1.2],
+    [24.9, 59.4, 0],
   ])
     for (const [a, b] of [
       [
@@ -517,7 +545,7 @@ export function buildStation(scene, map, T) {
   const update = (dt, t) => {
     if ((clockT -= dt) < 0) {
       clockT = 5;
-      setClock();
+      clock.update();
     }
     let k = (t + inT + 4) % cycle,
       d; // first visit is already standing in the station
@@ -562,17 +590,18 @@ export function buildStation(scene, map, T) {
     if (m.isMesh && !m.isInstancedMesh) m.matrixWorldNeedsUpdate = true;
   });
   const th = -A - Math.PI; // taxis queue along the kerb in front of the hall
-  const taxis = [21, 27, 33].map((x, i) => [...stationWorld(x, -8.5), th, i === 1 ? 'suv' : 'estate', '#efe6c4']);
+  const taxis = [32, 38.5, 45].map((x, i) => [...stationWorld(x, -5), th, i === 1 ? 'suv' : 'estate', '#efe6c4']);
   return {
+    root,
     colliders,
     poles,
     taxis,
     update,
     heads: [
-      [-6, -4],
-      [6, -4],
-      [-24, -3],
-      [28, -3],
+      [13.5, -5.2],
+      [22, -5.2],
+      [-19, -1],
+      [31, -3],
       [48, -3],
     ].map((p) => stationWorld(...p)),
     setNight: (n) => night.forEach((f) => f(n)),

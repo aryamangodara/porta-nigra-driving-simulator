@@ -1,17 +1,20 @@
 // Passers-by around the player, plus pavement cafes. People step or jump out of the way of the car.
 // They are moved on the GPU with clips from Quaternius' Universal Animation Library (CC0).
 import * as THREE from 'three';
-import { weldGeometry } from './weld.js';
+import { person } from './body.js';
 import { crosses, detour, inCar, pushOut } from './avoid.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Parts } from './parts.js';
 import { KERB } from './city.js';
 import { LOW, Q } from './quality.js';
 import { rng, pick, angDiff } from './util.js';
-const SKIN = ['#f0c8a8', '#e3b08c', '#c98f68', '#8d5a3c', '#5d3a28'],
-  TOP = ['#2d3a4f', '#7a2e2e', '#d8d2c4', '#3f5a45', '#c48a2e', '#1f2226', '#5c7a99', '#a34f63', '#e6e6e2', '#6b5a48'],
-  LEG = ['#26303f', '#1b1c1f', '#6d6558', '#3a4a63', '#a39a88'],
-  HAIR = ['#2a1d14', '#5b3a20', '#b98b4a', '#141210', '#8d8a86'];
+const SKIN = ['#eec4a4', '#e2b192', '#d9a180', '#c08a66', '#8d5a3c', '#5d3a28'],
+  // clothes as seen in a German old town: mostly quiet colours, now and then a bright one
+  TOP = [
+    '#2b3648', '#23262b', '#4a5560', '#6a2f34', '#c9c2b4', '#3d5140', '#5d7690', '#8b8f92',
+    '#7a5f4a', '#dcdad4', '#9c5566', '#a77f3c', '#31475f', '#55504a', '#7e8b74', '#1c1e22',
+  ], // prettier-ignore
+  LEG = ['#26303f', '#1b1c1f', '#5c564c', '#384a62', '#8f8674', '#2d3238', '#4a5a70'],
+  HAIR = ['#1d140e', '#2f1f15', '#4b3120', '#6b4a2d', '#8d6d45', '#14110f', '#7b7873', '#a58a5e'];
 
 // Animation baked by tools/build-people.mjs: one row per frame, two texels (position, rotation) per bone.
 let A = null;
@@ -35,139 +38,85 @@ export async function loadPeople(url) {
 const row = (clip, phase) => A.clips[clip].first + (phase - Math.floor(phase)) * A.clips[clip].frames;
 
 const NEAR = LOW ? 9 : 16; // beyond this many metres people get the light body
-/** About 1.8 m tall. Every part hangs on one bone. aCol: 0 skin, 1 top, 2 legs, 3 hair or cap, 4 shoes. */
-export function body(cap = false, far = false) {
-  const out = [],
-    n = far ? 4 : LOW ? 6 : 8,
-    { thigh, shin, upperArm, forearm } = A.size,
-    add = (bone, g, col) => {
-      if (g.index) g = g.toNonIndexed();
-      g.deleteAttribute('uv');
-      const c = g.attributes.position.count;
-      g.setAttribute('aBone', new THREE.BufferAttribute(new Float32Array(c).fill(A.bones.indexOf(bone)), 1));
-      g.setAttribute('aCol', new THREE.BufferAttribute(new Float32Array(c).fill(col), 1));
-      out.push(g);
-    },
-    // modelled upright and facing +x, relative to the joint
-    upright = (bone, g, col) =>
-      add(bone, g.applyQuaternion(new THREE.Quaternion(...A.rest[A.bones.indexOf(bone)]).invert()), col),
-    ball = (x, y, z, rx, ry, rz) =>
-      new THREE.SphereGeometry(1, n + (far ? 1 : 2), far ? 3 : n).scale(rx, ry, rz).translate(x, y, z),
-    lathe = (points) =>
-      new THREE.LatheGeometry(
-        points.map((p) => new THREE.Vector2(...p)),
-        n,
-      ),
-    // rounded, tapering limb along the bone (+y)
-    limb = (bone, L, r0, r1, col) =>
-      add(
-        bone,
-        lathe([
-          [0, -r0],
-          [r0 * 0.75, -r0 * 0.66],
-          [r0, 0],
-          [(r0 + r1) / 2 + 0.004, L * 0.45],
-          [r1, L],
-          [r1 * 0.7, L + r1 * 0.7],
-          [0, L + r1],
-        ]),
-        col,
-      );
-  upright('hips', ball(0, 0.01, 0, 0.115, 0.13, 0.155), 2);
-  const torso = (points) => lathe(points).scale(0.7, 1, 1);
-  upright(
-    'spine.002',
-    torso([
-      [0.165, -0.24],
-      [0.172, -0.2],
-      [0.158, -0.05],
-      [0.165, 0.1],
-      [0.12, 0.2],
-      [0, 0.22],
-    ]),
-    1,
-  );
-  upright(
-    'spine.003',
-    torso([
-      [0, -0.14],
-      [0.12, -0.11],
-      [0.168, 0],
-      [0.19, 0.09],
-      [0.165, 0.16],
-      [0.07, 0.205],
-      [0.055, 0.225],
-    ]),
-    1,
-  );
-  upright('head', new THREE.CylinderGeometry(0.05, 0.056, 0.16, n).translate(-0.012, -0.02, 0), 0);
-  upright('head', ball(0.022, 0.13, 0, 0.094, 0.122, 0.078), 0);
-  upright('head', ball(0.118, 0.115, 0, 0.018, 0.022, 0.013), 0);
-  if (cap) {
-    upright('head', new THREE.CylinderGeometry(0.135, 0.108, 0.07, n * 2).translate(0.01, 0.25, 0), 3);
-    upright('head', new THREE.CylinderGeometry(0.106, 0.106, 0.045, n * 2).translate(0.01, 0.2, 0), 2);
-    upright('head', new THREE.BoxGeometry(0.09, 0.012, 0.14).translate(0.135, 0.18, 0), 4);
-  } else {
-    const hair = new THREE.SphereGeometry(1, n * 2, n, 0, 6.2832, 0, 1.75).scale(0.104, 0.122, 0.088);
-    upright('head', hair.rotateZ(0.42).translate(0.008, 0.142, 0), 3);
-  }
-  for (const s of ['L', 'R']) {
-    limb(`thigh.${s}`, thigh, 0.085, 0.063, 2);
-    limb(`shin.${s}`, shin - 0.03, 0.063, 0.05, 2);
-    limb(`upper_arm.${s}`, upperArm, 0.058, 0.046, 1);
-    limb(`forearm.${s}`, forearm - 0.015, 0.047, 0.037, 1);
-    add(`hand.${s}`, ball(0, 0.065, 0, 0.032, 0.085, 0.03), 0);
-    const shoe = ball(0.055, -0.045, 0, 0.145, 0.07, 0.048),
-      v = shoe.attributes.position;
-    for (let i = 0; i < v.count; i++) v.setY(i, Math.max(v.getY(i), -0.1)); // flat sole
-    shoe.computeVertexNormals();
-    upright(`foot.${s}`, shoe, 4);
-  }
-  const g = mergeGeometries(out);
-  weldGeometry(g, THREE.BufferAttribute);
-  return g;
-}
+/** About 1.8 m tall, see body.js. cap: police. far: the light body. */
+export const body = (cap = false, far = false) =>
+  person(A, far ? { cap, n: 5, soft: false, face: false } : { cap, n: LOW ? 8 : 14, soft: !LOW });
 
-/** iPose: row of clip A, row of clip B, blend between them, 1 when an umbrella is held up. */
-const skin = (s) => {
+/**
+ * iPose: row of clip A, row of clip B, blend between them, 1 when an umbrella is held up.
+ * iKind: hairstyle (0 short, 1 bun, 2 long), below .16 short sleeves, up to .55 an open jacket, shade of the shoes (below .2: with a rucksack).
+ */
+const skin = (soft) => (s) => {
   s.uniforms.uAnim = anim;
   const f = (v) => v.toFixed(5);
   s.vertexShader =
-    `attribute float aBone; attribute vec4 iPose; uniform highp sampler2D uAnim; vec3 pAt; vec4 pTurn;
-    vec4 pTexel(float row, float k) { return texture2D(uAnim, vec2((aBone * 2. + k + .5) / ${f(A.bones.length * 2)}, (row + .5) / ${f(A.rows)})); }
+    `${soft ? '#define SOFT' : ''}
+    attribute vec4 aBone, iPose; attribute vec3 iKind; uniform highp sampler2D uAnim; vec3 pPos, pNor;
+    #ifdef SOFT
+    attribute vec3 aPos2, aNor2;
+    #endif
+    vec4 pTexel(float bone, float row, float k) { return texture2D(uAnim, vec2((bone * 2. + k + .5) / ${f(A.bones.length * 2)}, (row + .5) / ${f(A.rows)})); }
+    void pBone(float bone, out vec3 at, out vec4 turn) {
+      vec2 rows = iPose.w > .5 && bone > ${f(A.arm - 0.5)} && bone < ${f(A.arm + 2.5)} ? vec2(${f(A.clips.hold.first)}) : iPose.xy;
+      at = mix(pTexel(bone, rows.x, 0.).xyz, pTexel(bone, rows.y, 0.).xyz, iPose.z);
+      vec4 a = pTexel(bone, rows.x, 1.), b = pTexel(bone, rows.y, 1.); turn = normalize(mix(a, dot(a, b) < 0. ? -b : b, iPose.z)); }
+    vec3 pRotate(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
     void pPose() {
-      vec2 rows = iPose.w > .5 && aBone > ${f(A.arm - 0.5)} && aBone < ${f(A.arm + 2.5)} ? vec2(${f(A.clips.hold.first)}) : iPose.xy;
-      pAt = mix(pTexel(rows.x, 0.).xyz, pTexel(rows.y, 0.).xyz, iPose.z);
-      vec4 a = pTexel(rows.x, 1.), b = pTexel(rows.y, 1.); pTurn = normalize(mix(a, dot(a, b) < 0. ? -b : b, iPose.z)); }
-    vec3 pRotate(vec3 v) { return v + 2. * cross(pTurn.xyz, cross(pTurn.xyz, v) + pTurn.w * v); }
+      vec3 at; vec4 q; pBone(aBone.x, at, q); pPos = at + pRotate(q, position); pNor = pRotate(q, normal);
+      #ifdef SOFT
+      if (aBone.z > .002) { pBone(aBone.y, at, q); pPos = mix(pPos, at + pRotate(q, aPos2), aBone.z); pNor = mix(pNor, pRotate(q, aNor2), aBone.z); }
+      #endif
+      float part = aBone.w; // hairstyles and rucksacks this person does not have shrink to nothing
+      if ((part > 3.1 && part < 3.9 && abs(part - 3. - iKind.x * .25) > .1) || (part > 7.5 && iKind.z > .2)) pPos = vec3(0.);
+    }
     ` +
     s.vertexShader
       .replace('void main() {', 'void main() { pPose();')
-      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = pRotate(normal);')
-      .replace('#include <begin_vertex>', 'vec3 transformed = pAt + pRotate(position);');
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = pNor;')
+      .replace('#include <begin_vertex>', 'vec3 transformed = pPos;');
 };
+/** The look of people, for the near and for the light body. */
 export function material() {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide });
-  m.onBeforeCompile = (s) => {
-    skin(s);
-    s.vertexShader =
-      'attribute float aCol; attribute vec3 iSkin, iTop, iLeg, iHair; varying vec3 vP;\n' +
-      s.vertexShader.replace(
-        'pPose();',
-        'pPose(); vP = aCol < .5 ? iSkin : aCol < 1.5 ? iTop : aCol < 2.5 ? iLeg : aCol < 3.5 ? iHair : vec3(.03);',
-      );
-    s.fragmentShader =
-      'varying vec3 vP;\n' + s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= vP;');
-  };
-  return m;
+  return [!LOW, false].map((soft) => {
+    const m = new THREE.MeshStandardMaterial({ roughness: 0.85 });
+    m.onBeforeCompile = (s) => {
+      skin(soft)(s);
+      s.vertexShader =
+        'attribute vec3 iSkin, iTop, iLeg, iHair; varying vec3 vP, vCoat, vShirt; varying float vSheen;\n' +
+        s.vertexShader.replace(
+          'pPose();',
+          `pPose(); { float c = aBone.w; vSheen = c < .5 || c > 4.5 && c < 6.5 ? .55 : c > 2.9 && c < 4.5 ? .6 : .92;
+          vP = c < .5 ? iSkin : c < 1.1 ? iTop : c < 1.5 ? mix(iTop, iSkin, step(iKind.y, .16)) : c < 2.5 ? iLeg : c < 3.9 ? iHair * (.72 + .5 * fract(sin(float(gl_VertexID) * 12.99) * 437.5)) : c < 4.5 ? vec3(.02) :
+            c < 5.5 ? iSkin * vec3(.72, .4, .38) : c < 6.5 ? vec3(.5, .48, .46) : c < 7.5 ? mix(vec3(.018), vec3(.5, .48, .45), smoothstep(.6, 1., iKind.z)) : iLeg * .7 + .012;
+          vCoat = vec3(position.xy, c > .9 && c < 1.1 && iKind.y > .16 && iKind.y < .55 && position.z > .05 ? 1. : 0.);
+          vCoat.y += aBone.x < .5 ? .93 : aBone.x < 1.5 ? 1.187 : 1.328; vShirt = mix(vec3(.5, .49, .47), iTop.zxy * .5 + .03, step(.36, iKind.y)); }`,
+        );
+      s.fragmentShader =
+        'varying vec3 vP, vCoat, vShirt; varying float vSheen;\n' +
+        s.fragmentShader
+          .replace(
+            '#include <color_fragment>',
+            `float open = step(.999, vCoat.z), rim = abs(vCoat.x) - mix(.006, .055, smoothstep(1.02, 1.47, vCoat.y)); // an open jacket over a shirt
+          diffuseColor.rgb *= mix(vP, mix(vShirt, vP * .5, smoothstep(-.002, .002, rim)), open * (1. - smoothstep(.007, .01, rim)));`,
+          )
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSheen;');
+    };
+    m.customProgramCacheKey = () => 'person' + soft;
+    return m;
+  });
 }
-const shadow = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }); // so that shadows move too
-shadow.onBeforeCompile = skin;
+const shadow = [!LOW, false].map((soft) => {
+  // so that shadows move too
+  const m = new THREE.MeshDepthMaterial();
+  m.onBeforeCompile = skin(soft);
+  m.customProgramCacheKey = () => 'personShadow' + soft;
+  return m;
+});
 const lin = (c) => {
   const k = new THREE.Color(c);
   return [k.r, k.g, k.b];
 };
-function crowd(scene, geo, mat, n, r) {
+function crowd(scene, geo, mat, depth, n, r) {
   const g = geo.clone(),
     m = new THREE.InstancedMesh(g, mat, Math.max(1, n)),
     pose = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, n) * 4), 4);
@@ -186,6 +135,10 @@ function crowd(scene, geo, mat, n, r) {
     a.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute(k, a);
   }
+  look.iKind = Array.from({ length: n }, () => [r() < 0.55 ? 0 : r() < 0.4 ? 1 : 2, r(), r()]);
+  const kinds = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, n) * 3), 3);
+  kinds.setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('iKind', kinds);
   /** Draws person i in a slot. Returns true when somebody else was there before. */
   const wear = (slot, i) => {
     if (who[slot] === i) return false;
@@ -197,7 +150,7 @@ function crowd(scene, geo, mat, n, r) {
     return true;
   };
   m.castShadow = m.receiveShadow = true;
-  m.customDepthMaterial = shadow;
+  m.customDepthMaterial = depth;
   m.userData.moves = true;
   m.count = n;
   scene.add(m);
@@ -205,7 +158,7 @@ function crowd(scene, geo, mat, n, r) {
 }
 /** The same people twice: in full detail nearby and with a light body further away. */
 function twoCrowds(scene, near, far, mat, n, r) {
-  const list = [crowd(scene, near, mat, n, r), crowd(scene, far, mat, n, r)];
+  const list = [crowd(scene, near, mat[0], shadow[0], n, r), crowd(scene, far, mat[1], shadow[1], n, r)];
   list[1].look = Object.assign(list[1].look, list[0].look);
   const used = [0, 0];
   for (const c of list) c.m.frustumCulled = false;
@@ -460,6 +413,60 @@ export class People {
   }
 }
 
+/** A parasol of eight sewn panels with a hanging edge, ribs and a vent on top; y: height of its edge. */
+function parasol(out, x, y, z, turn, cloth) {
+  const N = 8,
+    R = 1.55,
+    c = new THREE.Color(cloth),
+    at = (a, k, sag = 0) => {
+      const e = k * R;
+      return [Math.cos(a) * e, 0.62 * (1 - k ** 1.18) - sag, Math.sin(a) * e];
+    };
+  for (let i = 0; i < N; i++) {
+    const a = turn + (i / N) * Math.PI * 2,
+      b = a + (Math.PI * 2) / N,
+      m = (a + b) / 2,
+      flat = Math.cos(Math.PI / N),
+      p = [],
+      quad = (q0, q1, q2, q3) => p.push(...q0, ...q1, ...q2, ...q1, ...q3, ...q2),
+      ks = [0.07, 0.4, 0.72, 1];
+    for (let k = 0; k < 3; k++)
+      for (const [s, t] of [
+        [a, m],
+        [m, b],
+      ]) {
+        const w = (q, k0) => at(q, k0 * (q === m ? flat : 1), q === m ? 0.035 * k0 : 0);
+        quad(w(s, ks[k]), w(t, ks[k]), w(s, ks[k + 1]), w(t, ks[k + 1]));
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    g.computeVertexNormals();
+    out.add(g.translate(x, y, z), c.clone().multiplyScalar(i % 2 ? 0.93 : 1));
+    // hanging edge, a little scalloped
+    const v = [],
+      e0 = at(a, 1),
+      e1 = at(m, flat, 0.035),
+      e2 = at(b, 1),
+      down = (q, d) => [q[0] * 1.005, q[1] - d, q[2] * 1.005];
+    for (const [s, t, d0, d1] of [
+      [e0, e1, 0.13, 0.19],
+      [e1, e2, 0.19, 0.13],
+    ])
+      v.push(...s, ...t, ...down(s, d0), ...t, ...down(t, d1), ...down(s, d0));
+    const h = new THREE.BufferGeometry();
+    h.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+    h.computeVertexNormals();
+    out.add(h.translate(x, y, z), c.clone().multiplyScalar(0.8));
+    if (!LOW) {
+      const q = at(a, 0.98, 0.02);
+      out.rod([x, y + 0.56, z], [x + q[0], y + q[1], z + q[2]], 0.009, '#a99a80', 0.009, 4);
+      out.rod([x, y - 0.12, z], [x + q[0] * 0.5, y + at(a, 0.5)[1] - 0.02, z + q[2] * 0.5], 0.008, '#a99a80', 0.008, 4);
+    }
+  }
+  out
+    .add(new THREE.ConeGeometry(0.24, 0.11, N, 1, true).rotateY(-turn).translate(x, y + 0.66, z), cloth)
+    .ball(0.035, x, y + 0.73, z, '#8d7a5c', 8);
+}
 /** Tables with parasols outside cafes and restaurants, where the street is wide enough to drive past. */
 export function buildCafes(scene, map, surf, solid) {
   const r = rng(31),
@@ -527,7 +534,8 @@ export function buildCafes(scene, map, surf, solid) {
       T.at(all, tx, KERB, tz, -a);
       all
         .cyl(0.025, 0.025, 2.5, tx, KERB + 1.3, tz, '#d8d2c4', 8)
-        .add(new THREE.ConeGeometry(1.5, 0.5, 8, 1, true).rotateY(a).translate(tx, KERB + 2.5, tz), cloth);
+        .cyl(0.27, 0.3, 0.07, tx, KERB + 0.035, tz, '#5b5e60', 16);
+      parasol(all, tx, KERB + 2.28, tz, a, cloth);
       for (const q of [0, 2.09, 4.19])
         if (r() < 0.6) seats.push([tx + Math.cos(q + a) * 0.82, tz + Math.sin(q + a) * 0.82, q + a + Math.PI]);
     }

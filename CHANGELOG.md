@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.6.0 (2026-12-27)
+
+### Added
+
+- New player car: a compact estate with a sculpted body, real wheels, LED lamps and live reflections of the town in paint and glass
+- New people: one smooth skin with faces, hands, hairstyles, jackets and rucksacks instead of jointed dolls
+- Every clock shows the current time in Trier: station front, street clock on the Bahnhofsplatz, cathedral tower
+- Haus Michelle at Bahnhofsplatz 5, with a sign that lights up at night
+- Shop windows with displays, columns full of posters, sewn parasols, window boxes in bloom
+- Weather "Sunny spells"
+
+### Changed
+
+- The Hauptbahnhof and its square follow the real place: entrance hall and clock in their true position and in free view from the Bahnhofstraße
+- Warm afternoon sun and worn stone setts with real relief
+- Data credits on the main screen are smaller and sit at the bottom right
+- A dull but dry sky in Trier now starts as "Sunny spells"; "Overcast" is still there on N
+
 ## 1.5.0 (2026-12-27)
 
 ### Added

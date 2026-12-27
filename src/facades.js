@@ -16,9 +16,8 @@ const GEO = () => {
   S.box(1.34, 0.1, 0.11, 0, 1.06, 0.055, W)
     .box(1.5, 0.045, 0.2, 0, 1.13, 0.1, W)
     .box(1.5, 0.05, 0.2, 0, -0.035, 0.1, W);
-  S.box(0.045, 1, 0.045, 0, 0.5, 0.02, W).box(1, 0.03, 0.045, 0, 0.7, 0.02, W);
   const P = new Parts();
-  P.box(1.16, 0.045, 0.2, 0, -0.03, 0.1, W).box(1.1, 0.12, 0.1, 0, 1.06, 0.05, W).box(0.04, 1, 0.04, 0, 0.5, 0.02, W);
+  P.box(1.16, 0.045, 0.2, 0, -0.03, 0.1, W).box(1.1, 0.12, 0.1, 0, 1.06, 0.05, W);
   const H = new Parts();
   for (const s of [-1, 1]) {
     H.box(0.44, 1.04, 0.035, s * 0.9, 0.5, 0.035, W);
@@ -28,13 +27,29 @@ const GEO = () => {
     r = rng(4),
     BL = ['#d8315a', '#e8482c', '#f2f0ea', '#c23b8f'];
   F.box(1.1, 0.13, 0.19, 0, 0.05, 0.27, '#6b4a30');
-  for (let i = 0; i < (LOW ? 14 : 34); i++)
+  F.box(1.14, 0.025, 0.23, 0, 0.12, 0.27, '#7a5638');
+  const GREEN = ['#3b5f28', '#4f7a34', '#638a3e', '#33532a'];
+  for (let i = 0; i < (LOW ? 20 : 52); i++) {
+    // leaves spill over the edge, blossoms sit on top
+    const bloom = i % 3 === 0,
+      x = (r() - 0.5) * 1.08,
+      out = r() * r();
     F.add(
-      new THREE.IcosahedronGeometry(0.075, 0)
-        .scale(0.9, 0.75, 1)
-        .translate((r() - 0.5) * 1.05, 0.13 + r() * 0.12, 0.2 + r() * 0.2),
-      i % 3 ? '#466f2e' : BL[i % 4],
+      (bloom
+        ? new THREE.IcosahedronGeometry(0.034 + r() * 0.018, 0)
+        : new THREE.OctahedronGeometry(0.07 + r() * 0.03, 0)
+      )
+        .rotateY(r() * 6)
+        .rotateX(r() * 2)
+        .scale(0.75, bloom ? 0.8 : 0.6, 1)
+        .translate(
+          x,
+          (bloom ? 0.2 : 0.15) + r() * 0.09 + 0.03 * Math.sin(x * 9) - out * 0.16,
+          0.22 + r() * 0.12 + out * 0.14,
+        ),
+      bloom ? BL[((i / 3 + Math.floor(x * 2 + 2)) % 4) | 0] : GREEN[i % 4],
     );
+  }
   return { old: S.geometry(), plain: P.geometry(), shutter: H.geometry(), flowers: F.geometry() };
 };
 export function buildFacades(scene, wins) {
