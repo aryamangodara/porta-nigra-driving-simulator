@@ -26,7 +26,9 @@ jobs:
         run: |
           git fetch origin gh-pages
           git worktree add -B gh-pages site origin/gh-pages
-          rsync -a --delete --exclude=.git dist/ site/
+          # compare contents: index.html keeps its size when only the script's hash changes
+          rsync -a --checksum --delete --exclude=.git dist/ site/
+          diff -r --exclude=.git --exclude=.nojekyll dist site
           touch site/.nojekyll
           cd site
           git config user.name "github-actions[bot]"
