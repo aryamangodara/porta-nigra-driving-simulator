@@ -11,6 +11,14 @@ import { buildFacades } from './facades.js';
 import { People, buildCafes, seat, loadPeople } from './people.js';
 import { buildPlaza } from './plaza.js';
 import { buildBorder } from './border.js';
+import { BRIDGE_SPAWN, DECKS, FOUNTAIN_G, KORN_SPAWN, LEVEL, UNDER, WEST_SPAWN, deckBox } from './places.js';
+import { cutUp, Reach } from './cull.js';
+import { buildLandscape, cardGeometry, cardMaterial, treePicture } from './landscape.js';
+import { River } from './river.js';
+import { buildBridges } from './bridge.js';
+import { buildKornmarkt } from './kornmarkt.js';
+import { buildWestbahnhof } from './westbahnhof.js';
+import { buildCranes } from './cranes.js';
 import { buildDecals } from './decals.js';
 import { Particles } from './particles.js';
 import { Pigeons } from './pigeons.js';
@@ -23,7 +31,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeTextures } from './textures.js';
 import { buildGround, buildCity, uniforms, KERB } from './city.js';
 import { buildPorta, toWorld, THETA } from './porta.js';
-import { buildProps } from './props.js';
+import { buildProps, treeGeometry } from './props.js';
 import { buildStation, STATION_SPAWN } from './station.js';
 import { buildDetails } from './details.js';
 import { playerCar, SHELLS } from './cars.js';
@@ -93,7 +101,9 @@ const resize = () => {
     composer.setSize(innerWidth, innerHeight);
   }
   Object.assign(shown, { k, size });
+  mirrorSize?.(innerWidth * k, innerHeight * k);
 };
+let mirrorSize = null; // set once there is a river
 addEventListener('resize', resize);
 resize();
 
@@ -107,39 +117,66 @@ await status('Cutting sandstone…');
 const T = makeTextures();
 uniforms.uNoise.value = T.noise;
 
-// surface lookup: 0 outside, 1 road, 2 cobbles, 3 pavement, 4 grass, 5 building, 6 yard
+// surface lookup: 0 outside, 1 road, 2 cobbles, 3 pavement, 4 grass, 5 building, 6 yard, 7 water
 const surf = (() => {
   const K = 2,
+    T = 512, // drawn piece by piece: one picture of the whole map would be too large for a phone
     [x0, z0, x1, z1] = map.extent,
     w = (x1 - x0) * K,
     h = (z1 - z0) * K,
-    c = Object.assign(document.createElement('canvas'), { width: w, height: h }),
-    x = c.getContext('2d', { willReadFrequently: true });
-  x.setTransform(K, 0, 0, K, -x0 * K, -z0 * K);
-  const fill = (rings, v) => {
-    x.fillStyle = `rgb(${v * 30},0,0)`;
-    x.beginPath();
-    for (const r of rings) {
-      for (let i = 0; i < r.length; i += 2) x[i ? 'lineTo' : 'moveTo'](r[i], r[i + 1]);
-      x.closePath();
-    }
-    x.fill('evenodd');
-  };
-  fill([[x0, z0, x1, z0, x1, z1, x0, z1]], 6);
-  for (const [k, v] of [
-    ['walk', 3],
-    ['grass', 4],
-    ['ped', 2],
-    ['road', 1],
-  ])
-    map.ground[k].forEach((p) => fill(p, v));
+    c = Object.assign(document.createElement('canvas'), { width: T, height: T }),
+    x = c.getContext('2d', { willReadFrequently: true }),
+    a = new Uint8Array(w * h),
+    shapes = [],
+    fill = (rings, v) => {
+      const b = [1e9, 1e9, -1e9, -1e9];
+      for (let i = 0; i < rings[0].length; i += 2) {
+        const [p, q] = [rings[0][i], rings[0][i + 1]];
+        b[0] = Math.min(b[0], p);
+        b[1] = Math.min(b[1], q);
+        b[2] = Math.max(b[2], p);
+        b[3] = Math.max(b[3], q);
+      }
+      shapes.push([b, rings, `rgb(${v * 30},0,0)`]);
+    },
+    all = (k, v) => map.ground[k].forEach((p) => fill(p, v));
+  map.outline.forEach((p) => fill([p.flat()], 6));
+  all('walk', 3);
+  all('grass', 4);
+  all('meadow', 4);
+  map.water.forEach((p) => fill(p, 7));
+  for (const d of Object.values(DECKS)) {
+    fill([deckBox(d, UNDER).flat()], 5); // nobody walks or drives below a bridge
+    fill([deckBox(d).flat()], 3);
+  }
+  all('ped', 2);
+  all('road', 1);
   fill([map.station.flat()], 5);
   map.buildings.forEach((b) => {
     if (!b.mn) fill([b.p.flat()], 5);
   });
-  const d = x.getImageData(0, 0, w, h).data,
-    a = new Uint8Array(w * h);
-  for (let i = 0; i < a.length; i++) a[i] = Math.round(d[i * 4] / 30);
+  for (let v = 0; v < h; v += T)
+    for (let u = 0; u < w; u += T) {
+      const l = u / K + x0,
+        t = v / K + z0,
+        s = T / K;
+      x.setTransform(K, 0, 0, K, -l * K, -t * K);
+      x.fillStyle = '#000';
+      x.fillRect(l, t, s, s);
+      for (const [b, rings, col] of shapes) {
+        if (b[0] > l + s || b[2] < l || b[1] > t + s || b[3] < t) continue;
+        x.fillStyle = col;
+        x.beginPath();
+        for (const r of rings) {
+          for (let i = 0; i < r.length; i += 2) x[i ? 'lineTo' : 'moveTo'](r[i], r[i + 1]);
+          x.closePath();
+        }
+        x.fill('evenodd');
+      }
+      const d = x.getImageData(0, 0, T, T).data;
+      for (let j = 0; j < Math.min(T, h - v); j++)
+        for (let i = 0; i < Math.min(T, w - u); i++) a[(v + j) * w + u + i] = Math.round(d[(j * T + i) * 4] / 30);
+    }
   return (px, pz) => {
     const i = Math.floor((px - x0) * K),
       j = Math.floor((pz - z0) * K);
@@ -160,10 +197,17 @@ const porta = buildPorta(T),
 scene.add(porta.group);
 await status('Carving the cathedral…');
 const dom = buildDom(scene, T),
-  market = buildMarket(scene, map);
+  market = buildMarket(scene, map),
+  korn = buildKornmarkt(scene);
 await status('Planting trees, parking cars…');
-const station = buildStation(scene, map, T),
-  props = buildProps(scene, map, T, surf, station.taxis),
+const tree = treeGeometry(5),
+  cards = { geo: cardGeometry(), mat: cardMaterial(treePicture(renderer, tree, T.leaf)) },
+  country = buildLandscape(scene, map, cards),
+  bridges = buildBridges(scene, T, cards),
+  west = buildWestbahnhof(scene, map, T),
+  cranes = buildCranes(scene),
+  station = buildStation(scene, map, T),
+  props = buildProps(scene, map, T, surf, station.taxis, cards, country.river),
   details = buildDetails(scene, map, T, surf);
 props.heads.push(...station.heads);
 const bollards = buildBollards(scene, details.bollards);
@@ -173,6 +217,7 @@ const firstCol = new Colliders(
       ...porta.colliders,
       ...plaza.colliders,
       ...market.colliders,
+      ...korn.colliders,
       ...props.colliders,
       ...station.colliders,
       ...details.colliders,
@@ -360,7 +405,7 @@ function setTime(i) {
   if (W.solid) scene.background.copy(scene.fog.color);
   else scene.background.set(0x070b16);
   uniforms.uNight.value = t.night;
-  for (const q of [props, station, details, dom, market]) q.setNight(t.night);
+  for (const q of [props, station, details, dom, market, korn, west, country, river.ship]) q.setNight(t.night);
   bloom.strength = t.bloom;
   for (const m of Object.values(SHELLS)) {
     m.userData.lights.uHead.value = +(t.night > 0.1);
@@ -368,6 +413,12 @@ function setTime(i) {
   }
   setLights(t.night > 0.1);
 }
+// the colour of the light that falls into the river, and of the sky above it where nothing is mirrored
+const WATER = [
+  [2.5, new THREE.Color(0.3, 0.42, 0.62)],
+  [1.15, new THREE.Color(0.34, 0.36, 0.42)],
+  [0.05, new THREE.Color(0.006, 0.009, 0.017)],
+];
 // floodlights on the gate, headlights, moving street-lamp pool lights
 const player = playerCar();
 scene.add(player.root);
@@ -407,6 +458,9 @@ const near = Array.from({ length: Q.lights }, () => {
   scene.add(l);
   return l;
 });
+const river = new River(renderer, scene, map, country, T.noise);
+mirrorSize = (w, h) => river.resize(w, h);
+mirrorSize(innerWidth * shown.k, innerHeight * shown.k);
 let lightsOn = false;
 const setLights = (on) => {
   lightsOn = on;
@@ -440,9 +494,13 @@ const colliders = new Colliders(
     ...porta.colliders,
     ...plaza.colliders,
     ...market.colliders,
+    ...korn.colliders,
     ...props.colliders,
     ...station.colliders,
     ...details.colliders,
+    ...bridges.colliders,
+    ...west.colliders,
+    ...border.colliders,
   ],
   [
     ...props.poles,
@@ -453,6 +511,8 @@ const colliders = new Colliders(
     ...cafes.poles,
     ...decals.poles,
     ...bollards.poles,
+    ...west.poles,
+    ...cranes.poles,
   ],
 );
 const people = new People(scene, surf, colliders);
@@ -470,9 +530,13 @@ const particles = new Particles(scene),
     toWorld(-14, 30),
     [FOUNTAIN[0] - 2, FOUNTAIN[1] - 9],
   ]);
-market.root.traverse((m) => {
-  if (m.material?.isShaderMaterial) m.position.y += height(...FOUNTAIN);
-});
+for (const [f, at] of [
+  [market, FOUNTAIN],
+  [korn, FOUNTAIN_G],
+])
+  f.root.traverse((m) => {
+    if (m.material?.isShaderMaterial) m.position.y += height(...at);
+  });
 const tuning = loadTuning(),
   telemetry = new Telemetry(),
   panel = new Panel(tuning, telemetry);
@@ -506,6 +570,11 @@ const go = (at) => {
   assist.reset();
   people.reset();
   snap = true;
+};
+/** Begins a drive at a place, with the road ahead free of traffic. */
+const goTo = (at) => {
+  go(at);
+  traffic.clear(car);
 };
 let snap = true;
 car.reset(...SPAWN);
@@ -598,7 +667,7 @@ let camMode = 0,
 const CAMS = ['Chase', 'Far', 'Bonnet', 'Bumper'];
 const start = (at) => {
   if (playing) return;
-  go(Array.isArray(at) ? at : SPAWN);
+  goTo(Array.isArray(at) ? at : SPAWN);
   playing = true;
   $('#menu').classList.add('off');
   $('#hud').classList.add('on');
@@ -621,7 +690,6 @@ const toMenu = () => {
 $('#t-close').onclick = () => panel.toggle();
 $('#start').onclick = () => start();
 $('#start-hbf').onclick = () => start(STATION_SPAWN);
-$('#start-mkt').onclick = () => start(MARKET_SPAWN);
 $('#start-dom').onclick = () => start(DOM_SPAWN);
 addEventListener('keydown', (e) => {
   if (e.target.type === 'range' && e.code !== 'KeyG' && e.code !== 'Escape') return; // let the sliders have their arrow keys
@@ -667,10 +735,13 @@ const actions = {
         ['Hauptmarkt', MARKET_SPAWN],
         ['Trierer Dom', DOM_SPAWN],
         ['Hauptbahnhof', STATION_SPAWN],
+        ['Georgsbrunnen', KORN_SPAWN],
+        ['Römerbrücke', BRIDGE_SPAWN],
+        ['Westbahnhof', WEST_SPAWN],
       ],
       d = L.map((l) => Math.hypot(car.x - l[1][0], car.z - l[1][1])),
-      n = L[(d.indexOf(Math.min(...d)) + 1) % 4];
-    go(n[1]);
+      n = L[(d.indexOf(Math.min(...d)) + 1) % L.length];
+    goTo(n[1]);
     hud.toast(n[0]);
   },
   KeyM: () => hud.toast(sound.mute() ? 'Muted' : 'Sound on'),
@@ -748,7 +819,7 @@ function moveCamera(dt) {
   }
   const [c, s] = car.fwd,
     v = Math.abs(car.speed),
-    y0 = height(car.x, car.z);
+    y0 = height(car.x, car.z) + afloat();
   camY = snap ? y0 : damp(camY, y0, 9, dt);
   const y = car.heave + (camMode > 1 ? y0 : camY);
   idle += dt;
@@ -798,7 +869,7 @@ function moveCamera(dt) {
         2.9,
     );
     cp.set(tx - Math.cos(a) * d, y + h, tz - Math.sin(a) * d);
-    cp.y = Math.max(cp.y, height(cp.x, cp.z) + 0.75);
+    cp.y = Math.max(cp.y, height(cp.x, cp.z) + 0.75, sunk ? LEVEL + 1.3 : -1e3);
     camera.position.copy(cp);
     look.set(car.x + Math.cos(a) * 2.2, y + 0.98, car.z + Math.sin(a) * 2.2);
     camera.up.set(0, 1, 0);
@@ -830,8 +901,12 @@ const H = 1 / 120,
   tmp = new THREE.Vector3(),
   rgt = new THREE.Vector3(),
   upv = new THREE.Vector3();
-let shadows = null, // both are set once everything is built
-  around = null;
+let shadows = null, // these are set once everything is built
+  around = null,
+  reach = null;
+let sunk = 0; // seconds spent in the river
+/** How far the water carries the car above the river bed; it goes down slowly. */
+const afloat = () => (sunk ? Math.max(0, LEVEL - 0.5 - sunk * 0.75 - height(car.x, car.z)) : 0);
 function advance(dt, inp) {
   acc += dt;
   while (acc >= H) {
@@ -839,6 +914,26 @@ function advance(dt, inp) {
     acc -= H;
   }
   sim += dt;
+  // off the quay: a splash, and a moment later the car stands on the nearest street again
+  if (surf(car.x, car.z) === 7) {
+    if (!sunk) {
+      const y = LEVEL - height(car.x, car.z);
+      for (let i = 0; i < 160; i++) {
+        const a = Math.random() * 6.283,
+          v = 0.5 + Math.random() * 3.5,
+          [cx, cz] = [Math.cos(a), Math.sin(a)],
+          up = 2.5 + Math.random() * 5.5;
+        particles.emit(car.x + cx * 1.6, y, car.z + cz * 1.6, cx * v, up, cz * v, 0.4, 0.9, 0.95, 0.97, 0.6, up / 5 + 0.1, -9.8, 0.05 + Math.random() * 0.09); // prettier-ignore
+      }
+      sound.hit(7);
+    }
+    car.vx *= 0.94;
+    car.vz *= 0.94;
+    if ((sunk += dt) > 1.1) {
+      respawn();
+      hud.toast('Fished out of the Mosel');
+    }
+  } else sunk = 0;
   props.updateSignals(sim);
   traffic.update(dt, car, people.list);
   sound.motor = bollards.update(dt, car, traffic.cars);
@@ -847,6 +942,7 @@ function advance(dt, inp) {
   updateGuests(dt);
   pigeons.update(dt, car, surf);
   market.update(dt);
+  korn.update(dt);
   particles.update(
     dt,
     car,
@@ -857,6 +953,7 @@ function advance(dt, inp) {
     renderer.domElement.height,
   );
   station.update(dt, sim);
+  west.update(dt);
 }
 function frame(now) {
   const raw = Math.max(0, (now - last) / 1000), // never backwards
@@ -873,7 +970,7 @@ function frame(now) {
     car,
     inp.horn,
     rainAmt,
-    Math.hypot(car.x - FOUNTAIN[0], car.z - FOUNTAIN[1]),
+    Math.min(...[FOUNTAIN, FOUNTAIN_G].map(([x, z]) => Math.hypot(car.x - x, car.z - z))),
     share * clamp(1.2 - Math.hypot(car.x + 190, car.z - 330) / 90, 0.1, 1),
   );
   if (!paused) {
@@ -893,11 +990,11 @@ function frame(now) {
     hemi.intensity = (time === 2 ? 0.8 : 0) + flash * 2.5;
   } // roads soak in 25 s, dry in 40 s
   car.hitForce = 0;
-  player.root.position.set(car.x, 0, car.z);
+  player.root.position.set(car.x, afloat(), car.z);
   player.root.rotation.y = -car.psi;
   player.body.position.y = car.heave;
   player.body.rotation.set(car.roll * 1.55, 0, -car.pitch * 1.55, 'YZX');
-  lampRig.position.set(car.x, height(car.x, car.z) + car.heave, car.z);
+  lampRig.position.set(car.x, height(car.x, car.z) + car.heave + afloat(), car.z);
   {
     const g = slope(car.x, car.z),
       [c, s] = car.fwd;
@@ -920,6 +1017,7 @@ function frame(now) {
   fx.car.copy(player.root.matrixWorld);
   fx.car.elements[13] += height(car.x, car.z);
   if ((tick++ & 15) === 0 || cut) {
+    reach?.update(camera.position.x, camera.position.z);
     props.cull(camera.position.x, camera.position.z);
     facades.cull(camera.position.x, camera.position.z);
   }
@@ -965,6 +1063,15 @@ function frame(now) {
     hud.update(dt, car, traffic);
     panel.update();
   }
+  river.update(paused ? 0 : dt, {
+    sunDir,
+    sun,
+    fog: scene.fog,
+    amb: WATER[time][0] * (0.35 + 0.65 * W.sun),
+    sky: W.solid || W.cov > 0.8 ? scene.fog.color : WATER[time][1],
+    rain: rainAmt,
+  });
+  river.mirror(camera);
   around?.update(car.x, height(car.x, car.z) + 1.2, car.z, time + W.name, cut);
   composer.render();
   // adaptive resolution keeps slower GPUs playable
@@ -1028,7 +1135,9 @@ if (!LOW) {
   around = new Around(renderer, scene);
   around.show(sky, nightClouds, city.group, ground, dom.root, market.root, porta.group, station.root);
 }
+river.show(sky, stars, nightClouds, country.root, city.group, ground, bridges.roman, ...cranes.root, ...props.mirrored);
 clouds.fill();
+cutUp(scene);
 growBounds(scene);
 scene.traverse((o) => o.isMesh && weldGeometry(o.geometry, THREE.BufferAttribute));
 await status('Warming up the engine…');
@@ -1057,6 +1166,7 @@ await status('Warming up the engine…');
   }
   shadows.dirty = true;
 }
+reach = new Reach(scene);
 // the first real picture is drawn before the loading picture fades away, so nothing dark shows in between
 frame(performance.now());
 $('#loading').remove();
@@ -1091,8 +1201,9 @@ if (import.meta.env.DEV || new URLSearchParams(location.search).has('perf'))
     decals,
     assist,
     go,
+    goTo,
     SPAWN,
-    SPOTS: { MARKET_SPAWN, DOM_SPAWN, STATION_SPAWN },
+    SPOTS: { MARKET_SPAWN, DOM_SPAWN, STATION_SPAWN, KORN_SPAWN, BRIDGE_SPAWN, WEST_SPAWN },
     touch,
     input,
     Q,

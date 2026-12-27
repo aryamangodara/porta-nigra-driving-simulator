@@ -1,8 +1,11 @@
 // Real ground heights for the game: node tools/build-terrain.mjs <dir with decoded z16 tiles as ppm> public/data/map.json public/data/terrain.bin
 // Tiles: https://tiles.mapterhorn.com/{z}/{x}/{y}.webp (terrarium encoding), built from (c) GeoBasis-DE / LVermGeoRP, dl-de/by-2-0.
-// Output: Float32 header [x0, z0, step, w, h], then Int16 centimetres relative to the floor of the Porta Nigra.
+// Output, packed with gzip: Float32 [number of grids], then [x0, z0, step, w, h] for each: the map itself and the ground
+// below each bridge. Then Int16 centimetres relative to the floor of the Porta Nigra, each as the step from the last one.
 import fs from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { inside } from '../src/util.js';
+import { DECKS, LEVEL, UNDER, deckBox, deckFrame } from '../src/places.js';
 const [dir, mapFile, outFile] = process.argv.slice(2),
   map = JSON.parse(fs.readFileSync(mapFile)),
   LA = 49.759657,
@@ -40,7 +43,73 @@ const [x0, z0, x1, z1] = map.extent,
   h = (z1 - z0) / S + 1,
   BASE = 134.75;
 let g = new Float32Array(w * h);
-for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) g[j * w + i] = raw(x0 + i * S, z0 + j * S) - BASE;
+// only the modelled part counts; further out the edge is repeated, which also packs well
+const near = new Uint8Array(w * h);
+{
+  const ring = map.outline[0],
+    R = 14;
+  for (let j = 0; j < h; j++) {
+    const z = z0 + j * S,
+      cuts = [];
+    for (let i = 0, k = ring.length - 1; i < ring.length; k = i++)
+      if (ring[i][1] > z !== ring[k][1] > z)
+        cuts.push(ring[k][0] + ((z - ring[k][1]) * (ring[i][0] - ring[k][0])) / (ring[i][1] - ring[k][1]));
+    cuts.sort((a, b) => a - b);
+    for (let c = 0; c < cuts.length; c += 2)
+      for (let i = Math.max(0, Math.floor((cuts[c] - x0) / S)); i <= Math.min(w - 1, (cuts[c + 1] - x0) / S); i++)
+        near[j * w + i] = 1;
+  }
+  const wide = near.slice();
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++)
+      if (near[j * w + i])
+        for (let b = -R; b <= R; b += 7)
+          for (let a = -R; a <= R; a += 7)
+            if (i + a >= 0 && i + a < w && j + b >= 0 && j + b < h) wide[(j + b) * w + i + a] = 1;
+  near.set(wide);
+}
+for (let j = 0; j < h; j++) {
+  let last = null;
+  for (let i = 0; i < w; i++)
+    if (near[j * w + i]) last = g[j * w + i] = raw(x0 + i * S, z0 + j * S) - BASE;
+    else if (last !== null) g[j * w + i] = last;
+  for (let i = w - 1, l = 0; i >= 0; i--)
+    if (near[j * w + i]) l = g[j * w + i];
+    else if (!g[j * w + i]) g[j * w + i] = l;
+}
+// the new street under the flyover is younger than the laser scan: cut it through the old embankment
+const segments = map.roads
+  .filter((r) => r.n === 'Über Brücken' && r.k === 'secondary')
+  .flatMap((r) => r.p.slice(1).map((b, i) => [r.p[i], b]))
+  .concat([[deckFrame(DECKS.flyover).to(30, -16), deckFrame(DECKS.flyover).to(33, 16)]]);
+const segDist = ([a, b], x, z) => {
+  const dx = b[0] - a[0],
+    dz = b[1] - a[1],
+    t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z);
+};
+for (let j = 0; j < h; j++)
+  for (let i = 0; i < w; i++) {
+    const x = x0 + i * S,
+      z = z0 + j * S;
+    if (x > -1455 || x < -1520 || z < 690 || z > 820 || g[j * w + i] < -1.1) continue;
+    const d = Math.min(...segments.map((q) => segDist(q, x, z))),
+      t = Math.min(1, Math.max(0, (d - 5.5) / 5));
+    g[j * w + i] = -1.1 + (g[j * w + i] + 1.1) * t;
+  }
+// a second height field with the bridges in it
+const frames = Object.values(DECKS).map((d) => ({ d, f: deckFrame(d) })),
+  withDecks = (src, side) => {
+    const o = src.slice();
+    for (const { d, f } of frames)
+      for (let j = 0; j < h; j++)
+        for (let i = 0; i < w; i++) {
+          const [s, t] = f.from(x0 + i * S, z0 + j * S);
+          if (s < 0 || s > f.len || Math.abs(t) > d.w / 2 + side) continue;
+          o[j * w + i] = d.ha + ((d.hb - d.ha) * s) / f.len;
+        }
+    return o;
+  };
 const blur = (src, s) => {
   const R = Math.ceil(s * 2.5),
     k = Array.from({ length: 2 * R + 1 }, (_, i) => Math.exp(-((i - R) ** 2) / (2 * s * s))),
@@ -62,7 +131,8 @@ const blur = (src, s) => {
     };
   return pass(pass(src, 1, 0), 0, 1);
 };
-const soft = blur(g, 2.6),
+const bridged = blur(withDecks(g, 12), 2.6),
+  soft = blur(g, 2.6),
   fine = blur(g, 0.7),
   mix = (a, b, t) => a + (b - a) * t,
   step = (a, b, v) => {
@@ -74,6 +144,50 @@ for (let j = 0; j < h; j++)
     const d = Math.hypot(x0 + i * S, z0 + j * S);
     g[j * w + i] = mix(fine[j * w + i], soft[j * w + i], step(45, 75, d));
   } // keep the hollow round the gate crisp, roads smooth
+// the bed of the Mosel, with banks that end below the water
+const wet = map.water.flatMap(([outer]) => [
+    outer.reduce((a, v, i) => (i % 2 ? a.at(-1).push(v) : a.push([v])) && a, []),
+  ]),
+  xs = wet.flat().map((p) => p[0]),
+  [wx0, wx1] = [xs.reduce((a, b) => Math.min(a, b)) - 40, xs.reduce((a, b) => Math.max(a, b)) + 40];
+for (let j = 0; j < h; j++)
+  for (let i = 0; i < w; i++) {
+    const x = x0 + i * S,
+      z = z0 + j * S,
+      k = j * w + i;
+    if (x < wx0 || x > wx1 || g[k] > LEVEL + 9) continue;
+    const isIn = wet.some((p) => inside(p, x, z)),
+      d = Math.min(
+        ...wet.map((p) => p.reduce((m, a, q) => Math.min(m, segDist([a, p[(q + 1) % p.length]], x, z)), 1e9)),
+      );
+    g[k] = isIn
+      ? LEVEL - Math.min(1.7, 0.12 + d * 0.34)
+      : Math.min(Math.max(g[k], LEVEL + Math.min(d, 9) * 0.13), LEVEL + d * 0.62);
+  }
+// what lies below the bridges, before their roads go on top
+const under = frames.map(({ d }) => {
+  const b = deckBox(d, UNDER + 3, 3),
+    bx = Math.floor(Math.min(...b.map((p) => p[0])) / S) * S,
+    bz = Math.floor(Math.min(...b.map((p) => p[1])) / S) * S,
+    bw = Math.ceil((Math.max(...b.map((p) => p[0])) - bx) / S) + 1,
+    bh = Math.ceil((Math.max(...b.map((p) => p[1])) - bz) / S) + 1,
+    q = new Float32Array(bw * bh);
+  for (let j = 0; j < bh; j++)
+    for (let i = 0; i < bw; i++) q[j * bw + i] = g[((bz - z0) / S + j) * w + (bx - x0) / S + i];
+  return { head: [bx, bz, S, bw, bh], g: q };
+});
+for (const { d, f } of frames)
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const [s, t] = f.from(x0 + i * S, z0 + j * S),
+        out = Math.max(-s, s - f.len, 0),
+        across = Math.abs(t) - d.w / 2;
+      if (out > 22 || across > 6) continue;
+      const k = j * w + i,
+        on = 1 - step(2.6, 6, across),
+        road = out ? bridged[k] : d.ha + ((d.hb - d.ha) * s) / f.len;
+      g[k] = mix(g[k], out ? mix(road, g[k], step(8, 22, out)) : road, on);
+    }
 // level pads under the hand-built landmarks
 const c = Math.cos((33.1 * Math.PI) / 180),
   s = Math.sin((33.1 * Math.PI) / 180),
@@ -123,14 +237,25 @@ for (const [p, v, f] of pads) {
     }
   console.log('pad', p[0], v.toFixed(2));
 }
-const out = Buffer.alloc(20 + w * h * 2);
-[x0, z0, S, w, h].forEach((v, i) => out.writeFloatLE(v, i * 4));
-g.forEach((v, i) => out.writeInt16LE(Math.round(v * 100), 20 + i * 2));
-fs.writeFileSync(outFile, out);
+const grids = [{ head: [x0, z0, S, w, h], g }, ...under],
+  out = Buffer.alloc(4 + grids.length * 20 + grids.reduce((n, q) => n + q.g.length * 2, 0));
+out.writeFloatLE(grids.length, 0);
+let at0 = 4;
+for (const { head } of grids) for (const v of head) at0 = out.writeFloatLE(v, at0);
+for (const { g } of grids) {
+  let last = 0;
+  g.forEach((v) => {
+    const q = Math.round(v * 100);
+    at0 = out.writeInt16LE(q - last, at0);
+    last = q;
+  });
+}
+const packed = gzipSync(out, { level: 9 });
+fs.writeFileSync(outFile, packed);
 let lo = 1e9,
   hi = -1e9;
 for (const v of g) {
   lo = Math.min(lo, v);
   hi = Math.max(hi, v);
 }
-console.log(`${w} x ${h}, ${lo.toFixed(1)} to ${hi.toFixed(1)} m,`, out.length, 'bytes');
+console.log(`${w} x ${h}, ${lo.toFixed(1)} to ${hi.toFixed(1)} m,`, out.length, 'bytes, packed', packed.length);

@@ -7,6 +7,8 @@ import { Q } from './quality.js';
 import { KERB, uniforms } from './city.js';
 import { stationWorld } from './station.js';
 import { SQUARE_TREES } from './station-square.js';
+import { DECKS, KRAHNEN, ZOLLKRAN, deckFrame } from './places.js';
+import { MIRROR } from './river.js';
 
 const lineDist = (x, z, a, b) => {
   const dx = b[0] - a[0],
@@ -14,7 +16,7 @@ const lineDist = (x, z, a, b) => {
     t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
   return Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z);
 };
-function treeGeometry(seed) {
+export function treeGeometry(seed) {
   const r = rng(seed),
     wood = [],
     V = THREE.Vector3,
@@ -76,7 +78,39 @@ function treeGeometry(seed) {
   return { wood: mergeGeometries(wood), leaf };
 }
 
-export function buildProps(scene, map, T, surf, taxis = []) {
+/** Rows of planes on the town side of the Mosel, bushes and a loose wood on the other. */
+function bankTrees(river, surf, r, add) {
+  const bridge = deckFrame(DECKS.roman),
+    ok = (x, z) => {
+      const [s, t] = bridge.from(x, z);
+      if (s > -30 && s < bridge.len + 25 && Math.abs(t) < 34) return false; // the view of the bridge stays open
+      return [
+        [0, 0],
+        [1.6, 0],
+        [-1.6, 0],
+        [0, 1.6],
+        [0, -1.6],
+      ].every(([i, j]) => surf(x + i, z + j) === 4);
+    },
+    // the place d metres from the water, seen from the middle of the river towards side k
+    shore = (z, d, k) => {
+      let x = -1262 + (z < 560 ? (560 - z) * 0.18 : 0);
+      for (let i = 0; i < 160 && river.dist(x, z) > -d; i++) x += k * 2;
+      return x;
+    };
+  for (let z = 210; z < 1100; z += 11.5)
+    for (const d of [15, 33]) {
+      const x = shore(z, d, 1);
+      if (r() < 0.9 && ok(x, z)) add(x, z, 0.85 + r() * 0.25);
+    }
+  for (let z = 210; z < 1100; z += 7)
+    for (const d of [5, 13, 22, 32]) {
+      const x = shore(z + r() * 5, d + r() * 5, -1);
+      if (r() < 0.72 && ok(x, z)) add(x, z, (d < 9 ? 0.42 : 0.7) + r() * 0.4);
+    }
+}
+
+export function buildProps(scene, map, T, surf, taxis, cards, river) {
   const r = rng(99),
     colliders = [],
     poles = [],
@@ -142,9 +176,11 @@ export function buildProps(scene, map, T, surf, taxis = []) {
         b = -(x - S0[0]) * (S1[1] - S0[1]) + (z - S0[1]) * (S1[0] - S0[0]);
       return a > 3 && a < 26.5 && b > -62 && b < 0;
     };
+  // so do the two old cranes from the river path
+  const open = (x, z) => [ZOLLKRAN, KRAHNEN].some((c) => Math.hypot(x - c[0], z - c[1]) < 15);
   // ---- trees: surveyed ones from OSM + avenue planting inside the green belt
   const trees = map.trees
-    .filter((p) => surf(...p) !== 1 && surf(...p) !== 5 && !clear(...p))
+    .filter((p) => surf(...p) !== 1 && surf(...p) !== 5 && !clear(...p) && !open(...p))
     .map((p) => [p[0], p[1], 0.75 + r() * 0.3]);
   for (const [a, b, s, red] of SQUARE_TREES) trees.push([...stationWorld(a, b), s, red]);
   const near = (x, z, d) => trees.some((t) => (t[0] - x) ** 2 + (t[1] - z) ** 2 < d * d);
@@ -167,11 +203,13 @@ export function buildProps(scene, map, T, surf, taxis = []) {
           ].every(([i, j]) => surf(a + i, b + j) === 4) &&
           Math.hypot(a, b) > 34 &&
           !clear(a, b) &&
+          !open(a, b) &&
           !near(a, b, 7)
         )
           trees.push([a, b, 0.85 + r() * 0.5]);
       }
   }
+  bankTrees(river, surf, r, (x, z, s) => !near(x, z, 6) && !open(x, z) && trees.push([x, z, s]));
   const leafMat = new THREE.MeshStandardMaterial({
     map: T.leaf,
     alphaTest: 0.42,
@@ -206,6 +244,39 @@ export function buildProps(scene, map, T, surf, taxis = []) {
     far([g.wood, g.leaf], [barkMat, leafMat], l, Q.trees);
   }
   for (const t of trees) poles.push([t[0], t[1], 0.3 * t[2]]);
+  // beyond the reach of the models stand pictures of them
+  const picture = cards.mat.clone();
+  picture.onBeforeCompile = (s) => {
+    cards.mat.onBeforeCompile(s);
+    s.vertexShader = s.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>\ntransformed *= step(${(Q.trees - 4).toFixed(1)}, distance(instanceMatrix[3].xz, cameraPosition.xz));`,
+    );
+  };
+  picture.customProgramCacheKey = () => 'far trees';
+  const pictures = inst(
+    cards.geo,
+    picture,
+    trees.map((t) => [t[0], KERB, t[1], (t[0] * 7) % 6, t[2]]),
+    false,
+  );
+  trees.forEach((t, i) => pictures.setColorAt(i, t[3] ? BEECH : GREEN));
+  pictures.userData.reach = Q.trees * 4;
+  // in the river every tree is a picture, near or far
+  const plain = cards.mat.clone();
+  plain.onBeforeCompile = cards.mat.onBeforeCompile;
+  plain.customProgramCacheKey = () => 'mirrored trees';
+  const wet = trees.filter((t) => river.dist(t[0], t[1]) > -110),
+    inWater = inst(
+      cards.geo,
+      plain,
+      wet.map((t) => [t[0], KERB, t[1], (t[0] * 7) % 6, t[2]]),
+      false,
+    );
+  wet.forEach((t, i) => inWater.setColorAt(i, t[3] ? BEECH : GREEN));
+  inWater.layers.set(MIRROR);
+  inWater.userData.whole = true;
+  inWater.userData.reach = Infinity;
 
   // ---- street lamps
   const lamps = [],
@@ -242,7 +313,7 @@ export function buildProps(scene, map, T, surf, taxis = []) {
   }
   for (const l of lamps) l[3] = Math.atan2(-l[5][1], l[5][0]);
   const steel = new THREE.MeshStandardMaterial({ color: 0x30363a, roughness: 0.5, metalness: 0.6 });
-  inst(
+  const lampPosts = inst(
     mergeGeometries([
       new THREE.CylinderGeometry(0.05, 0.085, 6.6, 18).translate(0, 3.3, 0),
       new THREE.CylinderGeometry(0.12, 0.14, 0.9, 18).translate(0, 0.45, 0),
@@ -253,7 +324,7 @@ export function buildProps(scene, map, T, surf, taxis = []) {
     lamps.map((l) => l.slice(0, 5)),
   );
   const bulb = new THREE.MeshStandardMaterial({ color: 0xdddddd, emissive: 0xffc98a, emissiveIntensity: 0 });
-  inst(
+  const bulbs = inst(
     new THREE.BoxGeometry(0.5, 0.02, 0.18).translate(1.55, 6.645, 0),
     bulb,
     lamps.map((l) => l.slice(0, 5)),
@@ -352,7 +423,17 @@ export function buildProps(scene, map, T, surf, taxis = []) {
   const parked = { hatch: [], sedan: [], estate: [], suv: [] },
     bad = [...map.crossings.map((c) => c.p), ...map.signals.map((c) => c.p)];
   for (const q of roads) q.p.forEach((p, i) => q.j[i] && bad.push(p));
-  const taken = [];
+  const taken = [],
+    boxes = new Map(
+      roads.map((q) => {
+        const [xs, zs] = [0, 1].map((i) => q.p.map((p) => p[i]));
+        return [q, [Math.min(...xs) - 5, Math.max(...xs) + 5, Math.min(...zs) - 5, Math.max(...zs) + 5]];
+      }),
+    ),
+    close = (q, x, z) => {
+      const b = boxes.get(q);
+      return x > b[0] && x < b[1] && z > b[2] && z < b[3];
+    };
   for (const q of roads)
     if (!q.k.startsWith('secondary') && !q.minor && q.n !== 'Paulinstraße') {
       let run = 6;
@@ -383,7 +464,9 @@ export function buildProps(scene, map, T, surf, taxis = []) {
             continue;
           if (
             [-2, 0, 2].some((d) =>
-              roads.some((k) => k.p.some((p, i) => i && lineDist(x + dx * d, z + dz * d, k.p[i - 1], p) < 2)),
+              roads.some(
+                (k) => close(k, x, z) && k.p.some((p, i) => i && lineDist(x + dx * d, z + dz * d, k.p[i - 1], p) < 2),
+              ),
             )
           )
             continue; // leave a lane free
@@ -430,49 +513,6 @@ export function buildProps(scene, map, T, surf, taxis = []) {
     );
   }
 
-  // ---- Moselle valley hills on the horizon
-  const [ex0, ez0, ex1, ez1] = map.extent,
-    mx = (ex0 + ex1) / 2,
-    mz = (ez0 + ez1) / 2;
-  const hp = [],
-    hi = [],
-    hc = [],
-    S = 160,
-    R = 14,
-    hn = (q) =>
-      Math.sin(q * 3 + 1) * 0.35 + Math.sin(q * 7) * 0.2 + Math.sin(q * 17 + 2) * 0.08 + Math.sin(q * 41) * 0.03,
-    k = new THREE.Color();
-  for (let j = 0; j <= R; j++)
-    for (let i = 0; i <= S; i++) {
-      const a = (i / S) * Math.PI * 2,
-        d = 620 + j * 130,
-        t = j / R,
-        h = -4 + Math.max(0, t - 0.12) ** 0.8 * (150 + 90 * hn(a + t * 0.25)) * (0.75 + 0.25 * Math.cos(a * 2 - 1.0));
-      hp.push(mx + Math.cos(a) * d, h, mz + Math.sin(a) * d);
-      const w = hn(a * 2.3 + j) > 0 ? 1 : 0;
-      k.set(w ? '#4c6035' : '#6c7a45').multiplyScalar(0.8 + 0.3 * r());
-      hc.push(k.r, k.g, k.b);
-      if (i < S && j < R) {
-        const o = j * (S + 1) + i;
-        hi.push(o, o + 1, o + S + 1, o + 1, o + S + 2, o + S + 1);
-      }
-    }
-  const hg = new THREE.BufferGeometry();
-  hg.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3));
-  hg.setAttribute('color', new THREE.Float32BufferAttribute(hc, 3));
-  hg.setIndex(hi);
-  hg.computeVertexNormals();
-  scene.add(
-    new THREE.Mesh(hg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })),
-  );
-  const sg = new THREE.PlaneGeometry(2000, 2000, 70, 70).rotateX(-Math.PI / 2).translate(mx, -0.6, mz),
-    sp = sg.attributes.position;
-  for (let i = 0; i < sp.count; i++)
-    if (sp.getX(i) > ex0 - 25 && sp.getX(i) < ex1 + 25 && sp.getZ(i) > ez0 - 25 && sp.getZ(i) < ez1 + 25)
-      sp.setY(i, -7);
-  const skirt = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: 0x6f7360, roughness: 1 }));
-  scene.add(skirt);
-
   const setNight = (n) => {
     bulb.emissiveIntensity = n * 9;
     pool.opacity = n * 0.3;
@@ -486,6 +526,7 @@ export function buildProps(scene, map, T, surf, taxis = []) {
     updateSignals,
     signalState,
     setNight,
+    mirrored: [lampPosts, bulbs],
     count: { trees: trees.length, lamps: lamps.length, parked: taken.length },
   };
 }

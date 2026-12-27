@@ -1,4 +1,5 @@
 // Easy driving for phones: the car pulls away, cruises, slows for bends and obstacles and straightens up by itself.
+import { Area } from './area.js';
 import { clamp, damp, angDiff } from './util.js';
 const R = 0.95,
   CRUISE = 15,
@@ -9,7 +10,7 @@ export class Assist {
     Object.assign(this, {
       car,
       col: colliders,
-      bounds,
+      area: new Area(bounds),
       streets,
       s: 0,
       parked: true,
@@ -28,16 +29,14 @@ export class Assist {
   }
   /** Clear distance ahead along an arc of curvature k, starting at heading a. */
   clear(k, max, others = [], a = this.car.psi) {
-    const c = this.car,
-      [x0, z0, x1, z1] = this.bounds,
-      m = 9.4;
+    const c = this.car;
     let x = c.x + Math.cos(a) * 1.3,
       z = c.z + Math.sin(a) * 1.3;
     for (let d = 0; d < max; d += 0.9) {
       a += k * 0.9;
       x += Math.cos(a) * 0.9;
       z += Math.sin(a) * 0.9;
-      let hit = x < x0 + m || x > x1 - m || z < z0 + m || z > z1 - m;
+      let hit = !this.area.has(x, z, 9.4);
       if (!hit) this.col.query(x, z, R, () => (hit = true));
       if (hit || others.some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < 4.4)) return d;
     }

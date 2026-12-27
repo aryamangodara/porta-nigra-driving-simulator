@@ -20,7 +20,7 @@ How the game fits together and what to watch out for when changing it. For runni
 - **Units:** metres, seconds, radians. SI in physics.
 - **World axes:** origin at the Porta Nigra (49.759657 N, 6.644012 E), +x east, +z south, +y up. Heading `psi` is 0 facing +x and grows towards +z.
 - **Gate frame:** `porta.js` uses local `u` (along the gate) and `v` (towards the city). Convert with `toWorld(u, v)`.
-- **Surface codes** returned by `surf(x, z)`: 0 outside, 1 road, 2 cobbles, 3 pavement, 4 grass, 5 building, 6 yard. `physics.js` maps them to grip and drag.
+- **Surface codes** returned by `surf(x, z)`: 0 outside, 1 road, 2 cobbles, 3 pavement, 4 grass, 5 building, 6 yard, 7 river. `physics.js` maps them to grip and drag.
 - **Kerb:** everything except the road is `KERB` (0.11 m) above it.
 - **Colliders:** walls are `[x0, z0, x1, z1]`, poles are `[x, z, radius]`.
 - **Randomness:** builders use the seeded `rng()` from `util.js`, so the city is the same on every load. Do not use `Math.random()` in a builder.
@@ -54,6 +54,14 @@ The game is laid out and simulated on a **flat plan**. `terrain.js` patches the 
 
 The car does not climb geometry; `car.slope` only applies gravity along the slope.
 
+### Bridges
+
+The height map holds one height per place, and on a bridge that is the road. `places.js` lists the bridges in `DECKS` and gives each a frame of its own (`deckFrame`). What lies below, within `UNDER` metres of the deck, is drawn by `bridge.js` at true heights, and `heightUnder()` gives the ground there. The rails below the flyover use it.
+
+### Edge of the map
+
+The drivable area is a closed outline (`map.outline`), not a rectangle. `area.js` answers how far a point is from its edge and which way leads back in; car, traffic, people, roadblocks and minimap all use it. Beyond it, `landscape.js` draws simplified country and hills.
+
 ## Rendering
 
 `post.js` holds the custom passes. `patchShaders()` also changes Three.js shader chunks and must run before materials compile.
@@ -62,6 +70,8 @@ The car does not climb geometry; `car.slope` only applies gravity along the slop
 - **Ambient occlusion pass** also gathers light bounced from nearby surfaces. This is screen-space only: things outside the picture bounce no light.
 - **Volumetric light** marches through the sun's shadow map at half resolution. `haze()` in `main.js` sets its density from time and weather.
 - **Reflections** in the player's car come from a small cube picture of the town (`reflections.js`). Objects on layer 5 are drawn into it, one side per frame, and only after the car has moved a few metres or the light has changed.
+- **The river** (`river.js`) is a planar reflection: the world is drawn once more from below the water with a tilted near plane, half as large. Only objects on layer 6 (`MIRROR`) are drawn, near ones only, and only while water is in view. New things near the bank need `river.show(...)`.
+- **Tiles:** `cutUp(scene)` cuts every large still mesh into 170 m tiles after building; the original stays as an empty parent on no layer. `Reach` hides tiles and small things beyond their drawing distance. Set `userData.whole = true` to keep a mesh in one piece and `userData.reach` (metres, or `Infinity`) to choose its distance.
 - **Colour grading** is `gradePass()`, applied after ACES tone mapping. The looks are the `LOOK`, `WET` and `SNOW` tables.
 - **Resolution** adapts at the start: below 50 fps it is lowered until that stops helping.
 
@@ -89,7 +99,7 @@ curl --data-urlencode data@tools/osm-query.overpassql https://overpass-api.de/ap
 npm run map -- osm.json public/data/map.json
 ```
 
-The terrain needs the zoom 16 tiles that cover the map, each saved as `dem/16_<x>_<y>.webp` from `https://tiles.mapterhorn.com/16/<x>/<y>.webp` (x 33976 to 33977, y 22293 to 22295) and converted to PPM:
+The terrain needs the zoom 16 tiles that cover the map, each saved as `dem/16_<x>_<y>.webp` from `https://tiles.mapterhorn.com/16/<x>/<y>.webp` (x 33973 to 33979, y 22293 to 22296) and converted to PPM:
 
 ```bash
 for f in dem/*.webp; do dwebp "$f" -ppm -o "${f%.webp}.ppm"; done
@@ -107,12 +117,12 @@ npm run people -- AnimationLibrary_Godot_Standard.glb public/data/people.bin
 
 To use other clips, change `CLIPS` in `tools/build-people.mjs`.
 
-Always rebuild the terrain after the map, because the terrain is levelled under the landmarks. To enlarge the drivable area, change `PLAY` and `BOUNDS` in `tools/build-map.mjs` and the box in the query, and fetch any extra tiles. The police roadblocks follow `PLAY` by themselves.
+Always rebuild the terrain after the map, because the terrain is levelled under the landmarks. To enlarge the drivable area, change `PLAY` in `tools/build-map.mjs` and the box in the query, and fetch any extra tiles. The police roadblocks follow `PLAY` by themselves.
 
 ## Testing and debugging
 
-- `npm test` checks the physics, telemetry, tuning, easy mode and bollards without a browser.
-- `npm run perf` (`tools/perf/`) plays the built game in headless Chrome: frame rate, slow frames and freezes on the way from the Hauptmarkt to the Hauptbahnhof (`route.js` finds the way over drivable ground), in drifts and crashes, in a crowd of everybody at once and on three self-driven trips; graphics time, triangles and draw calls in four places, looking four ways; shaders built after loading; clothes that change; people inside the car or behind the police. The limits are in `tools/perf/limits.json`. Raise one only on purpose. Times depend on the computer: the limits were set on an Apple M5.
+- `npm test` checks the physics, telemetry, tuning, easy mode, bollards, the outline of the map, every shop name and the sound loops without a browser.
+- `npm run perf` (`tools/perf/`) plays the built game in headless Chrome: frame rate, slow frames and freezes on the way from the Hauptmarkt to the Hauptbahnhof and to the Westbahnhof (`route.js` finds the way over drivable ground), in drifts and crashes, in a crowd of everybody at once and on four self-driven trips; graphics time, triangles and draw calls in seven places, looking four ways; shaders built after loading; clothes that change; people inside the car or behind the police. The limits are in `tools/perf/limits.json`. Raise one only on purpose. Times depend on the computer: the limits were set on an Apple M5.
 - `clouds.js` marches rays through a cloud layer 1.3 to 3.3 km up, but never for the picture itself: the whole sky is painted onto a round map (zenith in the middle), one of 64 tiles per picture, and the sky shader fades between the last two maps. New weather is painted in 8 pictures and then faded in. The map holds light and cover, not colour, so one map serves day, dusk and night.
 - While loading, `#cover` shows `public/loading.webp`, a picture of the menu's own view, so the game fades in without a jump. Take it again when the Porta Nigra changes. `STEPS` in `main.js` must match the number of `status()` calls.
 - `shadows.js` draws the depth of everything that stands still once, copies it into the shadow map for every picture and adds only what moves. The stored part is drawn again when the view has moved 10 m, the sun has moved, or `shadows.dirty` is set. **Set `userData.moves = true` on every new object that moves and casts a shadow**, or its shadow stays behind.

@@ -1,6 +1,7 @@
 // Real ground heights (laser scan, GeoBasis-DE / LVermGeoRP). The game is laid out on a flat plan; every vertex is
 // lifted by the terrain under it on the GPU, and the same height field is available here for the car, camera and lights.
 import * as THREE from 'three';
+let below = [];
 let H = null,
   X0 = 0,
   Z0 = 0,
@@ -8,24 +9,38 @@ let H = null,
   W = 1,
   D = 1;
 export async function loadTerrain(url) {
-  const b = await (await fetch(url)).arrayBuffer(),
-    h = new Float32Array(b, 0, 5),
-    q = new Int16Array(b, 20);
-  [X0, Z0, S, W, D] = h;
-  H = new Float32Array(q.length);
-  for (let i = 0; i < q.length; i++) H[i] = q[i] / 100;
+  const file = await fetch(url),
+    b = await new Response(file.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),
+    n = new Float32Array(b, 0, 1)[0],
+    head = new Float32Array(b, 4, n * 5),
+    grids = [];
+  for (let k = 0, at = 4 + n * 20; k < n; k++) {
+    const [x0, z0, step, w, d] = head.subarray(k * 5),
+      q = new Int16Array(b, at, w * d),
+      h = new Float32Array(w * d);
+    for (let i = 0, last = 0; i < q.length; i++) h[i] = (last += q[i]) / 100;
+    grids.push([h, x0, z0, step, w, d]);
+    at += w * d * 2;
+  }
+  [H, X0, Z0, S, W, D] = grids[0];
+  below = grids.slice(1);
   patch();
 }
-export function height(x, z) {
-  if (!H) return 0;
-  const u = Math.min(W - 1.001, Math.max(0, (x - X0) / S)),
-    v = Math.min(D - 1.001, Math.max(0, (z - Z0) / S)),
+const read = ([h, x0, z0, s, w, d], x, z) => {
+  const u = Math.min(w - 1.001, Math.max(0, (x - x0) / s)),
+    v = Math.min(d - 1.001, Math.max(0, (z - z0) / s)),
     i = Math.floor(u),
     j = Math.floor(v),
     a = u - i,
     b = v - j,
-    k = j * W + i;
-  return (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + W] * (1 - a) + H[k + W + 1] * a) * b;
+    k = j * w + i;
+  return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + w] * (1 - a) + h[k + w + 1] * a) * b;
+};
+/** The ground below bridge number k (in the order of DECKS), where the height map holds the road on top. */
+export const heightUnder = (k, x, z) => read(below[k], x, z);
+export function height(x, z) {
+  if (!H) return 0;
+  return read([H, X0, Z0, S, W, D], x, z);
 }
 export const slope = (x, z) => [
   (height(x + 1.5, z) - height(x - 1.5, z)) / 3,
@@ -82,7 +97,7 @@ export function rigid(root) {
   return root;
 }
 /** Meshes were bounded on the flat plan; allow for the hills when culling. */
-export function growBounds(scene, m = 7) {
+export function growBounds(scene, m = 13) {
   const seen = new Set();
   scene.traverse((o) => {
     if (o.isInstancedMesh) {

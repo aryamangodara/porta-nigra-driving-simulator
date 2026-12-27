@@ -1,8 +1,7 @@
-// Runs inside the game: drives the player's car from the Hauptmarkt to the Hauptbahnhof through the real streets.
+// Runs inside the game: drives the player's car from one place to another through the real streets.
 // Returns { length, left(), done() }; the car keeps going by itself through the driving assist.
-export async function route() {
+export async function route(from, to, speed = 15) {
   const g = window.__game,
-    [from, to] = [g.SPOTS.MARKET_SPAWN, g.SPOTS.STATION_SPAWN],
     CELL = 2,
     PRICE = { 1: 1, 2: 1.1, 3: 3 }, // road, cobbles, pavement; everything else is closed
     key = (i, j) => (i + 2000) * 4000 + j + 2000,
@@ -79,7 +78,7 @@ export async function route() {
       push([n + Math.hypot(i + a - gi, j + b - gj), n, i + a, j + b]);
     }
   }
-  if (!end) throw new Error('No way from the Hauptmarkt to the Hauptbahnhof');
+  if (!end) throw new Error('There is no way through the streets');
   const raw = [];
   for (let q = end; q; q = back.get(key(...q))) raw.unshift([q[0] * CELL, q[1] * CELL]);
   // without the corners of the grid
@@ -109,7 +108,7 @@ export async function route() {
       far = line[Math.min(line.length - 1, i + 3 + Math.round(Math.abs(v) * 0.3))],
       bend = Math.abs(turn(aim(Math.min(line.length - 1, i + 10)) - c.psi)),
       off = turn(Math.atan2(far[1] - c.z, far[0] - c.x) - c.psi),
-      want = Math.max(4, 15 - bend * 9);
+      want = Math.max(4, speed - bend * speed * 0.6);
     still = v < 0.8 ? still + dt : 0;
     if (still > 2.5) {
       // somebody parked there: set the car down a little further on

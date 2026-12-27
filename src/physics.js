@@ -1,5 +1,6 @@
 // Arcade rear-wheel-drive drift controller: planar rigid body, axle slip model with a drift state,
 // four ray-cast suspension struts, boost, and wall / pole collisions. SI units.
+import { Area } from './area.js';
 import { clamp, damp, lerp } from './util.js';
 import { defaults } from './tuning.js';
 
@@ -17,6 +18,7 @@ export const SURF = {
   4: S('grass', 1, 100, 0.7, 1, 0.02),
   5: S('asphalt', 0.95, 20, 0.1, 1, 0.001),
   6: S('gravel', 1, 42, 0.55, 1, 0.014),
+  7: S('grass', 0.5, 900, 0.2, 1, 0.01), // in the Mosel
 };
 
 export class Colliders {
@@ -84,7 +86,7 @@ export class Car {
       spec,
       surf,
       colliders,
-      bounds,
+      area: new Area(bounds),
       tune,
       m: 1380,
       I: 2100,
@@ -269,8 +271,8 @@ export class Car {
       wheelRpm = (au / R) * ratio * 9.549 * spinUp;
     this.shift = Math.max(0, this.shift - dt);
     if (!this.reverse && this.shift <= 0) {
-      const up = lerp(2500, 6100, this.thr ** 1.5),
-        dn = lerp(1150, 3000, this.thr ** 1.5);
+      const up = lerp(2200, 5200, this.thr ** 1.5),
+        dn = lerp(1100, 2550, this.thr ** 1.5);
       if (wheelRpm > up && this.gear < 6) {
         this.gear++;
         this.shift = 0.22;
@@ -407,13 +409,11 @@ export class Car {
       const [x, z] = this.circles()[i];
       this.colliders.query(x, z, R, (nx, nz, d) => this.impulse(x - nx * R, z - nz * R, nx, nz, d));
     }
-    const [x0, z0, x1, z1] = this.bounds,
-      m = 9;
+    const m = 9;
     for (const [x, z] of this.circles()) {
-      if (x < x0 + m) this.impulse(x, z, 1, 0, x0 + m - x);
-      if (x > x1 - m) this.impulse(x, z, -1, 0, x - x1 + m);
-      if (z < z0 + m) this.impulse(x, z, 0, 1, z0 + m - z);
-      if (z > z1 - m) this.impulse(x, z, 0, -1, z - z1 + m);
+      if (this.area.has(x, z, m)) continue;
+      const d = this.area.dist(x, z);
+      if (d < m) this.impulse(x, z, this.area.nx, this.area.nz, m - d);
     }
   }
 }

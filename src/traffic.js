@@ -1,8 +1,10 @@
 // AI traffic that follows the real one-way system, obeys the lights and queues behind you.
 import * as THREE from 'three';
+import { Area } from './area.js';
 import { rng, pick, clamp, angDiff, damp } from './util.js';
 import { Fleet, COLORS, SPECS } from './cars.js';
 
+const AWAY = 480; // cars further away than this come back into the streets around the player
 export class Traffic {
   constructor(scene, map, signals, n = 18, surf = () => 1) {
     this.surf = surf;
@@ -12,8 +14,8 @@ export class Traffic {
     this.edges = [];
     const sig = new Set(map.signals.map((s) => s.id)),
       dirs = new Map(map.signals.map((s) => [s.id, s.d]));
-    const [x0, z0, x1, z1] = map.bounds,
-      ok = (p) => p[0] > x0 + 12 && p[0] < x1 - 12 && p[1] > z0 + 12 && p[1] < z1 - 12;
+    const inner = new Area(map.bounds),
+      ok = (p) => inner.has(...p, 12);
     const add = (r, i, j) => {
       const a = r.p[i],
         b = r.p[j];
@@ -83,14 +85,30 @@ export class Traffic {
     this.time = 0;
     this.cars.forEach((c) => this.spawn(c, { x: 0, z: 0 }, 35));
   }
+  /** Frees the road around the player and ahead of them, so that a drive never begins in a queue. */
+  clear(player, ahead = 60) {
+    const [fx, fz] = [Math.cos(player.psi), Math.sin(player.psi)];
+    for (const c of this.cars) {
+      const x = c.x - player.x,
+        z = c.z - player.z,
+        along = x * fx + z * fz;
+      if (along > -12 && along < ahead && Math.abs(z * fx - x * fz) < 6) this.spawn(c, player);
+    }
+  }
   spawn(c, player, min = 130) {
-    for (let k = 0; k < 60; k++) {
+    for (let k = 0; k < 160; k++) {
       const e = pick(this.r, this.edges);
       if (e.L < 6 || (e.v < 10 && this.r() < 0.5)) continue;
       const x = (e.a[0] + e.b[0]) / 2,
-        z = (e.a[1] + e.b[1]) / 2;
+        z = (e.a[1] + e.b[1]) / 2,
+        d = Math.hypot(x - player.x, z - player.z);
       if (
-        Math.hypot(x - player.x, z - player.z) < min ||
+        d < min ||
+        d > AWAY - 60 ||
+        // nobody appears out of thin air on the open road ahead
+        (k < 100 &&
+          d < 280 &&
+          (x - player.x) * Math.cos(player.psi ?? 0) + (z - player.z) * Math.sin(player.psi ?? 0) > d * 0.7) ||
         this.cars.some((o) => o !== c && Math.hypot(o.x - x, o.z - z) < 14)
       )
         continue;
@@ -149,7 +167,7 @@ export class Traffic {
     const all = this.cars;
     for (const c of all) {
       while (c.edge && c.path.length < 14) this.node(c, c.edge);
-      if (!c.path.length) {
+      if (!c.path.length || Math.hypot(c.x - player.x, c.z - player.z) > AWAY) {
         this.spawn(c, player);
         continue;
       }

@@ -1,19 +1,13 @@
 // Street-level detail from OpenStreetMap: shop signs, walls, fences, hedges, benches, shelters, lane arrows.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Soup, rng, area, inside } from './util.js';
+import { Soup, rng, inside } from './util.js';
+import { placeSigns, seg } from './signs.js';
 import { KERB } from './city.js';
 import { rigid, height } from './terrain.js';
 
 const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z),
   std = (o) => new THREE.MeshStandardMaterial(o);
-const seg = (x, z, a, b) => {
-  const dx = b[0] - a[0],
-    dz = b[1] - a[1],
-    L2 = dx * dx + dz * dz || 1,
-    t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / L2));
-  return [Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z), t * Math.sqrt(L2), Math.sqrt(L2)];
-};
 
 /** A yellow German post box: rounded edges, sloping lid with an overhang above the slot. */
 function postBox() {
@@ -60,17 +54,13 @@ export function buildDetails(scene, map, T, surf) {
     return m;
   };
 
-  // ------------------------------------------------------------ real shop names on the nearest street wall
-  const CW = 512,
-    CH = 64,
-    COLS = 8,
-    ROWS = 48,
-    cv = Object.assign(document.createElement('canvas'), { width: CW * COLS, height: CH * ROWS }),
-    x = cv.getContext('2d'),
+  // ------------------------------------------------------------ real shop names on their own street fronts
+  const CH = 64,
+    LONG = 512, // longest sign in the atlas; longer names are set narrower
+    M = 86, // pixels per metre
     signs = new Soup(),
     back = new Soup(),
-    used = new Map();
-  let cell = 0;
+    ruler = document.createElement('canvas').getContext('2d');
   const STYLE = [
       ['#8d1f22', '#fff6e6'],
       ['#1c3a5e', '#fff'],
@@ -88,66 +78,46 @@ export function buildDetails(scene, map, T, surf) {
       '600 38px "Avenir Next", Arial',
       '700 36px "Trebuchet MS", Arial',
     ];
-  const edges = [];
-  map.buildings.forEach((b, bi) => {
-    if (b.mn || b.own) return;
-    const p = area(b.p) < 0 ? [...b.p].reverse() : b.p;
-    p.forEach((a, i) => edges.push([a, p[(i + 1) % p.length], bi, b]));
-  });
-  for (const { p, n } of map.pois) {
-    if (cell >= COLS * ROWS) break;
-    let best = [13];
-    for (const e of edges) {
-      if (Math.abs(e[0][0] - p[0]) > 60 || Math.abs(e[0][1] - p[1]) > 60) continue;
-      const [d, s, L] = seg(p[0], p[1], e[0], e[1]);
-      if (L < 3.2 || d > best[0]) continue;
-      const nx = (e[1][1] - e[0][1]) / L,
-        nz = -(e[1][0] - e[0][0]) / L,
-        mx = e[0][0] + ((e[1][0] - e[0][0]) * s) / L,
-        mz = e[0][1] + ((e[1][1] - e[0][1]) * s) / L,
-        q = surf(mx + nx * 1.5, mz + nz * 1.5);
-      if (q !== 2 && q !== 3 && q !== 1) continue;
-      best = [d, e, s, L, nx, nz];
+  const font = new Map(),
+    size = (n) => {
+      if (!font.has(n)) font.set(n, FONT[Math.floor(r() * 4)]);
+      ruler.font = font.get(n);
+      return Math.min(LONG - 24, ruler.measureText(n).width);
+    },
+    shops = placeSigns(map.buildings, map.pois, surf, (n) => (size(n) + 34) / M);
+  // the signs lie in rows on one picture, each only as wide as its name
+  let px = 0,
+    py = 0;
+  for (const q of shops.signs) {
+    q.pw = Math.ceil(q.w * M);
+    if (px + q.pw + 4 > 4096) {
+      px = 0;
+      py += CH;
     }
-    if (!best[1]) continue;
-    const [, e, s0, L, nx, nz] = best;
-    x.font = FONT[Math.floor(r() * 4)];
-    const tw = Math.min(CW - 24, x.measureText(n).width),
-      w = Math.min(L - 0.5, (tw + 34) / 86),
-      dx = (e[1][0] - e[0][0]) / L,
-      dz = (e[1][1] - e[0][1]) / L,
-      key = e[2] + ':' + e[0],
-      list = used.get(key) ?? used.set(key, []).get(key);
-    let s = Math.min(L - w / 2 - 0.2, Math.max(w / 2 + 0.2, s0)),
-      ok = false;
-    for (const o of [0, 3, -3, 6, -6, 9, -9]) {
-      const k = s + o;
-      if (k - w / 2 < 0.1 || k + w / 2 > L - 0.1 || list.some(([c, h]) => Math.abs(c - k) < (h + w) / 2 + 0.25))
-        continue;
-      s = k;
-      ok = true;
-      break;
-    }
-    if (!ok) continue;
-    list.push([s, w]);
-    const [bg, fg] = STYLE[Math.floor(r() * STYLE.length)],
-      cx = (cell % COLS) * CW,
-      cy = Math.floor(cell / COLS) * CH;
-    cell++;
+    [q.cx, q.cy] = [px, py];
+    px += q.pw + 4;
+  }
+  const cv = Object.assign(document.createElement('canvas'), { width: 4096, height: Math.max(CH, py + CH) }),
+    x = cv.getContext('2d');
+  for (const { n, b, a, c, s, w, L, nx, nz, row, cx, cy, pw } of shops.signs) {
+    const dx = (c[0] - a[0]) / L,
+      dz = (c[1] - a[1]) / L;
+    size(n);
+    x.font = font.get(n);
+    const [bg, fg] = STYLE[Math.floor(r() * STYLE.length)];
     x.fillStyle = bg;
-    x.fillRect(cx, cy, CW, CH);
+    x.fillRect(cx, cy, pw + 4, CH);
     x.fillStyle = fg;
     x.textAlign = 'center';
     x.textBaseline = 'middle';
-    x.fillText(n, cx + CW / 2, cy + CH / 2 + 2, CW - 24);
-    const y = (e[3].gy ?? 0) + (e[3].s ? 3.46 : 2.95),
+    x.fillText(n, cx + pw / 2, cy + CH / 2 + 2, pw - 14);
+    const y = (b.gy ?? 0) + (b.s ? 3.46 : 2.95) + row * 0.66,
       h = 0.29,
       D = 0.17,
-      P = (k, yy, d) => [e[0][0] + dx * (s + k) + nx * d, yy, e[0][1] + dz * (s + k) + nz * d],
+      P = (k, yy, d) => [a[0] + dx * (s + k) + nx * d, yy, a[1] + dz * (s + k) + nz * d],
       N = [nx, 0, nz],
-      hw = Math.min(CW / 2, w * 43),
-      u0 = (cx + CW / 2 - hw) / cv.width,
-      u1 = (cx + CW / 2 + hw) / cv.width,
+      u0 = (cx + 1) / cv.width,
+      u1 = (cx + pw - 1) / cv.width,
       v0 = 1 - (cy + CH - 5) / cv.height,
       v1 = 1 - (cy + 5) / cv.height,
       q = [
@@ -300,7 +270,10 @@ export function buildDetails(scene, map, T, surf) {
         }
       }
     }
-  // railway fence; the station building closes the gap itself
+  // railway fence; the station building closes the gap itself. It never crosses a track, and lets people through to
+  // the stairs and lifts of Trier West
+  const track = (x, z) => map.rails.some((p) => p.some((q, i) => i && seg(x, z, p[i - 1], q)[0] < 1.9)),
+    entrance = (x, z) => x < -1440 && z > 857 && z < 884;
   for (const ring of map.railFence)
     for (let i = 0; i < ring.length; i += 2) {
       const a = [ring[i], ring[i + 1]],
@@ -308,6 +281,8 @@ export function buildDetails(scene, map, T, surf) {
         b = [ring[j], ring[j + 1]];
       if (
         Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.3 &&
+        ![0.1, 0.3, 0.5, 0.7, 0.9].some((t) => track(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)) &&
+        !entrance((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) &&
         Math.min(
           ...map.station.map(
             (p, k) => seg((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, p, map.station[(k + 1) % map.station.length])[0],
@@ -489,6 +464,65 @@ export function buildDetails(scene, map, T, surf) {
   hx.fillText('H', 64, 69);
   const ht = new THREE.CanvasTexture(hc);
   ht.colorSpace = THREE.SRGBColorSpace;
+  // name plates of the stops: every name once in the picture, in one or two lines
+  const stops = kind.stop ?? [],
+    title = (n) => (n ?? '').replace(/^Trier[ ,-]+(?!Hbf)/, '') || 'Trier',
+    names = [...new Set(stops.map((q) => title(q[4])))],
+    PW = 384,
+    PH = 128,
+    pc = Object.assign(document.createElement('canvas'), { width: PW, height: PH * Math.max(1, names.length) }),
+    c2 = pc.getContext('2d'),
+    plates = new Soup();
+  names.forEach((n, i) => {
+    c2.fillStyle = '#f4f3ee';
+    c2.fillRect(0, i * PH, PW, PH);
+    c2.fillStyle = '#0b7a3b';
+    c2.fillRect(0, i * PH, PW, 10);
+    c2.fillStyle = '#1b1d1c';
+    c2.textAlign = 'center';
+    c2.textBaseline = 'middle';
+    c2.font = '700 44px Arial, sans-serif';
+    let lines = [n];
+    if (c2.measureText(n).width > PW - 24) {
+      // break where both lines come out most alike
+      const cuts = [...n.matchAll(/[/ -]+/g)].map((m) => m.index + m[0].length);
+      if (cuts.length) {
+        const k = cuts.sort((p, q) => Math.abs(p - n.length / 2) - Math.abs(q - n.length / 2))[0];
+        lines = [n.slice(0, k).trim(), n.slice(k).trim()];
+      }
+    }
+    lines.forEach((t, j) => c2.fillText(t, PW / 2, i * PH + 71 + (j - (lines.length - 1) / 2) * 48, PW - 20));
+  });
+  const nt = new THREE.CanvasTexture(pc);
+  nt.colorSpace = THREE.SRGBColorSpace;
+  nt.anisotropy = 8;
+  for (const [sx, sz, a, y, n] of stops) {
+    const i = names.indexOf(title(n)),
+      [dx, dz] = [Math.sin(a), Math.cos(a)], // across the street, as the round sign
+      v0 = 1 - (i + 1) / names.length,
+      v1 = 1 - i / names.length;
+    for (const k of [1, -1]) {
+      const P = (q, h) => [sx + dx * q * k + dz * 0.045 * k, y + h, sz + dz * q * k - dx * 0.045 * k];
+      plates.quad(
+        P(0.42, 2.1),
+        P(-0.42, 2.1),
+        P(-0.42, 2.38),
+        P(0.42, 2.38),
+        [
+          [0, v0],
+          [1, v0],
+          [1, v1],
+          [0, v1],
+        ],
+        [1, 1, 1],
+        [0, 0],
+        [dz * k, 0, -dx * k],
+      );
+    }
+  }
+  const pm = std({ map: nt, emissiveMap: nt, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.5 });
+  night.push((n) => (pm.emissiveIntensity = n * 0.22));
+  add(plates.build(THREE), pm, false);
   put(
     [
       [cyl(0.035, 0.035, 2.9, 0, 1.45, 0), steel],
@@ -499,7 +533,10 @@ export function buildDetails(scene, map, T, surf) {
         ]),
         std({ map: ht, roughness: 0.4 }),
       ],
-      [box(0.04, 0.5, 0.36, 0, 1.6, 0.2), std({ color: 0xe8e8e4, roughness: 0.5 })],
+      [
+        mergeGeometries([box(0.04, 0.5, 0.36, 0, 1.6, 0.2), box(0.05, 0.3, 0.86, 0, 2.24, 0)]),
+        std({ color: 0xe8e8e4, roughness: 0.5 }),
+      ],
     ],
     kind.stop ?? [],
   );
@@ -579,5 +616,5 @@ export function buildDetails(scene, map, T, surf) {
     }),
     false,
   );
-  return { colliders, poles, bollards: kind.bollard ?? [], signs: cell, setNight: (n) => night.forEach((g) => g(n)) };
+  return { colliders, poles, bollards: kind.bollard ?? [], signs: shops, setNight: (n) => night.forEach((g) => g(n)) };
 }

@@ -5,7 +5,9 @@ import { carGeometry, shellMaterial, MATS, SPECS } from './cars.js';
 import { body, material, settle, standing } from './people.js';
 import { height } from './terrain.js';
 import { KERB } from './city.js';
-import { rng } from './util.js';
+import { Area, shrink } from './area.js';
+import { DECKS, UNDER, deckFrame } from './places.js';
+import { angDiff, inside, rng } from './util.js';
 const TILE = 120;
 const canvas = (w, h, f) => {
   const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -17,11 +19,13 @@ const canvas = (w, h, f) => {
 };
 
 export function buildBorder(scene, map, surf, solid) {
-  const [x0, z0, x1, z1] = map.bounds,
-    IN = 8.05,
+  const IN = 8.05,
+    play = new Area(map.bounds),
+    ring = shrink(play.p, IN), // the barriers stand a little inside the outline
     r = rng(5),
     o = new THREE.Object3D(),
     blocks = [],
+    colliders = [],
     fence = [],
     tiles = new Map();
   const M = (x, y, z, a = 0) => {
@@ -31,7 +35,7 @@ export function buildBorder(scene, map, surf, solid) {
     return o.matrix.clone();
   };
   // every road leaving the area: centre, width, outward heading
-  const inn = (p) => p[0] > x0 + IN && p[0] < x1 - IN && p[1] > z0 + IN && p[1] < z1 - IN;
+  const inn = (p) => play.has(...p, IN);
   for (const q of map.roads) {
     if (!q.nd || (q.k === 'service' && q.w < 3.4)) continue;
     for (let i = 1; i < q.p.length; i++) {
@@ -52,24 +56,21 @@ export function buildBorder(scene, map, surf, solid) {
         near.w = Math.max(near.w, q.w + 3);
         continue;
       }
-      const e = [
-        [x - x0, Math.PI],
-        [x1 - x, 0],
-        [z - z0, -Math.PI / 2],
-        [z1 - z, Math.PI / 2],
-      ].sort((p, s) => p[0] - s[0])[0];
-      blocks.push({ x, z, w: q.w, out: e[1], big: q.k.startsWith('secondary') || q.w > 6 });
+      play.dist(x, z);
+      const line = Math.atan2(play.nz, play.nx) + Math.PI,
+        road = Math.atan2(b[1] - a[1], b[0] - a[0]),
+        // the block stands across the road, however the outline cuts it
+        out = Math.abs(angDiff(road, line)) < 1 ? road : line;
+      blocks.push({ x, z, w: q.w, out, big: q.k.startsWith('secondary') || q.w > 6 });
     }
   }
   // streets for pedestrians and squares are open too: look for every remaining gap between the houses
   const OPEN = 3.4;
-  for (const [ax, az, bx, bz, out] of [
-    [x0 + IN, z0 + IN, x1 - IN, z0 + IN, -Math.PI / 2],
-    [x1 - IN, z0 + IN, x1 - IN, z1 - IN, 0],
-    [x0 + IN, z1 - IN, x1 - IN, z1 - IN, Math.PI / 2],
-    [x0 + IN, z0 + IN, x0 + IN, z1 - IN, Math.PI],
-  ]) {
-    const L = Math.hypot(bx - ax, bz - az),
+  for (let e = 0; e < ring.length; e++) {
+    const [ax, az] = ring[e],
+      [bx, bz] = ring[(e + 1) % ring.length],
+      L = Math.hypot(bx - ax, bz - az),
+      out = Math.atan2(bz - az, bx - ax) - Math.PI / 2,
       at = (t) => [ax + ((bx - ax) * t) / L, az + ((bz - az) * t) / L],
       passable = (t) => {
         const [x, z] = at(t);
@@ -96,6 +97,7 @@ export function buildBorder(scene, map, surf, solid) {
     }
   }
   // crowd-control barriers close every other gap in the ring
+  const rails = map.ground.ballast.map(([p]) => p.reduce((a, v, i) => (i % 2 ? a.at(-1).push(v) : a.push([v]), a), []));
   const side = (ax, az, bx, bz) => {
     const L = Math.hypot(bx - ax, bz - az),
       n = Math.floor(L / 2.3),
@@ -104,14 +106,22 @@ export function buildBorder(scene, map, surf, solid) {
       const t = (i + 0.5) / n,
         x = ax + (bx - ax) * t,
         z = az + (bz - az) * t;
-      if (surf(x, z) === 5) continue;
+      if ([0, 5, 7].includes(surf(x, z)) || rails.some((p) => inside(p, x, z))) continue;
       fence.push([x, z, a + (r() - 0.5) * 0.05]);
     }
   };
-  side(x0 + IN, z0 + IN, x1 - IN, z0 + IN);
-  side(x1 - IN, z0 + IN, x1 - IN, z1 - IN);
-  side(x1 - IN, z1 - IN, x0 + IN, z1 - IN);
-  side(x0 + IN, z1 - IN, x0 + IN, z0 + IN);
+  ring.forEach((a, i) => side(...a, ...ring[(i + 1) % ring.length]));
+  // the towpath and the meadows below the Römerbrücke are closed as well, from the wall to the water
+  const under = deckFrame(DECKS.roman);
+  for (const t of [-DECKS.roman.w / 2 - UNDER - 1, DECKS.roman.w / 2 + UNDER + 1])
+    for (const [from, to] of [
+      [-6, 34],
+      [under.len - 26, under.len + 4],
+    ]) {
+      const line = [...under.to(from, t), ...under.to(to, t)];
+      side(...line);
+      colliders.push(line);
+    }
   const F = new Parts();
   for (const y of [0.22, 1.08]) F.rod([-1.1, y, 0], [1.1, y, 0], 0.022, '#c4c8ca');
   for (const s of [-1.1, 1.1])
@@ -292,6 +302,7 @@ export function buildBorder(scene, map, surf, solid) {
   let near = null;
   return {
     blocks,
+    colliders,
     update(t, x, z, night) {
       for (const m of meshes) {
         const q = m.boundingSphere,
@@ -321,7 +332,7 @@ export function buildBorder(scene, map, surf, solid) {
       if (near) lamp.position.set(near[0], height(...near) + 2.2, near[1]);
     },
     /** Behind the barriers there are only police: nobody else walks, sits or appears there. */
-    closed: (x, z) => x < x0 + IN + 0.8 || x > x1 - IN - 0.8 || z < z0 + IN + 0.8 || z > z1 - IN - 0.8,
+    closed: (x, z) => !play.has(x, z, IN + 0.8),
     cars,
     dist: (x, z) => blocks.reduce((m, b) => Math.min(m, Math.hypot(b.x - x, b.z - z)), 1e9),
   };

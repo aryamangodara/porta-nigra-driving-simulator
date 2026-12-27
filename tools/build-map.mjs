@@ -3,17 +3,68 @@
 // Units: metres. Origin: Porta Nigra. +x east, +z south. Data (c) OpenStreetMap contributors, ODbL.
 import fs from 'node:fs';
 import C from 'clipper-lib';
+import { DECKS, UNDER, deckBox } from '../src/places.js';
+import { Area } from '../src/area.js';
+import { inside } from '../src/util.js';
 
 const LAT0 = 49.759657,
   LON0 = 6.644012;
 const KX = 111320 * Math.cos((LAT0 * Math.PI) / 180),
   KZ = 111200;
-const PLAY = [-275, -125, 665, 460]; // drivable area: Hauptmarkt, Porta Nigra, Hauptbahnhof
-const BOUNDS = [-350, -200, 740, 530]; // modelled area: a strip of scenery beyond the barriers
+// drivable area: Porta Nigra, Hauptbahnhof and Hauptmarkt, then the Kornmarkt, the Römerbrücke and the Westbahnhof
+const PLAY = [
+  [-275, -125],
+  [665, -125],
+  [665, 460],
+  [-275, 460],
+  [-283, 540],
+  [-335, 588],
+  [-425, 594],
+  [-486, 640],
+  [-520, 700],
+  [-640, 800],
+  [-740, 862],
+  [-1000, 912],
+  [-1060, 950],
+  [-1330, 975],
+  [-1545, 985],
+  [-1545, 738],
+  [-1440, 700],
+  [-1330, 690],
+  [-1200, 588],
+  [-1095, 588],
+  [-1062, 745],
+  [-1000, 768],
+  [-880, 742],
+  [-790, 700],
+  [-705, 640],
+  [-625, 560],
+  [-545, 510],
+  [-480, 455],
+  [-405, 375],
+  [-275, 292],
+];
+// modelled area: a strip of scenery beyond the barriers, and the banks of the Mosel as far as one sees them from the bridge
+const OLD = [-350, -200, 740, 530],
+  BANKS = [
+    [-1470, 330],
+    [-1030, 330],
+    [-1030, 1105],
+    [-1500, 1105],
+  ],
+  BOUNDS = [-1622, -200, 740, 1106];
+const RIVER = [-2700, -1500, -300, 2900]; // the water itself, up to the next bends
 const STATION = 26543353;
-const OWN = new Set([50284360, 50284368, 106551592]); // Dom, Liebfrauenkirche, St. Gangolf: outlines kept, modelled by hand
+// Dom, Liebfrauenkirche, St. Gangolf, the old Westbahnhof and both river cranes: outlines kept, modelled by hand
+const OWN = new Set([50284360, 50284368, 106551592, 48459313, 128045670, 128045671]);
+// lifts, stairs, shelters and footbridge of the new station Trier West: modelled by hand
+const PLATFORM_PARTS = (id) => id >= 1484049090 && id <= 1484049104;
 const FOOD = new Set(['restaurant', 'cafe', 'fast_food', 'bar', 'pub', 'ice_cream']),
-  SHOPS = new Set([...FOOD, 'bank', 'pharmacy', 'cinema']);
+  SHOPS = new Set([
+    ...FOOD,
+    ...['bank', 'pharmacy', 'cinema', 'nightclub', 'post_office', 'casino', 'biergarten', 'hookah_lounge'],
+    ...['driving_school', 'theatre', 'library'],
+  ]);
 const S = 100;
 const r2 = (v) => Math.round(v * 100) / 100;
 const pt = (p) => [r2((p.lon - LON0) * KX), r2(-(p.lat - LAT0) * KZ)];
@@ -21,10 +72,13 @@ const num = (v) => {
   const n = parseFloat(String(v ?? '').replace(',', '.'));
   return Number.isFinite(n) ? n : undefined;
 };
-const inB = ([x, z], m = 0) => x > BOUNDS[0] - m && x < BOUNDS[2] + m && z > BOUNDS[1] - m && z < BOUNDS[3] + m;
 
 const els = JSON.parse(fs.readFileSync(process.argv[2])).elements;
 const DRIVE = {
+  primary: 1,
+  primary_link: 1,
+  tertiary: 1,
+  tertiary_link: 1,
   secondary: 1,
   secondary_link: 1,
   residential: 1,
@@ -62,8 +116,55 @@ const emit = (ps) =>
   C.JS.PolyTreeToExPolygons(bool(ctUnion, clean(ps)))
     .filter((e) => Math.abs(C.Clipper.Area(e.outer)) > 0.3 * S * S)
     .map((e) => [e.outer, ...e.holes].map((r) => r.flatMap((q) => [q.X / S, q.Y / S])));
+const platforms = () => [...out.platforms, ...out.west.platforms].map((q) => ccw(toC(q.p)));
 const ccw = (p) => (C.Clipper.Orientation(p) ? p : [...p].reverse());
 
+const box = ([x0, z0, x1, z1]) => [
+    [x0, z0],
+    [x1, z0],
+    [x1, z1],
+    [x0, z1],
+  ],
+  play = new Area(PLAY),
+  // the outline of everything that is modelled
+  MODEL = clean(union([...offset([ccw(toC(PLAY))], 75), ccw(toC(box(OLD))), ccw(toC(BANKS))])),
+  model = new Area(
+    MODEL.sort((a, b) => Math.abs(C.Clipper.Area(b)) - Math.abs(C.Clipper.Area(a)))[0].map((q) => [q.X / S, q.Y / S]),
+  ),
+  inB = ([x, z], m = 0) => model.has(x, z, -m);
+// bridges: the ground beside and below them is drawn by the bridges themselves
+const decks = Object.values(DECKS).map((d) => ({ top: deckBox(d), room: deckBox(d, UNDER) })),
+  ROOM = decks.map((d) => ccw(toC(d.room))),
+  under = (x, z) => decks.some((d) => inside(d.room, x, z));
+/** The parts of a way that do not run below a bridge; new end points get ids of their own. */
+let extra = -1;
+const cutWay = (p, nd) => {
+  const parts = [];
+  let cur = null;
+  for (let i = 1; i < p.length; i++) {
+    const [a, b] = [p[i - 1], p[i]],
+      n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])) || 1;
+    for (let k = i > 1 ? 1 : 0; k <= n; k++) {
+      const q = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n],
+        id = k === 0 ? nd[i - 1] : k === n ? nd[i] : 0,
+        out = !under(...q);
+      if (out && !cur) parts.push((cur = { p: [q.map(r2)], nd: [id || extra--] }));
+      else if (out && id) {
+        cur.p.push(q);
+        cur.nd.push(id);
+      } else if (out) cur.last = q;
+      else if (cur) {
+        if (cur.last) {
+          cur.p.push(cur.last.map(r2));
+          cur.nd.push(extra--);
+        }
+        cur = null;
+      }
+      if (cur && id) cur.last = null;
+    }
+  }
+  return parts.filter((q) => q.p.length > 1);
+};
 const joinRings = (ways) => {
   const rings = [];
   ways = ways.map((w) => [...w]);
@@ -95,6 +196,7 @@ const out = {
   extent: BOUNDS,
   rails: [],
   platforms: [],
+  west: { rails: [], platforms: [] },
   pois: [],
   furniture: [],
   barriers: [],
@@ -122,7 +224,27 @@ const MARKET = [
   [-168, 275],
   [-184, 276],
 ];
+// the Mosel, without the little holes that the piers leave in it
+const river = (() => {
+    const o = [],
+      i = [];
+    for (const e of els)
+      if (e.type === 'relation' && e.tags?.water === 'river') {
+        const m = e.members.filter((x) => x.geometry?.length > 1);
+        o.push(...joinRings(m.filter((x) => x.role !== 'inner').map((x) => x.geometry.map(pt))));
+        i.push(...joinRings(m.filter((x) => x.role === 'inner').map((x) => x.geometry.map(pt))));
+      }
+    const big = (p) => Math.abs(C.Clipper.Area(toC(p))) > 900 * S * S,
+      water = diff(
+        union(o.filter(big).map((p) => ccw(toC(p)))),
+        i.filter(big).map((p) => ccw(toC(p))),
+      );
+    return paths(bool(ctIntersection, water, [toC(box(RIVER))]));
+  })(),
+  wetRings = river.map((p) => p.map((q) => [q.X / S, q.Y / S])),
+  wet = (x, z) => wetRings.filter((p) => inside(p, x, z)).length % 2 === 1;
 const nodes = [],
+  gravel = [],
   ballast = [],
   railWays = [],
   ped = [],
@@ -140,7 +262,9 @@ for (const e of els) {
     const p = e.geometry.map(pt);
     if (!p.some((q) => inB(q, 30)) || t.tunnel) continue;
     railWays.push({ p, nd: e.nodes });
-    out.rails.push(p);
+    const parts = cutWay(p, e.nodes);
+    out.rails.push(...parts.map((q) => q.p));
+    if (parts.length !== 1 || parts[0].p.length !== p.length) out.west.rails.push(p); // runs below the flyover
     ballast.push(...offset([toC(p)], 2.1, true));
     continue;
   }
@@ -149,13 +273,14 @@ for (const e of els) {
       e.type === 'way'
         ? [e.geometry.map(pt)]
         : joinRings(e.members.filter((x) => x.geometry && x.role !== 'inner').map((x) => x.geometry.map(pt)));
-    for (const p of rs) out.platforms.push({ p, ref: t.ref });
+    for (const p of rs) (p[0][0] < -900 ? out.west : out).platforms.push({ p, ref: t.ref });
     continue;
   }
   if (t.barrier && e.type === 'way' && !t.building && !t.highway) {
-    const k = { hedge: 'hedge', fence: 'fence', wall: 'wall' }[t.barrier],
+    const k = { hedge: 'hedge', fence: 'fence', wall: 'wall', retaining_wall: 'wall' }[t.barrier],
       p = e.geometry.map(pt);
-    if (k && p.every((q) => inB(q))) out.barriers.push({ k, p, h: num(t.height) });
+    if (k && p.every((q) => inB(q)))
+      out.barriers.push({ k, p, h: t.barrier === 'retaining_wall' ? 0.95 : num(t.height) });
     continue;
   }
   if (t.building) {
@@ -163,7 +288,7 @@ for (const e of els) {
       out.station = e.geometry.map(pt).slice(0, -1);
       continue;
     } // hand-modelled too
-    if (e.id === 1739171) continue; // Porta Nigra itself is hand-modelled
+    if (e.id === 1739171 || PLATFORM_PARTS(e.id)) continue; // the Porta Nigra itself is hand-modelled
     let outers,
       holes = [];
     if (e.type === 'way') outers = [e.geometry.map(pt).slice(0, -1)];
@@ -184,7 +309,9 @@ for (const e of els) {
       }
       const b = { p, k: t.building };
       if (OWN.has(e.id)) b.own = 1;
-      if (!i && t.name && t.name.length < 32 && (t.shop || SHOPS.has(t.amenity) || t.tourism === 'hotel'))
+      if (!play.has(mx, mz, -62)) b.far = 1; // only seen from a distance
+      if (!b.own && river.length && wet(mx, mz)) return;
+      if (!i && t.name && t.name.length < 70 && (t.shop || SHOPS.has(t.amenity) || t.tourism === 'hotel'))
         out.pois.push({ p: [r2(mx), r2(mz)], n: t.name, b: 1, ...(FOOD.has(t.amenity) && { f: 1 }) });
       const put = (k, v) => {
         if (v !== undefined && v !== 0) b[k] = v;
@@ -209,11 +336,12 @@ for (const e of els) {
   } else if (t.highway && e.type === 'way') {
     const p = e.geometry.map(pt);
     if (!p.some((q) => inB(q, 30))) continue;
+    const parts = t.bridge ? [{ p, nd: e.nodes }] : cutWay(p, e.nodes);
     if (DRIVE[t.highway]) {
       if (t.tunnel === 'yes' || num(t.layer) < 0 || t.area === 'yes' || t.indoor) continue;
       const lanes = num(t.lanes),
         one = t.oneway === 'yes';
-      const main = t.highway.startsWith('secondary');
+      const main = /^(primary|secondary|tertiary)/.test(t.highway) || t.name === 'Römerbrücke';
       const w =
         num(t.width) ??
         (main
@@ -227,61 +355,153 @@ for (const e of els) {
                 : one
                   ? 5.2
                   : 6.6);
-      const r = { p, k: t.highway, w: r2(Math.max(3, w)), nd: e.nodes };
-      if (one) r.o = 1;
-      if (lanes) r.l = lanes;
-      if (t.name) r.n = t.name;
-      if (t['turn:lanes'] && one) r.tl = t['turn:lanes'];
-      if (/designated/.test(t['psv:lanes'] ?? '')) r.bus = t['psv:lanes'].split('|').map((x) => +(x === 'designated'));
-      if (/sett|cobble/.test(t.surface ?? '')) r.sett = 1;
-      if (/gravel|ground/.test(t.surface ?? '') || t.access === 'no') r.minor = 1;
-      out.roads.push(r);
-      carriage.push(offset([toC(p)], w / 2, true));
+      for (const q of parts) {
+        const r = { p: q.p, k: main ? 'secondary' : t.highway, w: r2(Math.max(3, w)), nd: q.nd };
+        if (one) r.o = 1;
+        if (lanes) r.l = lanes;
+        if (t.name) r.n = t.name;
+        if (t['turn:lanes'] && one) r.tl = t['turn:lanes'];
+        if (/designated/.test(t['psv:lanes'] ?? ''))
+          r.bus = t['psv:lanes'].split('|').map((x) => +(x === 'designated'));
+        if (/sett|cobble/.test(t.surface ?? '')) r.sett = 1;
+        if (/gravel|ground/.test(t.surface ?? '') || t.access === 'no') r.minor = 1;
+        out.roads.push(r);
+      }
+      const strip = offset([toC(p)], w / 2, true);
+      carriage.push(t.bridge ? strip : diff(strip, ROOM));
     } else if (PED.has(t.highway)) {
       if (t.tunnel || num(t.layer) < 0) continue;
       const closed = t.area === 'yes' || (t.highway === 'pedestrian' && e.nodes[0] === e.nodes.at(-1) && p.length > 5);
       if (closed) ped.push(ccw(toC(p)));
       else
-        (t.highway === 'pedestrian' ? ped : foot).push(...offset([toC(p)], t.highway === 'pedestrian' ? 3 : 1.2, true));
+        for (const q of parts)
+          (t.highway === 'pedestrian' ? ped : foot).push(
+            ...offset([toC(q.p)], t.highway === 'pedestrian' ? 3 : 1.2, true),
+          );
       if (t.name && t.highway === 'pedestrian') out.roads.push({ p, k: 'ped', n: t.name });
     }
-  } else if (e.type === 'way') (t.place === 'square' ? ped : grass).push(ccw(toC(e.geometry.map(pt))));
+  } else if (t.place === 'square') {
+    for (const p of e.type === 'way'
+      ? [e.geometry.map(pt)]
+      : joinRings(e.members.filter((x) => x.geometry && x.role !== 'inner').map((x) => x.geometry.map(pt))))
+      if (p.some((q) => inB(q))) ped.push(ccw(toC(p)));
+  } else if (e.type === 'way' && !t.waterway && !t.man_made && !t.public_transport && !t.railway) {
+    const p = e.geometry.map(pt);
+    if (!p.some((q) => inB(q))) continue;
+    if (t.leisure === 'park' && inside(p, -395.6, 501.2))
+      gravel.push(ccw(toC(p))); // under the trees of the Kornmarkt
+    else if (t.landuse !== 'railway') grass.push(ccw(toC(p)));
+  }
 }
 
 ped.push(ccw(toC(MARKET)));
 // ---- partition the ground so that no two surfaces overlap
-const rect = [
-  [
-    [BOUNDS[0], BOUNDS[1]],
-    [BOUNDS[2], BOUNDS[1]],
-    [BOUNDS[2], BOUNDS[3]],
-    [BOUNDS[0], BOUNDS[3]],
-  ],
-].map(toC);
+const rect = MODEL,
+  within = (a) => paths(bool(ctIntersection, union(a), rect)),
+  TOPS = decks.map((d) => ccw(toC(d.top)));
 let road = union(carriage.flat());
 road = offset(offset(road, 2.2), -2.2); // closing => rounded kerb corners
-road = clean(paths(bool(ctIntersection, road, rect)));
-const pedU = diff(paths(bool(ctIntersection, union(ped), rect)), road);
-const ballU = diff(diff(paths(bool(ctIntersection, union(ballast), rect)), road), pedU);
-const footU = diff(diff(diff(paths(bool(ctIntersection, union(foot), rect)), road), pedU), ballU);
-const grassU = diff(diff(diff(diff(paths(bool(ctIntersection, union(grass), rect)), road), pedU), footU), ballU);
-const taken = union([...road, ...ballU, ...pedU, ...footU, ...grassU]);
-const walk = diff(paths(bool(ctIntersection, offset(road, 2.8), rect)), taken);
-const rest = diff(rect, union([...taken, ...walk]));
+road = clean(within(road));
+// beside and below a bridge nothing of this is drawn; on it there are only road and pavement
+const aside = diff(ROOM, TOPS);
+road = diff(road, aside);
+const closed = union([...road, ...river, ...ROOM]);
+const pedU = diff(within(ped), [...closed, ...gravel]); // the sandy square around the Georgsbrunnen stays sandy
+const ballU = diff(diff(within(ballast), closed), pedU);
+const footU = diff(diff(diff(within(foot), closed), pedU), ballU);
+const gravelU = diff(diff(diff(within([...gravel, 0].filter(Boolean)), closed), pedU), footU);
+const grassU = diff(diff(diff(diff(within(grass), closed), pedU), footU), ballU);
+const onDeck = diff(TOPS, road);
+// what is left over is worked out tile by tile: one big union of everything takes minutes
+const TILE = 160,
+  walk = [],
+  meadow = [],
+  rest = [];
+{
+  const span = (p) => {
+      const b = C.Clipper.GetBounds([p]);
+      return { p, b };
+    },
+    parts = [...closed, ...ballU, ...pedU, ...footU, ...grassU, ...gravelU].map(span),
+    kerbside = offset(road, 2.8).map(span),
+    bank = offset(river, 46).map(span),
+    // the meadows reach a little into the water, so that no gap opens at its edge
+    wetU = [...offset(river, -3), ...ROOM, ...offset(platforms(), 0.5)].map(span),
+    dry = [...road, ...ballU, ...pedU, ...footU, ...grassU, ...gravelU].map(span);
+  for (let x = BOUNDS[0]; x < BOUNDS[2]; x += TILE)
+    for (let z = BOUNDS[1]; z < BOUNDS[3]; z += TILE) {
+      const t = toC(box([x, z, x + TILE, z + TILE])),
+        [x0, z0, x1, z1] = [x, z, x + TILE, z + TILE].map((v) => v * S),
+        here = (l) => {
+          const near = l.filter(({ b }) => b.right > x0 && b.left < x1 && b.bottom > z0 && b.top < z1).map((q) => q.p);
+          return near.length ? paths(bool(ctIntersection, near, [t])) : [];
+        },
+        ground = here(MODEL.map(span));
+      if (!ground.length) continue;
+      const taken = here(parts),
+        w = diff(here(kerbside), taken),
+        on = paths(bool(ctIntersection, w, ground)),
+        m = diff(paths(bool(ctIntersection, here(bank), ground)), [...here(dry), ...here(wetU), ...on]);
+      walk.push(...on);
+      meadow.push(emit(m));
+      rest.push(emit(diff(ground, [...taken, ...on, ...m])));
+    }
+}
 out.ground = {
   road: emit(road),
   ped: emit(pedU),
-  walk: emit([...footU, ...walk]),
+  walk: emit([...footU, ...walk, ...onDeck]),
   grass: emit(grassU),
-  rest: emit(rest),
+  meadow: meadow.flat(),
+  rest: [...rest.flat(), ...emit(gravelU)],
   ballast: emit(ballU),
 };
+out.outline = MODEL.map((p) => p.map((q) => [q.X / S, q.Y / S]));
+out.water = emit(paths(bool(ctIntersection, river, rect)));
+out.river = emit(C.Clipper.CleanPolygons(river, 0.6 * S));
+// the surface that is drawn runs on below the banks, which are not exact to the metre
+out.sheet = emit(C.Clipper.CleanPolygons(offset(river, 4), 0.6 * S));
+
+// ---- the country around the model: a coarse grid with the river and the model cut out of it
+{
+  const s = 32,
+    x0 = -2880,
+    z0 = -1664,
+    w = 150,
+    h = 146,
+    stream = new Area(
+      out.river
+        .sort((p, q) => q[0].length - p[0].length)[0][0]
+        .reduce((l, v, i) => (i % 2 ? l.at(-1).push(v) : l.push([v]), l), []),
+    ),
+    inner = offset(MODEL, -2),
+    strip = offset(river, 18),
+    part = [];
+  let cells = '';
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const x = x0 + i * s,
+        z = z0 + j * s,
+        r = s * 0.75,
+        dm = model.dist(x + s / 2, z + s / 2),
+        dr = stream.dist(x + s / 2, z + s / 2);
+      if (dm > r + 2 || dr > r) cells += '0';
+      else if (dm < -r && dr < -r - 18) cells += '1';
+      else {
+        cells += '2';
+        const land = diff([ccw(toC(box([x, z, x + s, z + s])))], [...river, ...inner]);
+        for (const piece of [paths(bool(ctIntersection, land, strip)), diff(land, strip)]) part.push(...emit(piece));
+      }
+    }
+  out.land = { x0, z0, s, w, cells: cells.replace(/(.)\1{3,}/g, (m, c) => `${c}x${m.length};`), part };
+}
 
 // ---- fence line around the railway, and one through track for the train
-const plat = out.platforms.map((q) => ccw(toC(q.p)));
-out.railFence = clean(paths(bool(ctIntersection, union([...offset(ballU, 1.6), ...offset(plat, 0.4)]), rect))).map(
-  (r2_) => r2_.flatMap((q) => [q.X / S, q.Y / S]),
-);
+out.railFence = clean(
+  paths(
+    bool(ctIntersection, diff(union([...offset(ballU, 1.6), ...offset(platforms(), 0.4)]), offset(ROOM, 0.4)), rect),
+  ),
+).map((r2_) => r2_.flatMap((q) => [q.X / S, q.Y / S]));
 {
   const adj = new Map();
   for (const w of railWays)
@@ -289,18 +509,21 @@ out.railFence = clean(paths(bool(ctIntersection, union([...offset(ballU, 1.6), .
       for (const j of [i - 1, i + 1])
         if (w.p[j]) (adj.get(w.nd[i]) ?? adj.set(w.nd[i], []).get(w.nd[i])).push([w.nd[j], w.p[j], p]);
     });
-  // start on the straight rail edge closest to the south side of platform 10;11
-  let best = [1e9];
-  for (const w of railWays)
-    w.p.forEach((p, i) => {
-      if (!w.p[i + 1]) return;
-      const q = w.p[i + 1],
-        L = Math.hypot(q[0] - p[0], q[1] - p[1]);
-      for (let t = 0; t <= 1; t += 0.1) {
-        const d = Math.hypot(p[0] + (q[0] - p[0]) * t - 603, p[1] + (q[1] - p[1]) * t - 296.5);
-        if (d < best[0]) best = [d, w.nd[i], p, w.nd[i + 1], q];
-      }
-    });
+  // the rail edge closest to a point: the south side of platform 10;11, and platform 2 of the Westbahnhof
+  const nearest = (px, pz) => {
+    let best = [1e9];
+    for (const w of railWays)
+      w.p.forEach((p, i) => {
+        if (!w.p[i + 1]) return;
+        const q = w.p[i + 1],
+          L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        for (let t = 0; t <= 1; t += 0.1) {
+          const d = Math.hypot(p[0] + (q[0] - p[0]) * t - px, p[1] + (q[1] - p[1]) * t - pz);
+          if (d < best[0]) best = [d, w.nd[i], p, w.nd[i + 1], q];
+        }
+      });
+    return best;
+  };
   const walk1 = (a, pa, b, pb) => {
     const o = [pb];
     for (let k = 0; k < 400; k++) {
@@ -324,9 +547,14 @@ out.railFence = clean(paths(bool(ctIntersection, union([...offset(ballU, 1.6), .
     }
     return o;
   };
-  const [d, a, pa, b, pb] = best;
-  out.track = [...walk1(b, pb, a, pa).reverse(), ...walk1(a, pa, b, pb)];
-  console.log('train track', d.toFixed(1), out.track[0], out.track.at(-1));
+  for (const [o, x, z] of [
+    [out, 603, 296.5],
+    [out.west, -1465.5, 880],
+  ]) {
+    const [d, a, pa, b, pb] = nearest(x, z);
+    o.track = [...walk1(b, pb, a, pa).reverse(), ...walk1(a, pa, b, pb)];
+    console.log('train track', d.toFixed(1), o.track[0], o.track.at(-1));
+  }
 }
 
 // ---- junction degree and signal directions
@@ -342,8 +570,8 @@ for (const r of out.roads) if (r.nd) r.j = r.nd.map((n) => +((deg.get(n) ?? 0) >
 for (const n of nodes) {
   const p = pt(n),
     t = n.tags;
-  if (!inB(p, -3)) continue;
-  if (t.name && t.name.length < 32 && (t.shop || SHOPS.has(t.amenity) || t.tourism === 'hotel')) {
+  if (!inB(p, -3) || under(...p)) continue;
+  if (t.name && t.name.length < 70 && (t.shop || SHOPS.has(t.amenity) || t.tourism === 'hotel')) {
     out.pois.push({ p, n: t.name, ...(FOOD.has(t.amenity) && { f: 1 }) });
     continue;
   }
@@ -398,7 +626,12 @@ console.log(
       k,
       Array.isArray(v)
         ? v.length
-        : Object.fromEntries(Object.entries(v).map(([a, b]) => [a, [b.length, b.flat(2).length / 2]])),
+        : Object.fromEntries(
+            Object.entries(v).map(([a, b]) => [
+              a,
+              Array.isArray(b) ? [b.length, b.flat(2).length / 2] : (b.length ?? b),
+            ]),
+          ),
     ]),
   ),
 );

@@ -1,6 +1,6 @@
 // All textures are generated at load time - no image assets needed.
 import * as THREE from 'three';
-import { rng, clamp } from './util.js';
+import { rng, clamp, lerp } from './util.js';
 import { LOW, Q } from './quality.js';
 
 /** Tileable fractal value noise, returned as a sampler over [0,1)^2. */
@@ -231,6 +231,42 @@ export function makeTextures() {
       m = n2(u, v),
       k = (0.66 + 0.34 * e) * (0.88 + id * 0.16) * (0.86 + f * 0.2) * (0.86 + b * 0.24);
     return [238 * k, (229 + id * 5) * k, (217 + (1 - id) * 10) * k, e * 1.5 + m * 0.9 + f * 0.4, 0.95];
+  });
+  // the Römerbrücke: red sandstone above (4 m of wall per picture), basalt and limestone blocks of the Roman piers below
+  const rs = blocks(10, 5, 61, 0.004, 0.9);
+  T.redstone = surface(LOW ? 512 : 1024, 5, (u, v) => {
+    const [e, id] = rs(u, v),
+      f = fine(u, v),
+      b = n1(u, v),
+      m = n2(u, v),
+      lime = clamp((n1((u * 3) % 1, (v * 2) % 1) - 0.62) * 4, 0, 0.45), // pale runs from the joints
+      k = (0.66 + 0.34 * e) * (0.8 + id * 0.28) * (0.8 + f * 0.28) * (0.72 + b * 0.5),
+      warm = (id * 7.3) % 1;
+    return [
+      lerp((138 + warm * 26) * k, 168, lime * 0.6),
+      lerp((90 + warm * 24) * k, 148, lime * 0.6),
+      lerp((76 + warm * 20) * k, 132, lime * 0.6),
+      e * 2.2 + m * 1.2 + f * 0.5,
+      0.95,
+    ];
+  });
+  const bs = blocks(7, 4, 67, 0.0055, 0.7);
+  T.basalt = surface(LOW ? 512 : 1024, 5, (u, v) => {
+    const [e, id] = bs(u, v),
+      f = fine(u, v),
+      b = n1(u, v),
+      m = n2(u, v),
+      dark = id < 0.62 ? 1 : 0, // black basalt, with paler blocks from later repairs in between
+      k = (0.42 + 0.58 * e) * (0.8 + f * 0.3) * (0.7 + b * 0.55),
+      c = dark ? [62 + id * 26, 60 + id * 24, 58 + id * 20] : [150 + id * 26, 138 + id * 22, 114 + id * 16],
+      moss = clamp((m - 0.6) * 4, 0, 0.5);
+    return [
+      lerp(c[0] * k, 74, moss),
+      lerp(c[1] * k, 80, moss),
+      lerp(c[2] * k, 44, moss),
+      e * 3 + m * 1.8 + f * 0.6,
+      0.92,
+    ];
   });
   const rf = blocks(28, 18, 7, 0.0045, 0.1);
   T.roof = surface(512, 3, (u, v) => {

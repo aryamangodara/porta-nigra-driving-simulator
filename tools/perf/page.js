@@ -8,6 +8,9 @@ export async function measure({ seconds, route, only }) {
       Hauptmarkt: g.SPOTS.MARKET_SPAWN,
       Cathedral: g.SPOTS.DOM_SPAWN,
       Hauptbahnhof: g.SPOTS.STATION_SPAWN,
+      Kornmarkt: g.SPOTS.KORN_SPAWN,
+      Römerbrücke: g.SPOTS.BRIDGE_SPAWN,
+      Westbahnhof: g.SPOTS.WEST_SPAWN,
     },
     out = { places: {}, drives: {} };
   document.querySelector('#start').click();
@@ -112,8 +115,9 @@ export async function measure({ seconds, route, only }) {
   {
     g.resume();
     Object.assign(g.touch, { on: true, easy: true }); // the car drives itself
-    for (const [name, at, weather, time, crowd, wild, trip] of [
-      ['Hauptmarkt to Hauptbahnhof', spots.Hauptmarkt, 'clear', 0, false, false, true],
+    for (const [name, at, weather, time, crowd, wild, trip, speed] of [
+      ['Hauptmarkt to Hauptbahnhof', spots.Hauptmarkt, 'clear', 0, false, false, spots.Hauptbahnhof],
+      ['Hauptmarkt to Westbahnhof', spots.Hauptmarkt, 'clear', 0, false, false, spots.Westbahnhof, 21],
       ['Drifts and crashes, day', spots.Hauptbahnhof, 'clear', 0, false, true],
       ['Drifts and crashes, night', spots['Porta Nigra'], 'rain', 2, false, true],
       ['Crowd, day', spots.Hauptmarkt, 'clear', 0, true],
@@ -121,16 +125,18 @@ export async function measure({ seconds, route, only }) {
       ['Day, Hauptmarkt', spots.Hauptmarkt, 'clear', 0],
       ['Day, Porta Nigra', spots['Porta Nigra'], 'clear', 0],
       ['Rainy night', spots['Porta Nigra'], 'rain', 2],
+      ['Rainy night, Römerbrücke', spots.Römerbrücke, 'rain', 2],
     ]) {
       if (only && !name.toLowerCase().includes(only)) continue;
       console.info('perf: driving, ' + name);
-      g.go(at);
+      if (crowd || wild) g.go(at);
+      else g.goTo(at); // as the start buttons do
       g.setWeather(weather, true);
       g.setTime(time);
       g.touch.on = !crowd && !wild;
       g.assist.parked = !!(crowd || wild);
       if (crowd) gather();
-      const way = trip ? await route() : null;
+      const way = trip ? await route(at, trip, speed) : null;
       await wait(300);
       const t = [];
       let frame = R.info.render.frame,
@@ -143,6 +149,7 @@ export async function measure({ seconds, route, only }) {
         gpu = 0,
         run = true;
       const tick = () => {
+        if (!run) return; // or the last picture would press the keys again for the drives after this one
         if (wild) {
           // thrown sideways at full speed into whatever is there, again and again
           const now = performance.now(),
@@ -179,11 +186,11 @@ export async function measure({ seconds, route, only }) {
           frame = R.info.render.frame;
           far = Math.max(far, Math.hypot(g.car.x - at[0], g.car.z - at[1]));
         }
-        if (run) requestAnimationFrame(tick);
+        requestAnimationFrame(tick);
       };
       tick();
       if (way) {
-        const late = performance.now() + 120e3;
+        const late = performance.now() + 150e3;
         while (way.left() > 12 && performance.now() < late) await wait(250);
         way.done();
       } else await wait(seconds * 1000);

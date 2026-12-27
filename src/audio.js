@@ -1,98 +1,138 @@
-// Fully synthesised sound: engine harmonics, intake noise, tyres, wind, impacts, horn.
+// Fully synthesised sound: engine, tyres, wind, rain, water, impacts, horn. The loops come from voices.js.
 import { clamp } from './util.js';
+import { RATE, REVS, blend, dropsLoop, engineLoop, pinkLoop } from './voices.js';
+
 export class Sound {
-  start() {
+  constructor() {
+    this.loops = {
+      engine: REVS.map((v, i) => engineLoop(v, 5 + i)),
+      pink: [pinkLoop(3.1, 9), pinkLoop(3.1, 10)],
+      drops: [dropsLoop(3.7, 420, 3), dropsLoop(3.7, 420, 4)],
+    };
+    this.last = new Map();
+  }
+  start(ctx) {
     if (this.ctx) return this.ctx.resume();
-    const c = (this.ctx = new AudioContext()),
+    const c = (this.ctx = ctx ?? new AudioContext()),
       m = (this.master = c.createGain());
-    m.gain.value = 0.55;
+    m.gain.value = 0.6;
     const comp = c.createDynamicsCompressor();
     m.connect(comp).connect(c.destination);
-    const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate),
-      d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    this.buf = buf;
-    const noise = (type, f, q) => {
-      const s = c.createBufferSource(),
-        b = c.createBiquadFilter(),
-        g = c.createGain();
-      s.buffer = buf;
-      s.loop = true;
-      b.type = type;
-      b.frequency.value = f;
-      b.Q.value = q;
-      g.gain.value = 0;
-      s.connect(b).connect(g).connect(m);
-      s.start();
-      return { b, g };
-    };
-    this.eng = c.createGain();
-    this.eng.gain.value = 0;
-    this.lp = c.createBiquadFilter();
-    this.lp.type = 'lowpass';
-    this.lp.frequency.value = 500;
-    this.eng.connect(this.lp).connect(m);
-    // 4-cylinder four-stroke: firing at 2x crank speed plus half orders
-    this.osc = [
-      [0.5, 0.16],
-      [1, 0.3],
-      [2, 0.62],
-      [3, 0.14],
-      [4, 0.26],
-      [6, 0.12],
-    ].map(([k, a]) => {
-      const o = c.createOscillator(),
-        g = c.createGain();
-      o.type = k === 2 ? 'sawtooth' : 'triangle';
-      g.gain.value = a;
-      o.connect(g).connect(this.eng);
-      o.start();
-      return [k, o];
+    const buffer = (...sides) => {
+        const b = c.createBuffer(sides.length, sides[0].length, RATE);
+        sides.forEach((d, i) => b.copyToChannel(d, i));
+        return b;
+      },
+      play = (b, rate = 1) => {
+        const s = c.createBufferSource();
+        s.buffer = b;
+        s.loop = true;
+        s.playbackRate.value = rate;
+        s.start(0, Math.random() * b.duration);
+        return s;
+      },
+      filter = (type, f, q = 0.7) => {
+        const b = c.createBiquadFilter();
+        b.type = type;
+        b.frequency.value = f;
+        b.Q.value = q;
+        return b;
+      },
+      gain = (v = 0) => {
+        const g = c.createGain();
+        g.gain.value = v;
+        return g;
+      },
+      // a loop through filters into its own volume: { g: volume, b: first filter, s: the source }
+      voice = (b, rate, ...chain) => {
+        const s = play(b, rate),
+          g = gain();
+        [s, ...chain, g, m].reduce((p, q) => (p.connect(q), q));
+        return { s, g, b: chain[0] };
+      },
+      pink = (this.buf = buffer(...this.loops.pink)),
+      drops = buffer(...this.loops.drops);
+
+    // engine: loops blended by revs, a touch of warmth from soft clipping, and a pipe that opens with the throttle
+    this.eng = gain();
+    this.lp = filter('lowpass', 400, 0.5);
+    const warm = c.createWaveShaper(),
+      body = filter('peaking', 110, 0.8),
+      low = filter('highpass', 30, 0.5);
+    body.gain.value = 2;
+    warm.curve = Float32Array.from({ length: 513 }, (_, i) => Math.tanh((i / 256 - 1) * 1.5) / Math.tanh(1.5));
+    warm.connect(this.lp).connect(body).connect(low).connect(this.eng).connect(m);
+    this.cyl = this.loops.engine.map((d) => {
+      const s = play(buffer(d)),
+        g = gain();
+      s.connect(g).connect(warm);
+      return { s, g };
     });
-    this.intake = noise('bandpass', 300, 0.8);
-    this.tyre = noise('bandpass', 950, 5);
-    this.wind = noise('lowpass', 500, 0.3);
-    this.road = noise('lowpass', 160, 0.7);
-    this.rainN = noise('highpass', 1700, 0.4);
-    this.servo = noise('bandpass', 240, 6);
-    this.water = noise('bandpass', 1500, 0.5);
-    this.crowdN = noise('bandpass', 420, 1.4);
-    this.hornG = c.createGain();
-    this.hornG.gain.value = 0;
+    this.intake = voice(pink, 1.1, filter('bandpass', 420, 0.7), filter('lowpass', 1500));
+
+    this.tyre = voice(pink, 1, filter('bandpass', 760, 3.5), filter('lowpass', 2200));
+    this.wind = voice(pink, 0.7, filter('lowpass', 420, 0.3));
+    this.road = voice(pink, 0.5, filter('lowpass', 170, 0.6));
+    this.servo = voice(pink, 1, filter('bandpass', 240, 6));
+    // rain: a soft wash far away and single drops close by
+    this.wash = voice(pink, 0.9, filter('lowpass', 2700, 0.2), filter('highpass', 480, 0.4));
+    this.drops = voice(drops, 1.15, filter('lowpass', 3400, 0.3));
+    this.water = voice(pink, 1.3, filter('bandpass', 1100, 0.4), filter('lowpass', 3200));
+    this.splash = voice(drops, 1.5, filter('highpass', 500, 0.4));
+    this.crowdN = voice(pink, 1, filter('bandpass', 420, 1.4));
+    this.hornG = gain();
     this.hornG.connect(m);
     for (const f of [415, 523]) {
       const o = c.createOscillator();
       o.type = 'square';
       o.frequency.value = f;
-      const l = c.createBiquadFilter();
-      l.frequency.value = 1800;
-      o.connect(l).connect(this.hornG);
+      o.connect(filter('lowpass', 1500)).connect(this.hornG);
       o.start();
     }
+    // free the working copies, the sound card has its own now
+    this.loops = null;
   }
-  update(car, horn, rain = 0, fountain = 1e3, crowd = 0) {
+  /** near: metres to the next fountain. */
+  update(car, horn, rain = 0, near = 1e3, crowd = 0) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime,
-      set = (p, v) => p.setTargetAtTime(v, t, 0.03),
-      f = car.rpm / 60,
-      v = Math.abs(car.speed);
-    for (const [k, o] of this.osc) set(o.frequency, f * k);
-    set(this.eng.gain, 0.12 + car.thr * 0.2);
-    set(this.lp.frequency, 260 + car.rpm * 0.16 + car.thr * 900);
-    set(this.intake.b.frequency, f * 4);
-    set(this.intake.g.gain, 0.02 + car.thr * 0.07);
-    set(this.tyre.g.gain, car.slip * 0.3);
-    set(this.tyre.b.frequency, 780 + v * 14);
-    set(this.wind.g.gain, clamp(v / 45, 0, 1) ** 2 * 0.3);
-    set(this.road.g.gain, clamp(v / 14, 0, 1) * (0.1 + (car.rough ?? 0) * 0.9));
-    set(this.rainN.g.gain, rain * 0.07);
+      set = (p, v, slow = 0.04) => {
+        const old = this.last.get(p);
+        if (old !== undefined && Math.abs(old - v) < 1e-4 + Math.abs(v) * 2e-3) return;
+        this.last.set(p, v);
+        p.setTargetAtTime(v, t, slow);
+      },
+      v = Math.abs(car.speed),
+      rpm = Math.max(700, car.rpm),
+      rev = clamp((rpm - 800) / 5200, 0, 1),
+      mix = blend(rpm);
+    this.cyl.forEach(({ s, g }, i) => {
+      set(g.gain, mix[i]);
+      if (mix[i] > 0) set(s.playbackRate, rpm / REVS[i]);
+    });
+    // calm when rolling, full when accelerating; the throttle opens softly although a key is only up or down
+    set(this.eng.gain, 0.055 + rev * 0.055 + car.thr * (0.095 + rev * 0.05), 0.11);
+    set(this.lp.frequency, 420 + rev * 900 + car.thr * (700 + rev * 1700), 0.13);
+    set(this.intake.g.gain, car.thr * (0.03 + rev * 0.13), 0.15);
+    set(this.intake.b.frequency, 320 + rev * 520, 0.1);
+    set(this.tyre.g.gain, Math.min(1, car.slip) * 0.42, 0.06);
+    set(this.tyre.b.frequency, 620 + v * 9);
+    set(this.wind.g.gain, clamp(v / 45, 0, 1) ** 2 * 0.36, 0.1);
+    set(this.road.g.gain, clamp(v / 16, 0, 1) * (0.13 + (car.rough ?? 0) * 0.9), 0.07);
+    // gusts: the rain swells and fades a little, never evenly
+    const gust = 1 + 0.16 * Math.sin(t * 0.43) + 0.1 * Math.sin(t * 1.13 + 2);
+    set(this.wash.g.gain, rain * 0.17 * gust, 0.3);
+    set(this.drops.g.gain, rain * 0.48 * (2 - gust), 0.3);
     set(this.servo.g.gain, (this.motor ?? 0) * 0.5); // bollards going up or down
-    set(this.water.g.gain, 0.22 / (1 + (fountain / 7) ** 2));
-    set(this.crowdN.g.gain, clamp(crowd, 0, 1) * 0.035 * (0.7 + 0.3 * Math.sin(t * 2.3) * Math.sin(t * 3.7)));
-    set(this.hornG.gain, horn ? 0.09 : 0);
+    const by = 1 / (1 + (near / 8) ** 2);
+    set(this.water.g.gain, 0.2 * by, 0.1);
+    set(this.splash.g.gain, 0.3 * by, 0.1);
+    set(this.crowdN.g.gain, clamp(crowd, 0, 1) * 0.06 * (0.7 + 0.3 * Math.sin(t * 2.3) * Math.sin(t * 3.7)));
+    set(this.hornG.gain, horn ? 0.08 : 0, 0.02);
     if (car.hitForce > 0.8) this.hit(car.hitForce);
   }
   hit(k) {
+    if (!this.ctx) return;
     const t = this.ctx.currentTime;
     if (t < (this.next ?? 0)) return;
     this.next = t + 0.18;
@@ -102,7 +142,7 @@ export class Sound {
     s.buffer = this.buf;
     b.frequency.setValueAtTime(1500, t);
     b.frequency.exponentialRampToValueAtTime(90, t + 0.3);
-    g.gain.setValueAtTime(clamp(k / 9, 0.1, 1), t);
+    g.gain.setValueAtTime(clamp(k / 7, 0.1, 1.2), t);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
     s.connect(b).connect(g).connect(this.master);
     s.start(t, Math.random());
@@ -130,7 +170,7 @@ export class Sound {
   }
   mute() {
     this.off = !this.off;
-    if (this.master) this.master.gain.value = this.off ? 0 : 0.55;
+    if (this.master) this.master.gain.value = this.off ? 0 : 0.6;
     return this.off;
   }
 }

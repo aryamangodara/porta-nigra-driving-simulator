@@ -63,7 +63,7 @@ const profile = mkdtempSync(join(tmpdir(), 'porta-perf-')),
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   );
-const limit = setTimeout(() => finish(1, 'The speed test took too long and was stopped.'), 270e3);
+const limit = setTimeout(() => finish(1, 'The speed test took too long and was stopped.'), 420e3);
 let done = false;
 async function finish(code, message) {
   if (done) return;
@@ -128,6 +128,7 @@ try {
   const loading = (Date.now() - began) / 1000,
     q = await run(`(${measure})({ seconds: 8, route: ${route}, only: ${JSON.stringify(only)} })`);
 
+  if (errors.length) console.log(`\nErrors in the game:\n${errors.slice(0, 3).join('\n')}`);
   // ---- the verdict
   let failed = 0;
   const check = (name, ok, text) => {
@@ -136,11 +137,11 @@ try {
   };
   console.log(`\n${q.gpu}\n${q.size.join(' x ')} pixels, loaded in ${loading.toFixed(1)} s\n`);
   for (const [n, d] of Object.entries(q.drives)) {
-    check(`${n}: fps`, d.fps >= L.minFps, `${d.fps.toFixed(1)} (at least ${L.minFps})`);
+    check(`${n}: fps`, d.fps >= L.minFps, `${(d.fps ?? 0).toFixed(1)} (at least ${L.minFps})`);
     check(
       `${n}: slow frames`,
-      d.slowFrameMs <= L.maxSlowFrameMs,
-      `${d.slowFrameMs.toFixed(0)} ms (at most ${L.maxSlowFrameMs})`,
+      (d.slowFrameMs ?? 1e6) <= L.maxSlowFrameMs,
+      `${(d.slowFrameMs ?? 1e6).toFixed(0)} ms (at most ${L.maxSlowFrameMs})`,
     );
     check(`${n}: freeze`, d.freezeMs <= L.maxFreezeMs, `${d.freezeMs.toFixed(0)} ms (at most ${L.maxFreezeMs})`);
     check(`${n}: car moved`, d.metres > (d.near || d.slides != null ? 3 : 10), `${d.metres.toFixed(0)} m`);

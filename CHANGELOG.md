@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.7.0 (2026-12-27)
+
+### Added
+
+- The Mosel, with real reflections of the bridge, the hills, the sky and the lights of the town; waves, glitter, rain rings and an excursion boat
+- The Römerbrücke, two thousand years old and drivable, over to the western bank
+- The Georgsbrunnen on the Kornmarkt, with the four seasons, the water-spitting lions and Saint George on the obelisk
+- The Westbahnhof with the stop Trier West, tracks, footbridge and trains
+- The two old cranes on the river bank, the hills behind the town with the Mariensäule
+- Bus stops show their names
+- A car that ends up in the Mosel floats, sinks and is fished out again
+- A drive no longer begins in the middle of a queue: the road ahead of a starting place is free
+
+### Changed
+
+- New engine sound: a smooth six-cylinder instead of a drone; the gearbox changes up earlier
+- New rain: single drops over a soft wash instead of a hiss
+- Every shop sign hangs on its own house, and long names are no longer left out
+- J also leads to the Kornmarkt, the Römerbrücke and the Westbahnhof
+- The Hauptmarkt is no longer a starting point on the main screen; J still goes there
+- The town is drawn in tiles and only as far as it can be seen, so the larger map is no slower
+
+### Fixed
+
+- Thin white lines between pavement and grass
+
 ## 1.6.0 (2026-12-27)
 
 ### Added

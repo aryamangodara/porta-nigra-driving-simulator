@@ -1,10 +1,12 @@
 import { inside } from './util.js';
 import { THETA, toWorld } from './porta.js';
-const $ = (s) => document.querySelector(s);
+import { FOUNTAIN_G, DECKS, deckFrame } from './places.js';
+const $ = (s) => document.querySelector(s),
+  bridge = deckFrame(DECKS.roman);
 export class Hud {
   constructor(map) {
     this.map = map;
-    this.K = 3;
+    this.K = 1.5;
     const [x0, z0, x1, z1] = map.extent,
       c = (this.base = document.createElement('canvas'));
     c.width = (x1 - x0) * this.K;
@@ -23,7 +25,8 @@ export class Hud {
     };
     x.fillStyle = '#2b2f31';
     x.fillRect(x0, z0, x1 - x0, z1 - z0);
-    map.ground.grass.forEach((p) => poly(p, '#3f5a3c'));
+    map.water.forEach((p) => poly(p, '#2f6f96'));
+    for (const p of [...map.ground.grass, ...map.ground.meadow]) poly(p, '#3f5a3c');
     map.ground.ped.forEach((p) => poly(p, '#5d5347'));
     map.ground.ballast.forEach((p) => poly(p, '#4b3d35'));
     map.buildings.forEach((b) => poly([b.p.flat()], '#434a4e'));
@@ -45,6 +48,7 @@ export class Hud {
     x.fillStyle = '#7cc7e8';
     x.beginPath();
     x.arc(-195.6, 344, 3.4, 0, 7);
+    x.arc(...FOUNTAIN_G, 4, 0, 7);
     x.fill();
     this.named = map.roads.filter((r) => r.n);
     this.mm = $('#mini');
@@ -134,6 +138,12 @@ export class Hud {
       else if (Math.hypot(car.x - 552, car.z - 285) < 34) n = 'Hauptbahnhof';
       else if (Math.hypot(car.x + 200, car.z - 326) < 36) n = 'Hauptmarkt';
       else if (Math.hypot(car.x + 85, car.z - 392) < 34) n = 'Trierer Dom';
+      else if (Math.hypot(car.x - FOUNTAIN_G[0], car.z - FOUNTAIN_G[1]) < 42) n = 'Kornmarkt';
+      else if (Math.hypot(car.x + 1438, car.z - 852) < 26) n = 'Westbahnhof';
+      else {
+        const [s, t] = bridge.from(car.x, car.z);
+        if (s > 0 && s < bridge.len && Math.abs(t) < 9) n = 'Römerbrücke';
+      }
       if (n && n !== this.shown) {
         this.shown = n;
         $('#street').textContent = n;

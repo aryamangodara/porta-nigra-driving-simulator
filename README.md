@@ -4,7 +4,7 @@
 
 Created by **[Aryaman Godara](https://github.com/aryamangodara)**.
 
-A browser driving simulator set in Trier, Germany, around the Roman Porta Nigra, the Hauptmarkt, the cathedral and the Hauptbahnhof. Built with Three.js; no game engine and no image or model files. People move with animation clips by [Quaternius](https://quaternius.com/) (CC0).
+A browser driving simulator set in Trier, Germany, around the Roman Porta Nigra, the Hauptmarkt, the cathedral and the Hauptbahnhof, and over the Mosel on the Römerbrücke to the Westbahnhof. Built with Three.js; no game engine and no image or model files. People move with animation clips by [Quaternius](https://quaternius.com/) (CC0).
 
 **Play it:** https://aryamangodara.github.io/porta-nigra-driving-simulator/
 
@@ -13,6 +13,10 @@ A browser driving simulator set in Trier, Germany, around the Roman Porta Nigra,
 | Hauptmarkt | Trier Cathedral | Porta Nigra at night |
 | --- | --- | --- |
 | ![Hauptmarkt with the fountain and market stalls](docs/images/hauptmarkt.jpg) | ![Cathedral square](docs/images/dom.jpg) | ![The gate floodlit at night](docs/images/night.jpg) |
+
+| Römerbrücke and Mosel | Georgsbrunnen | Westbahnhof |
+| --- | --- | --- |
+| ![The Roman bridge mirrored in the Mosel](docs/images/mosel.jpg) | ![The fountain of Saint George on the Kornmarkt](docs/images/georgsbrunnen.jpg) | ![The old station building of the Westbahnhof](docs/images/westbahnhof.jpg) |
 
 ## Run
 
@@ -36,7 +40,7 @@ Open the address it prints. `npm run build` writes a static site to `dist/`. Eve
 | N | Weather: clear, overcast, rain, thunderstorm, valley fog, light snow |
 | L / H | Headlights / horn |
 | R | Back to the nearest road |
-| J | Next sight: Porta Nigra, Hauptmarkt, cathedral, Hauptbahnhof |
+| J | Next sight: Porta Nigra, Hauptmarkt, cathedral, Hauptbahnhof, Kornmarkt, Römerbrücke, Westbahnhof |
 | B | Motion blur on / off |
 | P / M | Pause / mute |
 | Esc | Back to the main menu |
@@ -50,10 +54,11 @@ Gamepads work too: left stick, triggers, A for handbrake, B for horn, X or RB fo
 
 ## What is real and what is not
 
-- Streets, one-way directions, lanes, building footprints, storey counts, traffic lights and many trees come from OpenStreetMap (about 800 x 535 m drivable). So do shop names, walls, fences, benches, bus stops, tracks and platforms.
+- Streets, one-way directions, lanes, building footprints, storey counts, traffic lights and many trees come from OpenStreetMap (about 0.85 square kilometres, from the Hauptbahnhof to the Westbahnhof). So do shop names, walls, fences, benches, bus stops, tracks and platforms.
 - Ground heights come from the state survey's laser scan, so the city side of the Porta Nigra lies lower than the road side.
-- The Porta Nigra and its square, the Hauptmarkt with the Petrusbrunnen, the cathedral, the Liebfrauenkirche and the Hauptbahnhof with its square are modelled by hand on their mapped outlines, with photos as reference. They are close, not survey-exact.
+- The Porta Nigra and its square, the Hauptmarkt with the Petrusbrunnen, the cathedral, the Liebfrauenkirche and the Hauptbahnhof with its square, the Georgsbrunnen, the Römerbrücke, the old cranes and the Westbahnhof are modelled by hand on their mapped outlines, with photos as reference. They are close, not survey-exact.
 - Facades, sign designs, parked cars, people, market stalls, lamps and the avenue trees are generated. The train, buses and taxis are generic.
+- The Mosel lies at its real level. Its waves, the boat and the woods on the hills are generated.
 - The clocks show the real time in Trier, whatever time of day the game has.
 - Bollard positions are real. In the game all of them are retractable and open for any car.
 - Where the map ends, police roadblocks close the streets, and only police stand behind them. Those are invented.
@@ -82,22 +87,27 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 | `city.js`, `facades.js`, `details.js`, `props.js` | Ground and buildings; window and shutter depth; shop signs, walls and benches; trees, lamps, signals and parked cars |
 | `porta.js`, `plaza.js` | The gate and its square |
 | `market.js`, `dom.js`, `station.js`, `station-square.js` | Hauptmarkt; cathedral and Liebfrauenkirche; Hauptbahnhof; its square with the street clock and Haus Michelle |
+| `kornmarkt.js`, `bridge.js`, `cranes.js`, `westbahnhof.js` | Georgsbrunnen; Römerbrücke and railway flyover; the two river cranes; Westbahnhof and Trier West |
+| `river.js`, `landscape.js` | The Mosel with its reflections and the boat; hills, woods and far houses |
+| `places.js`, `area.js` | Fixed points and bridges shared with the map tools; the outline of the drivable area |
+| `signs.js` | Which wall carries which shop sign |
+| `tracks.js`, `spouts.js` | Rails, platforms, masts and trains; fountain water |
 | `trier-time.js` | The time in Trier for every clock |
 | `border.js` | Police roadblocks at the edge of the map |
 | `terrain.js` | Ground heights |
 | `decals.js`, `particles.js`, `pigeons.js` | Road wear and poster columns; smoke, spray and sparks; birds |
 | `bus.js` | City buses at the station |
 | `clouds.js` | Ray-marched clouds |
-| `shadows.js`, `reflections.js` | Reuses the shadows of everything that stands still; the town mirrored in the car |
+| `shadows.js`, `reflections.js`, `cull.js` | Reuses the shadows of everything that stands still; the town mirrored in the car; tiles and drawing distance |
 | `people.js`, `body.js`, `traffic.js` | Crowd and cafés; the shape of a person; AI cars |
 | `cars.js`, `physics.js`, `tuning.js` | Car bodies; handling and collisions; handling variables |
 | `bollards.js`, `bollard-logic.js` | Retractable bollards: looks and lights; when they open |
 | `assist.js`, `touch.js` | Easy mode; on-screen controls |
 | `post.js`, `textures.js`, `weather.js`, `quality.js` | Post-processing; generated textures; weather; PC and phone settings |
-| `hud.js`, `panel.js`, `telemetry.js`, `audio.js` | Dials and map; tuning panel; logging; sound |
+| `hud.js`, `panel.js`, `telemetry.js`, `audio.js`, `voices.js` | Dials and map; tuning panel; logging; sound and its raw material |
 | `parts.js`, `util.js` | Geometry and maths helpers |
 
-`npm run perf` is the speed test: it plays the built game in Google Chrome for about two and a half minutes (a full drive from the Hauptmarkt to the Hauptbahnhof, dense crowds, drifts and crashes, rainy nights) and fails if it lags, freezes, throws an error or gets too heavy. `npm run perf -- --only=crowd` runs just the drives with that word in their name. Close other tabs with the game first. Run it before every release.
+`npm run perf` is the speed test: it plays the built game in Google Chrome for about five minutes (full drives from the Hauptmarkt to the Hauptbahnhof and to the Westbahnhof, dense crowds, drifts and crashes, rainy nights) and fails if it lags, freezes, throws an error or gets too heavy. `npm run perf -- --only=crowd` runs just the drives with that word in their name. Close other tabs with the game first. Run it before every release.
 
 `npm run format` formats the code with Prettier; `npm run check` only reports. Run `npm run format` and `npm test` before committing.
 

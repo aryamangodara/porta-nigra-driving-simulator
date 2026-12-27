@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { snowCap } from './weather.js';
 import { height, slope, rigid, glsl } from './terrain.js';
 import { LOW } from './quality.js';
+import { Area } from './area.js';
 import { Soup, rng, area, inside, pick, clamp, normal } from './util.js';
 
 export const uniforms = {
@@ -142,7 +143,8 @@ function facadeMat(t, glassy = true) {
 }
 
 /** Flat triangulated polygons ([outer, ...holes] as x,z lists) at height y. */
-export function flatMesh(polys, y, mat) {
+/** hem: how far the rim reaches down, in metres. */
+export function flatMesh(polys, y, mat, hem = 0.09) {
   const pos = [],
     idx = [];
   for (const rings of polys) {
@@ -197,6 +199,26 @@ export function flatMesh(polys, y, mat) {
       idx.push(base + a, base + (up ? b : c), base + (up ? c : b));
     }
   }
+  // a short skirt along the rim: neighbours are divided differently, and the sky would shine through the hairline gaps
+  const rim = new Map();
+  for (let i = 0; i < idx.length; i += 3)
+    for (let j = 0; j < 3; j++) {
+      const p = idx[i + j],
+        q = idx[i + ((j + 1) % 3)];
+      if (!rim.delete(q + ':' + p)) rim.set(p + ':' + q, [p, q]);
+    }
+  const low = new Map(),
+    under = (i) => {
+      if (!low.has(i)) {
+        low.set(i, pos.length / 3);
+        pos.push(pos[i * 3], pos[i * 3 + 1] - hem, pos[i * 3 + 2]);
+      }
+      return low.get(i);
+    };
+  for (const [p, q] of rim.values()) {
+    const [P, Q] = [under(p), under(q)];
+    idx.push(p, P, q, q, P, Q);
+  }
   const b = new THREE.BufferGeometry();
   b.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   b.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
@@ -221,9 +243,11 @@ export function buildGround(map, T) {
   flat(map.ground.walk, KERB, groundMat(T.slab, 4.8, {}, 0.6));
   flat(map.ground.grass, KERB, groundMat(T.grass, 4));
   flat(map.ground.rest, KERB, groundMat(T.yard, 4));
+  flat(map.ground.meadow, KERB, groundMat(T.grass, 5), 1.6); // down into the river
 
   // kerb stones along every carriageway edge
   const s = new Soup(),
+    edge = new Area(map.outline[0]),
     kc = [0.62, 0.61, 0.58];
   for (const rings of map.ground.road)
     for (const r of rings) {
@@ -246,15 +270,7 @@ export function buildGround(map, T) {
           b = pts[j],
           L = Math.hypot(b[0] - a[0], b[1] - a[1]);
         if (L < 0.01) continue;
-        if (
-          [
-            [0, map.extent[0]],
-            [0, map.extent[2]],
-            [1, map.extent[1]],
-            [1, map.extent[3]],
-          ].some(([k, e]) => Math.abs(a[k] - e) < 1 && Math.abs(b[k] - e) < 1)
-        )
-          continue; // cut edge of the map
+        if (Math.abs(edge.dist((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) < 1) continue; // cut edge of the map
         const W = 0.16,
           A = [a[0] + nrm[i][0] * W, a[1] + nrm[i][1] * W],
           B = [b[0] + nrm[j][0] * W, b[1] + nrm[j][1] * W],
@@ -517,7 +533,7 @@ export function buildCity(map, T) {
       [0, 0],
     ],
     CLOTH = ['#8e2b2b', '#24523f', '#d8cdb4', '#27405f', '#b5832c', '#5b2f45'];
-  const oldTown = (x, z) => x < 120 && z > 20;
+  const oldTown = (x, z) => x < 120 && z > 20 && x > -1140;
 
   map.buildings.forEach((b, bi) => {
     const r = rng(bi * 131 + 7);
@@ -646,7 +662,7 @@ export function buildCity(map, T) {
             nf = Math.max(1, Math.round((H - f0) / fh));
           wall(L[style], f0, H, bays / 4, voff, voff + nf / 4, 0.42);
         }
-        const eye = ri === 0 && seen((a[0] + c[0]) / 2 + n[0] * 4, (a[1] + c[1]) / 2 + n[2] * 4);
+        const eye = ri === 0 && !b.far && seen((a[0] + c[0]) / 2 + n[0] * 4, (a[1] + c[1]) / 2 + n[2] * 4);
         if (eye && (style === 'old' || style === 'plain')) {
           // window surrounds, sills, shutters and flower boxes
           const at = (d) => [c[0] + ((a[0] - c[0]) * d) / len, c[1] + ((a[1] - c[1]) * d) / len],
@@ -726,7 +742,7 @@ export function buildCity(map, T) {
               W2((k + 1) * bw, gh + f * fh, (k + 0.72) * bw, gh + (f + 0.95) * fh, 0.06);
             }
         }
-        if (ri === 0 && len > 1) {
+        if (ri === 0 && len > 1 && !b.far) {
           // string course + eaves give the walls real relief
           const band = (y, h, d, k) => {
             const e = Math.min(0.12, d),
@@ -827,7 +843,7 @@ export function buildCity(map, T) {
     const up = (q, y) => [q[0], q[1], y];
     const dormers = (a, c, run, rise) => {
       const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
-      if (len < 5 || church || rise < 2 || r() < 0.35) return;
+      if (len < 5 || church || b.far || rise < 2 || r() < 0.35) return;
       const dx = (c[0] - a[0]) / len,
         dz = (c[1] - a[1]) / len,
         nx = dz,
