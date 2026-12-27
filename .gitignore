@@ -2,3 +2,9 @@ node_modules
 dist
 .DS_Store
 .claude
+
+# marketing drafts stay on this computer
+/marketing/story.md
+/marketing/plan.md
+/marketing/posts/
+/marketing/video/
