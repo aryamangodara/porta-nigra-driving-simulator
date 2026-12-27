@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.3 (2026-12-27)
+
+### Added
+
+- Instagram in the credits
+
+### Changed
+
+- The speed test takes about two and a half minutes instead of four and a half, with the same checks
+
 ## 1.8.2 (2026-12-27)
 
 ### Fixed

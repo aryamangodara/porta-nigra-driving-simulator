@@ -181,6 +181,12 @@ export async function measure({ seconds, route, only }) {
         }
         if (R.info.render.frame !== frame) {
           const now = performance.now();
+          // the long drives run at double speed: every street is still drawn, in half the time, and each picture has
+          // more to work out than in the real game
+          if (way) {
+            const dt = Math.min(0.05, (now - last) / 1000);
+            g.advance(dt, g.assist.update(dt));
+          }
           t.push(now - last);
           last = now;
           frame = R.info.render.frame;
@@ -190,7 +196,7 @@ export async function measure({ seconds, route, only }) {
       };
       tick();
       if (way) {
-        const late = performance.now() + 150e3;
+        const late = performance.now() + 100e3;
         while (way.left() > 12 && performance.now() < late) await wait(250);
         way.done();
       } else await wait(seconds * 1000);

@@ -63,7 +63,7 @@ const profile = mkdtempSync(join(tmpdir(), 'porta-perf-')),
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   );
-const limit = setTimeout(() => finish(1, 'The speed test took too long and was stopped.'), 420e3);
+const limit = setTimeout(() => finish(1, 'The speed test took too long and was stopped.'), 300e3);
 let done = false;
 async function finish(code, message) {
   if (done) return;
@@ -126,7 +126,7 @@ try {
     await new Promise((r) => setTimeout(r, 250));
   }
   const loading = (Date.now() - began) / 1000,
-    q = await run(`(${measure})({ seconds: 8, route: ${route}, only: ${JSON.stringify(only)} })`);
+    q = await run(`(${measure})({ seconds: 5, route: ${route}, only: ${JSON.stringify(only)} })`);
 
   if (errors.length) console.log(`\nErrors in the game:\n${errors.slice(0, 3).join('\n')}`);
   // ---- the verdict

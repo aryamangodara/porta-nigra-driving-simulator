@@ -8,6 +8,7 @@ export const GAME = 'https://aryamangodara.github.io/porta-nigra-driving-simulat
 export const LINKS = [
   ['GitHub', 'https://github.com/aryamangodara', 'aryamangodara'],
   ['LinkedIn', 'https://www.linkedin.com/in/aryamangodara/', 'aryamangodara'],
+  ['Instagram', 'https://www.instagram.com/aryaman_godara/', '@aryaman_godara'],
   ['X', 'https://x.com/aryamangodara', '@aryamangodara'],
   ['Medium', 'https://medium.com/@aryamangodara', '@aryamangodara'],
 ];
