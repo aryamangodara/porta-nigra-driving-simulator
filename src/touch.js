@@ -1,4 +1,5 @@
 // On-screen controls. Easy mode: steer with two arrows, the car does the rest. Manual: slider and pedals.
+import { say, t } from './lang.js';
 import { clamp } from './util.js';
 const $ = (s) => document.querySelector(s);
 export class Touch {
@@ -93,7 +94,7 @@ export class Touch {
     const mode = (v) => {
       this.easy = v;
       document.body.classList.toggle('easy', v);
-      $('#b-mode').textContent = v ? 'Controls: easy' : 'Controls: manual';
+      say($('#b-mode'), () => t(this.easy ? 'Controls: easy' : 'Controls: manual'));
       try {
         localStorage.setItem('controls', v ? 'easy' : 'manual');
       } catch {

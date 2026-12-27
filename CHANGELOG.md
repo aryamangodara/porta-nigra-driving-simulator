@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.10.0 (2026-12-27)
+
+### Added
+
+- The game in German, chosen from the browser language, with a list on the start screen to change it. More languages can be added with one file each
+- A pause screen with Resume, Restart, Controls and Main menu that stays until the game goes on
+- "Drive again" at the end of the drive starts the same drive with a new time
+- Challenge links: a shared time opens the game with the time to beat and says at the finish whether it was beaten
+- Links with `?from=` say in the visit counter where players come from; the share buttons add it themselves
+
+### Changed
+
+- The game starts with the sky that fits the sun over Trier right now: day, golden hour or night
+- The start screen shows only the four most important keys, the others are behind "All controls"
+
+### Fixed
+
+- The picture on the "Share drive" window is no longer cropped, and the window fits on phones held sideways
+- On phones held sideways the title of the start screen is no longer cut off
+- The credits show the current edition
+
 ## 1.9.0 (2026-12-27)
 
 ### Changed

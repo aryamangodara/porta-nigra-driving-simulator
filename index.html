@@ -85,6 +85,23 @@
         opacity: 0;
         pointer-events: none;
       }
+      #lang {
+        position: absolute;
+        top: max(18px, env(safe-area-inset-top));
+        right: max(22px, env(safe-area-inset-right));
+        min-height: 40px;
+        padding: 6px 12px;
+        font: 600 15px system-ui;
+        color: #f4f1ea;
+        background: rgba(18, 16, 13, 0.72);
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      #lang:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 2px;
+      }
       h1 {
         font:
           600 clamp(40px, 8vw, 104px)/0.95 'Iowan Old Style',
@@ -100,6 +117,10 @@
         font-size: 17px;
         line-height: 1.5;
         color: #ddd6c8;
+      }
+      #menu #beat {
+        color: #f0b44c;
+        font-weight: 600;
       }
       #start,
       #start ~ button {
@@ -158,6 +179,7 @@
       .keys {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         gap: 8px 20px;
         margin-top: 26px;
         font-size: 14px;
@@ -194,7 +216,8 @@
       #menu a {
         color: inherit;
       }
-      #menu footer button {
+      #menu footer button,
+      .keys button {
         font: inherit;
         color: inherit;
         background: none;
@@ -242,6 +265,54 @@
       dialog dd {
         margin: 0;
       }
+      .all {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 10px 20px;
+        margin-bottom: 22px;
+      }
+      .fingers,
+      .touch .all {
+        display: none;
+      }
+      .touch .fingers {
+        display: block;
+      }
+      #controls {
+        width: min(560px, calc(100vw - 32px));
+      }
+      #pause {
+        width: min(320px, calc(100vw - 32px));
+        text-align: center;
+      }
+      #pause button {
+        display: block;
+        width: 100%;
+        margin-top: 10px;
+      }
+      @media (max-height: 460px) {
+        #menu h1 {
+          font-size: 38px;
+          margin: auto 0 8px; /* at the bottom, but never cut off at the top */
+        }
+        #menu p {
+          max-width: 92ch;
+          margin-bottom: 10px;
+          font-size: 15px;
+          line-height: 1.4;
+        }
+        #pause {
+          padding: 16px 24px;
+        }
+        #pause h2 {
+          margin: 0;
+        }
+      }
+      dialog :is(button, a):focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 2px;
+      }
+      #pause button,
       dialog form button {
         font: 600 16px system-ui;
         color: #1a1611;
@@ -250,6 +321,10 @@
         border-radius: 6px;
         padding: 12px 24px;
         cursor: pointer;
+      }
+      #pause button:not(#p-resume) {
+        color: #f4f1ea;
+        background: rgba(255, 255, 255, 0.14);
       }
       #hud {
         opacity: 0;
@@ -713,6 +788,10 @@
       @media (orientation: portrait) {
         .touch #toast {
           top: calc(var(--t) + 200px);
+          width: max-content;
+          max-width: calc(100vw - 32px);
+          text-align: center;
+          white-space: normal;
         }
       }
       .touch #panel {
@@ -854,12 +933,14 @@
     <div id="toast" role="status"></div>
     <div id="cover"></div>
     <div id="menu">
+      <select id="lang" aria-label="Language"></select>
       <h1>Porta Nigra Drive</h1>
       <p>
         Somewhere in Trier is the developer's home. Explore the city, find it and park there. When you are nearby, a
         parking sign appears on the map. On the way are the Roman gate, the Hauptmarkt, the cathedral and the Roman
         bridge. You fit through the gateways.
       </p>
+      <p id="beat" hidden></p>
       <div id="loading">
         <span id="status" role="status">Loading…</span>
         <div id="bar"><i></i></div>
@@ -874,25 +955,54 @@
       </p>
       <div class="keys">
         <span><kbd>W A S D</kbd>or arrows to drive</span><span><kbd>Space</kbd>handbrake</span
-        ><span><kbd>Shift</kbd>boost</span><span><kbd>G</kbd>tuning</span><span><kbd>C</kbd>camera</span
-        ><span><kbd>T</kbd>time of day</span><span><kbd>N</kbd>weather</span><span><kbd>L</kbd>lights</span
-        ><span><kbd>J</kbd>next sight</span><span><kbd>B</kbd>motion blur</span><span><kbd>H</kbd>horn</span
-        ><span><kbd>R</kbd>back to road</span><span><kbd>P</kbd>pause</span><span><kbd>Esc</kbd>main menu</span
-        ><span><kbd>M</kbd>mute</span><span>Drag to look around</span>
+        ><span><kbd>Shift</kbd>boost</span><span><kbd>J</kbd>next sight</span
+        ><button data-open="#controls">All controls</button>
       </div>
       <footer>
         <small
           ><span id="now"></span><br />© 2026 <a href="https://github.com/aryamangodara">Aryaman Godara</a> ·
-          <button id="open-privacy">Privacy</button></small
+          <button data-open="#privacy">Privacy</button></small
         ><small
           >Map data ©
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
             >OpenStreetMap contributors</a
           >
-          · <button id="open-credits">All credits</button></small
+          · <button data-open="#credits">All credits</button></small
         >
       </footer>
     </div>
+    <dialog id="pause" aria-labelledby="pause-title">
+      <h2 id="pause-title">Paused</h2>
+      <button id="p-resume" autofocus>Resume</button><button id="p-restart">Restart</button
+      ><button data-open="#controls">Controls</button><button id="p-menu">Main menu</button>
+    </dialog>
+    <dialog id="controls" aria-labelledby="controls-title">
+      <h2 id="controls-title">Controls</h2>
+      <div class="all">
+        <span><kbd>W A S D</kbd>or arrows: drive; hold S to reverse</span>
+        <span><kbd>Space</kbd>handbrake</span>
+        <span><kbd>Shift</kbd>boost, fills while drifting</span>
+        <span><kbd>J</kbd>next sight, without a time</span>
+        <span><kbd>R</kbd>back to the road</span>
+        <span><kbd>C</kbd>camera</span>
+        <span><kbd>T</kbd>time of day</span>
+        <span><kbd>N</kbd>weather</span>
+        <span><kbd>L</kbd>lights</span>
+        <span><kbd>H</kbd>horn</span>
+        <span><kbd>B</kbd>motion blur</span>
+        <span><kbd>G</kbd>tuning</span>
+        <span><kbd>M</kbd>mute</span>
+        <span><kbd>P</kbd>pause</span>
+        <span><kbd>Esc</kbd>main menu</span>
+        <span><kbd>Drag</kbd>look around</span>
+      </div>
+      <p class="fingers">
+        Easy: tap an arrow and the car sets off. Steer with the arrows, hold Brake to stop, keep holding to reverse, and
+        hold Fast for more speed. Manual: slide to steer and use Gas, Brake, Drift and Boost. Menu switches between the
+        two and has the camera, weather, time of day and more. Drag across the picture to look around.
+      </p>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
     <dialog id="credits" aria-labelledby="credits-title">
       <h2 id="credits-title">Credits</h2>
       <dl></dl>
@@ -904,8 +1014,8 @@
         This game sets no cookies and shows no ads. To see how many people play, it counts three things with
         <a href="https://www.goatcounter.com/help/privacy" target="_blank" rel="noopener">GoatCounter</a>: opening the
         game, starting a drive and finishing it. With each it notes the kind of browser and device, the screen width,
-        the country or region, and the website that linked here. GoatCounter uses your IP address for up to eight hours
-        to avoid counting you twice, and does not save it.
+        the country or region, and the website or the link that brought you here. GoatCounter uses your IP address for
+        up to eight hours to avoid counting you twice, and does not save it.
       </p>
       <p>
         The game is hosted by

@@ -24,7 +24,7 @@ import {
   deckBox,
 } from './places.js';
 import { cutUp, Reach } from './cull.js';
-import { Arrival, BAY, guide, record } from './arrival.js';
+import { Arrival, BAY, challenge, clock, guide, record, STARTS } from './arrival.js';
 import { Finale, THANKS } from './finale.js';
 import { count } from './visits.js';
 import { buildParking } from './parking.js';
@@ -53,6 +53,7 @@ import { playerCar, stance, SHELLS } from './cars.js';
 import { Car, Colliders } from './physics.js';
 import { Traffic } from './traffic.js';
 import { Sound } from './audio.js';
+import { skyNow } from './trier-time.js';
 import { Hud } from './hud.js';
 import { Telemetry } from './telemetry.js';
 import { Around } from './reflections.js';
@@ -60,17 +61,19 @@ import { Rain, Snow, WEATHERS, trierNow } from './weather.js';
 import { LOW, Q } from './quality.js';
 import { Touch, immersive } from './touch.js';
 import { Panel, loadTuning } from './panel.js';
+import { current, initLanguage, num, say, t, translate } from './lang.js';
 import { clamp, damp, angDiff, lerp } from './util.js';
 
 patchShaders();
 const $ = (s) => document.querySelector(s),
   STEPS = 9, // calls of status() below
-  status = async (s) => {
-    $('#status').textContent = s;
+  status = async (s, values) => {
+    say($('#status'), () => t(s, values));
     $('#bar i').style.transform = `scaleX(${++steps / (STEPS + 1)})`;
     await new Promise((r) => setTimeout(r, 30));
   };
 let steps = 0;
+initLanguage($('#lang'));
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -203,7 +206,7 @@ const surf = (() => {
 await status('Laying cobblestones…');
 const ground = buildGround(map, T);
 scene.add(ground);
-await status(`Raising ${map.buildings.length} buildings…`);
+await status('Raising {n} buildings…', { n: map.buildings.length });
 const city = buildCity(map, T);
 scene.add(city.group);
 const facades = buildFacades(scene, city.wins);
@@ -602,8 +605,9 @@ telemetry.onEvent = (e) => {
     '[telemetry]',
     JSON.stringify(e, (k, v) => (typeof v === 'number' ? +v.toFixed(2) : v)),
   );
-  if (e.type === 'spinout' && e.cause === 'handling') hud.toast('Spinout');
-  else if (e.type === 'drift' && e.duration > 1.5) hud.toast(`Drift ${e.duration.toFixed(1)} s, ${e.peak.toFixed(0)}°`);
+  if (e.type === 'spinout' && e.cause === 'handling') hud.toast(t('Spinout'));
+  else if (e.type === 'drift' && e.duration > 1.5)
+    hud.toast(t('Drift {time} s, {angle}°', { time: num(e.duration, 1), angle: num(e.peak) }));
 };
 let weather = 'clear',
   picked = false;
@@ -616,11 +620,18 @@ const setWeather = (k, settled) => {
   }
   setTime(time);
 };
-setTime(0);
+// the sky fits the time in Trier; the speed test always gets the same one
+setTime(new URLSearchParams(location.search).has('perf') ? 0 : skyNow());
 trierNow().then((n) => {
   if (!n || picked) return;
   setWeather(n.key, true);
-  $('#now').textContent = `Trier right now: ${WEATHERS[n.key].name.toLowerCase()}, ${Math.round(n.temp)} °C`;
+  say($('#now'), () => {
+    const name = t(WEATHERS[n.key].name);
+    return t('Trier right now: {weather}, {temp} °C', {
+      weather: current() === 'en' ? name.toLowerCase() : name,
+      temp: num(n.temp),
+    });
+  });
 });
 
 // ---- skid marks (ring buffer of quads)
@@ -683,7 +694,8 @@ let camMode = 0,
   paused = false,
   orbit = [0, 0],
   idle = 9;
-const CAMS = ['Chase', 'Far', 'Bonnet', 'Bumper'];
+const CAMS = ['Chase camera', 'Far camera', 'Bonnet camera', 'Bumper camera'];
+const beat = challenge(location.search); // a friend's time to beat, from the link
 const arrival = new Arrival(),
   finale = new Finale({
     drive: () => {
@@ -692,6 +704,7 @@ const arrival = new Arrival(),
       $('#hud').classList.add('on');
     },
     menu: () => toMenu(),
+    again: () => restart(),
   });
 /** The car stands in its parking space: the end of the game. */
 const finish = () => {
@@ -702,16 +715,18 @@ const finish = () => {
   $('#hud').classList.remove('on');
   $('#toast').classList.remove('on');
   sound.cheer();
-  finale.open(arrival, arrival.from && record(arrival.from, arrival.time));
+  finale.open(arrival, arrival.from && record(arrival.from, arrival.time), beat);
   count('finish');
 };
 /** at: where the drive begins, from: the name of that place in STARTS */
+let begun = [SPAWN, 'porta'];
 const start = (at = SPAWN, from = 'porta') => {
   if (playing) return;
+  begun = [at, from];
   goTo(at);
   arrival.start(from);
   count('start');
-  setTimeout(() => playing && hud.toast("Find the developer's home and park there", 4200), 1200);
+  setTimeout(() => playing && hud.toast(t("Find the developer's home and park there"), 4200), 1200);
   playing = true;
   $('#menu').classList.add('off');
   $('#hud').classList.add('on');
@@ -719,9 +734,41 @@ const start = (at = SPAWN, from = 'porta') => {
   snap = true;
   if (LOW) immersive();
 };
+/** Goes on after a pause. The browser's own close event would come too late for the next picture. */
+const resume = () => {
+  paused = false;
+  $('#pause').close();
+  if (playing) sound.ctx?.resume();
+};
+/** The same drive once more, with a new time. */
+const restart = () => {
+  playing = false;
+  ended = 0;
+  resume();
+  keys.clear();
+  start(...begun);
+};
+/** The game stands still behind the pause screen until that is closed. */
+const pause = () => {
+  if (paused || ended) return;
+  paused = true;
+  keys.clear();
+  touch.release();
+  sound.ctx?.suspend();
+  $('#toast').classList.remove('on');
+  $('#pause').showModal();
+};
+$('#pause').oncancel = (e) => {
+  e.preventDefault(); // Escape leads to the main menu here too
+  toMenu();
+};
+$('#p-resume').onclick = resume;
+$('#p-restart').onclick = () => restart();
+$('#p-menu').onclick = () => toMenu();
 /** Back to the start screen, with the car where a new drive begins. */
 const toMenu = () => {
-  playing = paused = false;
+  playing = false;
+  resume();
   ended = 0;
   if (finale.on) finale.close();
   keys.clear();
@@ -737,15 +784,28 @@ $('#t-close').onclick = () => panel.toggle();
 $('#start').onclick = () => start();
 $('#start-hbf').onclick = () => start(STATION_SPAWN, 'station');
 $('#start-dom').onclick = () => start(DOM_SPAWN, 'dom');
-for (const n of ['privacy', 'credits']) $(`#open-${n}`).onclick = () => $(`#${n}`).showModal();
+for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => $(b.dataset.open).showModal();
+if (beat) {
+  say($('#beat'), () =>
+    t('A friend found it in {time}, starting from {place}. Can you beat that?', {
+      time: clock(beat.time),
+      place: t(STARTS[beat.from]),
+    }),
+  );
+  $('#beat').hidden = false;
+}
 $('#credits dl').innerHTML = THANKS.map(
   ([role, url, name]) =>
     `<div><dt>${role}</dt><dd><a href="${url}" target="_blank" rel="noopener">${name}</a></dd></div>`,
 ).join('');
+translate(); // what the panel, the end screen and the credits have added
 addEventListener('keydown', (e) => {
-  if ($('dialog[open]')) return;
+  if ($('dialog[open]')) {
+    if (e.code === 'KeyP' && !e.repeat && $('#pause').open && !$('#controls').open) resume();
+    return;
+  }
   if (e.target.type === 'range' && e.code !== 'KeyG' && e.code !== 'Escape') return; // let the sliders have their arrow keys
-  if (!playing && e.target.closest?.('button, a')) return; // the chosen button does its own thing
+  if (!playing && e.target.closest?.('button, a, select')) return; // the chosen button does its own thing
   if (finale.on) {
     if (e.code === 'Escape') toMenu();
     return; // the buttons have the keyboard now
@@ -763,15 +823,15 @@ const actions = {
   KeyC: () => {
     camMode = (camMode + 1) % 4;
     snap = true;
-    hud.toast(CAMS[camMode] + ' camera');
+    hud.toast(t(CAMS[camMode]));
   },
   KeyT: () => {
     setTime((time + 1) % 3);
-    hud.toast(TIMES[time].name);
+    hud.toast(t(TIMES[time].name));
   },
   KeyL: () => {
     setLights(!lightsOn);
-    hud.toast('Headlights ' + (lightsOn ? 'on' : 'off'));
+    hud.toast(t(lightsOn ? 'Headlights on' : 'Headlights off'));
   },
   KeyR: respawn,
   KeyG: () => panel.toggle(),
@@ -779,11 +839,11 @@ const actions = {
     const k = Object.keys(WEATHERS);
     setWeather(k[(k.indexOf(weather) + 1) % k.length]);
     picked = true;
-    hud.toast(W.name);
+    hud.toast(t(W.name));
   },
   KeyB: () => {
     fx.blur = fx.blur ? 0 : 1;
-    hud.toast('Motion blur ' + (fx.blur ? 'on' : 'off'));
+    hud.toast(t(fx.blur ? 'Motion blur on' : 'Motion blur off'));
   },
   KeyJ: () => {
     const L = [
@@ -800,13 +860,10 @@ const actions = {
     goTo(n[1]);
     const timed = arrival.from && !arrival.done;
     arrival.free();
-    hud.toast(timed ? n[0] + ' · free drive, no time' : n[0], timed ? 2600 : undefined);
+    hud.toast(timed ? t('{place} · free drive, no time', { place: n[0] }) : n[0], timed ? 2600 : undefined);
   },
-  KeyM: () => hud.toast(sound.mute() ? 'Muted' : 'Sound on'),
-  KeyP: () => {
-    paused = !paused;
-    hud.toast(paused ? 'Paused' : 'Go');
-  },
+  KeyM: () => hud.toast(t(sound.mute() ? 'Muted' : 'Sound on')),
+  KeyP: () => pause(),
   Escape: toMenu,
 };
 const touch = new Touch(actions, LOW);
@@ -815,7 +872,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     touch.release();
     sound.ctx?.suspend();
-  } else if (playing) sound.ctx?.resume();
+  } else if (playing && !paused) sound.ctx?.resume();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => {
@@ -1021,7 +1078,7 @@ function advance(dt, inp) {
     car.vz *= 0.94;
     if ((sunk += dt) > 1.1) {
       respawn();
-      hud.toast('Fished out of the Mosel');
+      hud.toast(t('Fished out of the Mosel'));
     }
   } else sunk = 0;
   props.updateSignals(sim);
@@ -1113,7 +1170,7 @@ function frame(now) {
   border.update(now / 1000, camera.position.x, camera.position.z, uniforms.uNight.value);
   if (playing && !paused && car.hitForce > 0 && border.dist(car.x, car.z) < 9 && now - warned > 5000) {
     warned = now;
-    hud.toast('Polizei: Straße gesperrt');
+    hud.toast(t('Police: road closed'));
   }
   grade(dt, time, Math.max(rainAmt, W.cov > 0.8 ? 0.4 : 0), snowAmt);
   haze(nt);
@@ -1150,7 +1207,7 @@ function frame(now) {
   if (!W.solid) clouds.update(dt);
   if (playing) {
     hud.update(dt, car, traffic);
-    hud.goal(arrival);
+    hud.goal(arrival, beat);
     panel.update();
   }
   river.update(paused ? 0 : dt, {

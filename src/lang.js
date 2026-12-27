@@ -1,0 +1,83 @@
+// The languages of the game. The English text is the key: t('Resume') looks it up in the file of the chosen language and
+// shows the English itself where nothing is found. A new language needs a copy of lang/de.js and a line in LANGS;
+// test/lang.test.mjs says what is missing.
+import de from './lang/de.js';
+
+/** Name of each language in that language, and its texts. */
+export const LANGS = { en: ['English', {}], de: ['Deutsch', de] };
+const KEY = 'language';
+
+/** The first language of these that the game knows, otherwise English. Takes codes such as "de" or "de-AT". */
+export const choose = (...codes) =>
+  codes
+    .map(
+      (c) =>
+        String(c ?? '')
+          .toLowerCase()
+          .split(/[-_]/)[0],
+    )
+    .find((c) => Object.hasOwn(LANGS, c)) ?? 'en';
+let lang = 'en';
+export const current = () => lang;
+/** The text in the chosen language, with {name} filled in from values. */
+export const t = (text, values = {}) =>
+  (LANGS[lang][1][text] ?? text).replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
+/** A number as it is written in the chosen language: 3.2 or 3,2. */
+export const num = (x, digits = 0) =>
+  x.toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+const live = new Map(), // element → function that gives its text
+  english = new WeakMap(), // text node or element → what it said in English, and what it was given instead
+  ATTRIBUTES = ['aria-label', 'alt'];
+/** Shows a text that is put together while the game runs, and keeps it right when the language changes. */
+export function say(el, make) {
+  live.set(el, make);
+  el.textContent = make();
+}
+const swap = (key, now, set, node) => {
+  const all = english.get(node) ?? {},
+    was = all[key],
+    en = was && was.shown === now ? was.en : now, // changed by somebody else in the meantime
+    text = en.replace(/\s+/g, ' ').trim();
+  if (!text) return;
+  const shown = lang === 'en' ? en : en.replace(en.trim(), () => t(text));
+  english.set(node, { ...all, [key]: { en, shown } });
+  if (shown !== now) set(shown);
+};
+/** Puts all fixed texts under this element into the chosen language. */
+export function translate(root = document.body) {
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, (n) =>
+    n.parentElement.closest('script, style, select') || live.has(n.parentElement)
+      ? NodeFilter.FILTER_REJECT
+      : NodeFilter.FILTER_ACCEPT,
+  );
+  for (let n; (n = walk.nextNode());) swap('text', n.data, (s) => (n.data = s), n);
+  for (const a of ATTRIBUTES)
+    for (const e of root.querySelectorAll(`[${a}]`)) swap(a, e.getAttribute(a), (s) => e.setAttribute(a, s), e);
+}
+/** Changes the language of everything on the page and remembers it. */
+export function setLanguage(code, keep = true) {
+  lang = choose(code);
+  document.documentElement.lang = lang;
+  translate();
+  for (const [el, make] of live) el.textContent = make();
+  if (keep)
+    try {
+      localStorage.setItem(KEY, lang);
+    } catch {
+      // private mode: for this visit only
+    }
+}
+/** Chooses the language from the address (?lang=de), the last choice or the browser, and fills the list to change it. */
+export function initLanguage(select) {
+  let saved = null;
+  try {
+    saved = localStorage.getItem(KEY);
+  } catch {
+    // private mode
+  }
+  setLanguage(choose(new URLSearchParams(location.search).get('lang'), saved, ...(navigator.languages ?? [])), false);
+  select.replaceChildren(...Object.entries(LANGS).map(([code, [name]]) => new Option(name, code)));
+  select.value = lang;
+  select.onchange = () => setLanguage(select.value);
+}

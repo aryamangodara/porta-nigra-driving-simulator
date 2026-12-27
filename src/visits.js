@@ -14,7 +14,10 @@ const EVENTS = {
 export function countUrl(name, { site, host, search = '', referrer = '', width, robot, framed, own }) {
   if (!site || host !== HOST || robot || framed || own || new URLSearchParams(search).has('perf')) return null;
   const q = new URLSearchParams(EVENTS[name]);
-  if (name === 'visit' && referrer) {
+  const tag = new URLSearchParams(search).get('from')?.toLowerCase();
+  if (name === 'visit' && /^[a-z0-9-]{1,30}$/.test(tag ?? ''))
+    q.set('r', tag); // a link such as ?from=whatsapp: many apps do not say where a visitor comes from
+  else if (name === 'visit' && referrer) {
     const from = new URL(referrer); // where the link was, without the rest of the address
     if (from.host !== HOST) q.set('r', from.origin);
   }

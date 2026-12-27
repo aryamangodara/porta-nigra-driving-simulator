@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Arrival, BAY, bayOnMap, clock, guide, inBay, record } from '../src/arrival.js';
+import { Arrival, BAY, bayOnMap, challenge, clock, guide, inBay, record, shareUrl } from '../src/arrival.js';
 import { BRIDGE_SPAWN, KORN_SPAWN, KRAHNEN, WEST_SPAWN, ZOLLKRAN } from '../src/places.js';
 const at = (dx, dz, psi = BAY.psi, speed = 0) => ({ x: BAY.x + dx, z: BAY.z + dz, psi, speed });
 
@@ -54,6 +54,17 @@ test('timed run: every starting place keeps its own best time', () => {
   kept.set('best-times', 'not JSON');
   assert.equal(record('porta', 90, store).best, 90);
   assert.equal(record('porta', 90, undefined).isNew, true); // storage switched off
+});
+test('challenge links: the time to beat survives the way through a link', () => {
+  const game = 'https://example.org/game/';
+  assert.equal(shareUrl(game, { time: 222.9, from: 'dom' }, 'whatsapp'), `${game}?beat=3:42&start=dom&from=whatsapp`);
+  assert.equal(shareUrl(game, { time: 222.9, from: null }, 'x'), `${game}?from=x`); // a free drive has no time
+  assert.equal(shareUrl(game, { time: 90, from: null }), game);
+  assert.deepEqual(challenge(new URL(shareUrl(game, { time: 222.9, from: 'dom' })).search), { time: 222, from: 'dom' });
+  assert.deepEqual(challenge('?beat=12%3A05'), { time: 725, from: 'porta' });
+  assert.deepEqual(challenge('?beat=1:00&start=toString'), { time: 60, from: 'porta' });
+  for (const s of ['', '?beat=', '?beat=0:00', '?beat=3:77', '?beat=abc', '?beat=<b>1:00'])
+    assert.equal(challenge(s), null, s);
 });
 test('parking: times read like a clock', () => {
   assert.equal(clock(754.9), '12:34');

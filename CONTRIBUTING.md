@@ -6,8 +6,9 @@ Bug reports and ideas are welcome as [issues](https://github.com/aryamangodara/p
 
 1. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 2. `npm install`, then `npm run dev`.
-3. Before opening a pull request, run `npm run format`, `npm test` and `npm run build`.
-4. For visible changes, check PC and phone mode (`?mobile=1`), by day and at night, and add a screenshot.
+3. Every text the player sees needs a translation in `src/lang/`; `npm test` lists what is missing.
+4. Before opening a pull request, run `npm run format`, `npm test` and `npm run build`.
+5. For visible changes, check PC and phone mode (`?mobile=1`), by day and at night, and add a screenshot.
 
 Merging to `main` publishes the live site.
 

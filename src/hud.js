@@ -1,6 +1,7 @@
 import { inside } from './util.js';
 import { THETA, toWorld } from './porta.js';
 import { BAY, bayOnMap, clock } from './arrival.js';
+import { t } from './lang.js';
 import { FOUNTAIN_G, DECKS, deckFrame } from './places.js';
 const $ = (s) => document.querySelector(s),
   bridge = deckFrame(DECKS.roman);
@@ -178,19 +179,21 @@ export class Hud {
     }
   }
   /** The goal and the time, always in view; never where the finish is. */
-  goal(arrival) {
-    const text = arrival.done ? 'You found it!' : "Find the developer's home and park there",
-      time = arrival.from ? clock(arrival.time) : 'Free drive';
+  goal(arrival, beat) {
+    const text = t(arrival.done ? 'You found it!' : "Find the developer's home and park there"),
+      run = arrival.from ? clock(arrival.time) : t('Free drive'),
+      time =
+        beat && beat.from === arrival.from ? t('{time} · beat {best}', { time: run, best: clock(beat.time) }) : run;
     if (this.goalShown === text + time) return;
     this.goalShown = text + time;
     $('#goal span').textContent = text;
     $('#goal b').textContent = time;
   }
   toast(s, ms = 1600) {
-    const t = $('#toast');
-    t.textContent = s;
-    t.classList.add('on');
+    const el = $('#toast');
+    el.textContent = s;
+    el.classList.add('on');
     clearTimeout(this.tt);
-    this.tt = setTimeout(() => t.classList.remove('on'), ms);
+    this.tt = setTimeout(() => el.classList.remove('on'), ms);
   }
 }

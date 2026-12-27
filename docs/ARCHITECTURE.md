@@ -122,6 +122,12 @@ To use other clips, change `CLIPS` in `tools/build-people.mjs`.
 
 Always rebuild the terrain after the map, because the terrain is levelled under the landmarks. To enlarge the drivable area, change `PLAY` in `tools/build-map.mjs` and the box in the query, and fetch any extra tiles. The police roadblocks follow `PLAY` by themselves.
 
+## Languages
+
+The English text in the code is the key. Fixed texts in `index.html` and in the end screen are found and translated by `translate()`; texts made while the game runs go through `t('…', { name: value })`, and through `say(element, () => t('…'))` when they stay on the screen while the language can change. Names of places stay as they are.
+
+To add a language, copy `src/lang/de.js`, translate the right side, and add a line to `LANGS` in `src/lang.js`. When an English text changes, change its key in every language file too: `test/lang.test.mjs` lists texts that are missing or left over.
+
 ## Testing and debugging
 
 - `npm test` checks the physics, telemetry, tuning, easy mode, bollards, the outline of the map, every shop name and the sound loops without a browser.

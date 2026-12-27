@@ -57,6 +57,21 @@ export function guide(car, bay = BAY) {
 
 /** The starting places of a timed run. */
 export const STARTS = { porta: 'the Porta Nigra', dom: 'the Cathedral', station: 'the Hauptbahnhof' };
+/** The challenge in a link such as ?beat=3:42&start=dom: { time, from }, or null. */
+export function challenge(search) {
+  const q = new URLSearchParams(search),
+    m = /^(\d{1,3}):([0-5]\d)$/.exec(q.get('beat') ?? ''),
+    time = m ? m[1] * 60 + +m[2] : 0,
+    from = q.get('start');
+  return time ? { time, from: Object.hasOwn(STARTS, from) ? from : 'porta' } : null;
+}
+/** Address of the game for sharing: with the time to beat after a timed run, and with the place where it is shared. */
+export function shareUrl(game, { time, from }, where) {
+  const q = [];
+  if (from && time >= 1) q.push(`beat=${clock(time)}`, `start=${from}`);
+  if (where) q.push(`from=${where}`);
+  return q.length ? `${game}?${q.join('&')}` : game;
+}
 /**
  * Keeps the best time for each starting place in the browser.
  * Returns { best, before, isNew }: the best time now, the one before this run, and whether this run is the best.

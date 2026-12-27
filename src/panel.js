@@ -1,4 +1,5 @@
 // Tuning sliders + live telemetry. Values are written straight into the object the car reads.
+import { t } from './lang.js';
 import { SPEC, defaults, sanitize } from './tuning.js';
 const KEY = 'porta-nigra-tuning',
   $ = (s) => document.querySelector(s);
@@ -78,8 +79,8 @@ export class Panel {
     $('#t-slip').textContent = Math.abs(r.slip).toFixed(0) + '°';
     $('#t-spin').textContent = T.spinouts;
     $('#t-peak').textContent = T.peakSlip.toFixed(0) + '°';
-    $('#t-surf').textContent = r.surface;
-    $('#t-state').textContent = r.drifting ? 'drift' : 'grip';
+    $('#t-surf').textContent = t(r.surface);
+    $('#t-state').textContent = t(r.drifting ? 'drift' : 'grip');
     const g = this.g,
       W = 560,
       h = 150,

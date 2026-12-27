@@ -1,7 +1,9 @@
 // The end of the game: congratulations, the credits, then a window for sharing the drive.
 import './finale.css';
-import { clock, STARTS } from './arrival.js';
+import { version } from '../package.json';
+import { clock, shareUrl, STARTS } from './arrival.js';
 import { G, logo } from './brand.js';
+import { num, t } from './lang.js';
 
 export const GAME = 'https://aryamangodara.github.io/porta-nigra-driving-simulator/';
 /** The developer's own pages, shown in the credits. */
@@ -29,11 +31,11 @@ export const THANKS = [
   ['3D engine', 'https://threejs.org/', 'Three.js'],
 ];
 /** Pages that take a link to share; Instagram has none and gets a picture instead. */
-export const shareLinks = (text) => ({
-  WhatsApp: `https://wa.me/?text=${encodeURIComponent(`${text} ${GAME}`)}`,
-  X: `https://x.com/intent/post?${new URLSearchParams({ text, url: GAME })}`,
-  Facebook: `https://www.facebook.com/sharer/sharer.php?${new URLSearchParams({ u: GAME })}`,
-  LinkedIn: `https://www.linkedin.com/sharing/share-offsite/?${new URLSearchParams({ url: GAME })}`,
+export const shareLinks = (text, url) => ({
+  WhatsApp: `https://wa.me/?text=${encodeURIComponent(`${text} ${url('whatsapp')}`)}`,
+  X: `https://x.com/intent/post?${new URLSearchParams({ text, url: url('x') })}`,
+  Facebook: `https://www.facebook.com/sharer/sharer.php?${new URLSearchParams({ u: url('facebook') })}`,
+  LinkedIn: `https://www.linkedin.com/sharing/share-offsite/?${new URLSearchParams({ url: url('linkedin') })}`,
 });
 const ICONS = {
   WhatsApp:
@@ -48,12 +50,12 @@ const ICONS = {
 };
 const icon = (k) =>
     `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${ICONS[k]}"/></svg>`,
-  link = ([k, url, t]) =>
-    `<a class="pill" href="${url}" target="_blank" rel="noopener"><small>${k}</small><span>${t}</span></a>`;
+  link = ([k, url, name]) =>
+    `<a class="pill" href="${url}" target="_blank" rel="noopener"><small>${k}</small><span>${name}</span></a>`;
 
 export class Finale {
-  /** drive: go on driving, menu: back to the start screen */
-  constructor({ drive, menu }) {
+  /** drive: go on driving, again: the same drive once more, menu: back to the start screen */
+  constructor(actions) {
     this.on = false;
     this.timers = [];
     this.raf = 0;
@@ -72,8 +74,9 @@ export class Finale {
         <p class="best"></p>
         <dl><div><dt>Time</dt><dd></dd></div><div><dt>Distance</dt><dd></dd></div><div><dt>Top speed</dt><dd></dd></div></dl>
         <div class="won-actions">
-          <button data-go="roll">Show credits</button>
+          <button data-go="again">Drive again</button>
           <button data-go="share" class="plain">Share drive</button>
+          <button data-go="roll" class="plain">Show credits</button>
         </div>
       </section>
       <section class="roll" role="dialog" aria-label="Credits">
@@ -82,7 +85,7 @@ export class Finale {
             <div class="hero">
               <div class="mark">${logo(72)}</div>
               <h2>Porta Nigra Drive</h2>
-              <p class="subtitle">Trier, Germany · Edition 1.8</p>
+              <p class="subtitle">Trier, Germany · Edition <span>${version.split('.', 2).join('.')}</span></p>
               <div class="rule" aria-hidden="true"></div>
             </div>
             <div class="credit-block">
@@ -133,7 +136,7 @@ export class Finale {
           <div class="nets">${Object.keys(ICONS)
             .map((k) => `<button data-net="${k}">${icon(k)}${k}</button>`)
             .join('')}<button data-net="copy">Copy text and link</button></div>
-          <footer><button data-go="drive">Keep driving</button><button data-go="menu" class="plain">Main menu</button></footer>
+          <footer><button data-go="again">Drive again</button><button data-go="drive" class="plain">Keep driving</button><button data-go="menu" class="plain">Main menu</button></footer>
         </div>
       </section>`;
     document.body.append(el);
@@ -161,11 +164,11 @@ export class Finale {
       const { go, net, act } = b.dataset;
       if (act === 'pause') {
         this.paused = !this.paused;
-        this.pauseBtn.textContent = this.paused ? 'Resume' : 'Pause';
+        this.pauseBtn.textContent = t(this.paused ? 'Resume' : 'Pause');
       } else if (net) this.send(net);
-      else if (go === 'drive' || go === 'menu') {
+      else if (Object.hasOwn(actions, go)) {
         this.close();
-        (go === 'drive' ? drive : menu)();
+        actions[go]();
       } else if (go) this.show(go);
     });
   }
@@ -178,7 +181,7 @@ export class Finale {
     this.paused = false;
     this.pauseUntil = 0;
     this.dragging = false;
-    this.pauseBtn.textContent = 'Pause';
+    this.pauseBtn.textContent = t('Pause');
     this.scrollY = 0;
     this.appliedY = 0;
     this.stage.scrollTop = 0;
@@ -229,31 +232,45 @@ export class Finale {
     if (step === 'won') this.timers.push(setTimeout(() => this.show('roll'), 9000));
     if (step === 'roll') this.startScroll();
     if (step === 'share')
-      this.note.textContent = "Challenge your friends to find the developer's home faster than you.";
+      this.note.textContent = t("Challenge your friends to find the developer's home faster than you.");
   }
   /** best: what record() says about a timed run; a free drive has no time */
-  open({ time, dist, top, from }, best) {
-    const km = `${(dist / 1000).toFixed(1)} km`,
+  open({ time, dist, top, from }, best, beat) {
+    const km = `${num(dist / 1000, 1)} km`,
       speed = `${Math.round(top * 3.6)} km/h`,
-      place = STARTS[from];
+      place = from && t(STARTS[from]);
     this.on = true;
     this.shot = false;
+    this.url = (where) => shareUrl(GAME, { time, from }, where);
     this.text = place
-      ? `I found the developer's home in Trier in ${clock(time)}, starting from ${place}, on Porta Nigra Drive. Can you find it faster?`
-      : "I found the developer's home in Trier on Porta Nigra Drive. Can you find it?";
+      ? t(
+          "I found the developer's home in Trier in {time}, starting from {place}, on Porta Nigra Drive. Can you find it faster?",
+          { time: clock(time), place },
+        )
+      : t("I found the developer's home in Trier on Porta Nigra Drive. Can you find it?");
     const dd = this.el.querySelectorAll('.won dd');
     dd[0].parentElement.hidden = !place;
     dd[0].textContent = clock(time);
     dd[1].textContent = km;
     dd[2].textContent = speed;
-    this.el.querySelector('.best').textContent = !place
-      ? 'This was a free drive without a time. For a timed run, start again from the main menu.'
-      : !best.isNew
-        ? `Your best time from ${place} is ${clock(best.best)}.`
+    const note = this.el.querySelector('.best');
+    if (!place) note.textContent = t('This was a free drive without a time. "Drive again" starts a timed run.');
+    else if (beat?.from === from) {
+      const late = Math.floor(time) - beat.time,
+        values = { gap: clock(Math.abs(late)), time: clock(beat.time) };
+      note.textContent =
+        late < 0
+          ? t('Challenge won! You were {gap} faster than the {time} to beat.', values)
+          : late
+            ? t('{gap} too slow for the {time} to beat. Try again!', values)
+            : t('Exactly the {time} to beat. One second faster and you win!', values);
+    } else
+      note.textContent = !best.isNew
+        ? t('Your best time from {place} is {time}.', { place, time: clock(best.best) })
         : best.before === null
-          ? `Your first time from ${place}. Can you beat it?`
-          : `New best time from ${place}! Before: ${clock(best.before)}.`;
-    this.result = [km, place ? clock(time) : 'Free drive', speed].join('  ·  ');
+          ? t('Your first time from {place}. Can you beat it?', { place })
+          : t('New best time from {place}! Before: {time}.', { place, time: clock(best.before) });
+    this.result = [km, place ? clock(time) : t('Free drive'), speed].join('  ·  ');
     this.el.hidden = false;
     this.show('won');
   }
@@ -304,13 +321,13 @@ export class Finale {
     }
   }
   async send(net) {
-    const say = (t) => (this.note.textContent = t);
+    const say = (text) => (this.note.textContent = text);
     if (net === 'copy') {
-      const all = `${this.text} ${GAME}`;
-      return say((await this.copy(all)) ? 'Text and link copied.' : all);
+      const all = `${this.text} ${this.url('copy')}`;
+      return say((await this.copy(all)) ? t('Text and link copied.') : all);
     }
     if (net === 'share') {
-      const words = { text: `${this.text} ${GAME}` },
+      const words = { text: `${this.text} ${this.url('share')}` },
         withPicture = { ...words, files: [this.file] };
       try {
         await navigator.share(this.file && navigator.canShare?.(withPicture) ? withPicture : words);
@@ -320,18 +337,18 @@ export class Finale {
       return;
     }
     if (net !== 'Instagram') {
-      window.open(shareLinks(this.text)[net], '_blank', 'noopener');
+      window.open(shareLinks(this.text, this.url)[net], '_blank', 'noopener');
       return;
     }
     // Instagram takes pictures only: save it
-    if (!this.file) return say('The picture is not ready yet. Try again in a moment.');
+    if (!this.file) return say(t('The picture is not ready yet. Try again in a moment.'));
     const a = Object.assign(document.createElement('a'), {
       href: URL.createObjectURL(this.file),
       download: this.file.name,
     });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    say('Picture saved. Create a post on Instagram and choose it there.');
+    say(t('Picture saved. Create a post on Instagram and choose it there.'));
     window.open('https://www.instagram.com/', '_blank', 'noopener');
   }
 }

@@ -33,4 +33,13 @@ test('counting: of the page before, only the site is sent', () => {
   assert.equal(from(`https://${HOST}/other`), null);
   assert.equal(from(''), null);
 });
+test('counting: a tagged link says where the visit comes from', () => {
+  const from = (search, referrer = 'https://example.org/') =>
+    new URL(countUrl('visit', { ...live, search, referrer })).searchParams.get('r');
+  assert.equal(from('?from=whatsapp'), 'whatsapp');
+  assert.equal(from('?beat=3:42&start=dom&from=LinkedIn'), 'linkedin');
+  assert.equal(from('?from=<b>someone@example.org'), 'https://example.org'); // only short, plain words
+  assert.equal(from(''), 'https://example.org');
+  assert.equal(new URL(countUrl('start', { ...live, search: '?from=x' })).searchParams.get('r'), null);
+});
 test('counting: the site code is only the code, not the whole address', () => assert.match(SITE, /^[a-z0-9-]*$/));

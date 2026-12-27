@@ -36,19 +36,23 @@ Open the address it prints. `npm run build` writes a static site to `dist/`. Eve
 | Shift | Boost (fills while drifting) |
 | G | Tuning sliders and telemetry |
 | C | Camera: chase, far, bonnet, bumper |
-| T | Afternoon, golden hour, night |
+| T | Afternoon, golden hour, night (starts with the sky over Trier right now) |
 | N | Weather: clear, overcast, rain, thunderstorm, valley fog, light snow |
 | L / H | Headlights / horn |
 | R | Back to the nearest road |
 | J | Next sight: Porta Nigra, Hauptmarkt, cathedral, Hauptbahnhof, Kornmarkt, Römerbrücke, Westbahnhof |
 | B | Motion blur on / off |
-| P / M | Pause / mute |
+| P / M | Pause screen / mute |
 | Esc | Back to the main menu |
 | Mouse drag | Look around |
 
 On phones and tablets the car drives itself forward in easy mode: tap an arrow to set off, steer with the two arrows, hold Brake to stop and keep holding to reverse. It slows for bends, walls and traffic. Menu > Controls switches to manual steering and pedals.
 
 PCs get the full graphics, phones a lighter version (`src/quality.js`). `?mobile=1` or `?mobile=0` in the address forces either.
+
+The game speaks English and German. It follows the browser; the list on the start screen or `?lang=de` changes it.
+
+`?from=whatsapp` (any short word) tells the visit counter where a link was shared. `?beat=3:42&start=dom` opens the game with a time to beat; `start` is `porta`, `dom` or `station`. The share buttons at the finish make such links themselves.
 
 Gamepads work too: left stick, triggers, A for handbrake, B for horn, X or RB for boost.
 
@@ -94,7 +98,8 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 | `places.js`, `area.js` | Fixed points and bridges shared with the map tools; the outline of the drivable area |
 | `signs.js` | Which wall carries which shop sign |
 | `tracks.js`, `spouts.js` | Rails, platforms, masts and trains; fountain water |
-| `trier-time.js` | The time in Trier for every clock |
+| `trier-time.js` | The time in Trier for every clock, and the sky that fits it |
+| `lang.js`, `lang/` | Languages: choosing and switching; the texts of each language |
 | `border.js` | Police roadblocks at the edge of the map |
 | `terrain.js` | Ground heights |
 | `decals.js`, `particles.js`, `pigeons.js` | Road wear and poster columns; smoke, spray and sparks; birds |

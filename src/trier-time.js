@@ -10,6 +10,25 @@ export const trierTime = (date = new Date()) => {
   const [h, m] = berlin.format(date).split(':').map(Number);
   return { h, m };
 };
+/** Height of the sun over Trier in degrees, good to about half a degree. */
+export function sunHeight(date = new Date()) {
+  const rad = Math.PI / 180,
+    d = date / 864e5 - 10957.5, // days since noon on 1 January 2000
+    g = (357.529 + 0.98560028 * d) * rad,
+    q = 280.459 + 0.98564736 * d,
+    l = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad,
+    e = 23.44 * rad,
+    dec = Math.asin(Math.sin(e) * Math.sin(l)),
+    ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)),
+    hour = (280.46062 + 360.98564737 * d + 6.644) * rad - ra,
+    lat = 49.76 * rad;
+  return Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(hour)) / rad;
+}
+/** The sky that fits Trier right now: 0 afternoon, 1 golden hour (sun 4° under to 6° over the horizon), 2 night. */
+export const skyNow = (date) => {
+  const h = sunHeight(date);
+  return h > 6 ? 0 : h > -4 ? 1 : 2;
+};
 /** Turn of the hour and minute hand, clockwise from twelve, in radians. */
 export const handAngles = ({ h, m }) => [((h % 12) + m / 60) * (Math.PI / 6), (m * Math.PI) / 30];
 

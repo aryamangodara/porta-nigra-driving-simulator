@@ -393,7 +393,7 @@
   left: 50%;
   transform: translate(-50%, -50%);
   width: min(840px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   overflow: auto;
   display: grid;
   grid-template-columns: 5fr 6fr;
@@ -402,11 +402,14 @@
   border-radius: 16px;
   box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
 }
+/* the whole square picture, never cropped */
 .share img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
   display: block;
+  width: calc(100% - 32px);
+  aspect-ratio: 1;
+  margin: 16px;
+  align-self: center;
+  border-radius: 10px;
 }
 .share > div {
   padding: clamp(20px, 3vw, 34px);
@@ -463,8 +466,12 @@
 }
 .share footer {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 22px;
+}
+#finale .share footer button {
+  padding-inline: 16px;
 }
 @media (max-width: 640px) {
   .won dl {
@@ -492,7 +499,8 @@
     grid-template-columns: 1fr;
   }
   .share img {
-    height: 24vh;
+    width: min(calc(100% - 32px), 38dvh);
+    margin: 16px auto 0;
   }
   #finale .share footer button {
     flex: 1;
@@ -505,5 +513,35 @@
   }
   #finale .won :is(p, dl) {
     margin-bottom: 12px;
+  }
+  /* a phone held sideways: everything has to fit without scrolling */
+  #finale .share {
+    grid-template-columns: auto 1fr;
+    max-height: calc(100dvh - 16px);
+  }
+  .share img {
+    width: calc(100dvh - 44px);
+    margin: 12px 0 12px 12px;
+  }
+  .share > div {
+    padding: 10px 20px;
+    align-self: center;
+  }
+  #finale .share .eyebrow {
+    display: none;
+  }
+  #finale .share :is(h2, p, .nets) {
+    margin-bottom: 8px;
+  }
+  .nets {
+    gap: 8px;
+  }
+  #finale .share button {
+    padding: 10px 14px;
+    font-size: 14px;
+  }
+  .share footer {
+    margin-top: 12px;
+    gap: 8px;
   }
 }
