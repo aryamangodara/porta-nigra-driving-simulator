@@ -3,11 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#15140f" />
+    <meta name="theme-color" content="#a9bccd" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="author" content="Aryaman Godara" />
+    <link rel="preload" as="image" href="/loading.webp" fetchpriority="high" />
     <title>Porta Nigra Drive</title>
     <link
       rel="icon"
@@ -22,7 +23,7 @@
         margin: 0;
         height: 100%;
         overflow: hidden;
-        background: #15140f;
+        background: #a9bccd;
         color: #f4f1ea;
         font-family:
           system-ui,
@@ -36,6 +37,18 @@
       body > canvas {
         position: fixed;
         inset: 0;
+      }
+      #cover {
+        position: fixed;
+        inset: 0;
+        background:
+          url(/loading.webp) center / cover,
+          linear-gradient(#5f8fc4, #c9d6df 55%, #9a8f80 56%, #7d766c);
+        transition: opacity 1.2s;
+      }
+      #cover.off {
+        opacity: 0;
+        pointer-events: none;
       }
       #menu {
         position: fixed;
@@ -102,7 +115,24 @@
         font-size: 16px;
         min-height: 47px;
         display: flex;
-        align-items: center;
+        flex-direction: column;
+        justify-content: center;
+        gap: 9px;
+      }
+      #bar {
+        width: min(340px, 70vw);
+        height: 5px;
+        border-radius: 3px;
+        background: rgba(255, 255, 255, 0.28);
+        overflow: hidden;
+      }
+      #bar i {
+        display: block;
+        height: 100%;
+        background: #f0b44c;
+        transform: scaleX(0.03);
+        transform-origin: left;
+        transition: transform 0.5s;
       }
       .keys {
         display: flex;
@@ -701,13 +731,17 @@
       </div>
     </div>
     <div id="toast" role="status"></div>
+    <div id="cover"></div>
     <div id="menu">
       <h1>Porta Nigra Drive</h1>
       <p>
         Take a car through the centre of Trier: the Roman gate, the Hauptmarkt with its fountain, the cathedral and the
         avenues to the Hauptbahnhof. You fit through the gateways.
       </p>
-      <div id="loading"><span id="status">Loading…</span></div>
+      <div id="loading">
+        <span id="status" role="status">Loading…</span>
+        <div id="bar"><i></i></div>
+      </div>
       <div class="go">
         <button id="start" hidden>Start at the Porta Nigra</button><button id="start-mkt" hidden>Hauptmarkt</button
         ><button id="start-dom" hidden>Cathedral</button><button id="start-hbf" hidden>Hauptbahnhof</button>

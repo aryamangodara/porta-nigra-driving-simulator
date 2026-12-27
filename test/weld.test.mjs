@@ -12,3 +12,11 @@ test('weld: fewer vertices, exactly the same triangles', () => {
     for (const k of ['position', 'normal', 'uv']) assert.deepEqual(back.attributes[k].array, flat.attributes[k].array);
   }
 });
+
+test('a buffer that is written to later keeps its full size', () => {
+  // tyre marks start as zeros; merging them once left no room for a single mark and stopped the picture
+  const attribute = { array: new Float32Array(180), itemSize: 3, count: 60, usage: 35048 },
+    g = { index: null, attributes: { position: attribute }, setAttribute: assert.fail, setIndex: assert.fail };
+  weldGeometry(g, class {});
+  assert.equal(g.attributes.position.array.length, 180);
+});

@@ -34,10 +34,11 @@ export async function loadPeople(url) {
 /** Texture row for a point in a looping clip; phase counts loops. */
 const row = (clip, phase) => A.clips[clip].first + (phase - Math.floor(phase)) * A.clips[clip].frames;
 
+const NEAR = LOW ? 9 : 16; // beyond this many metres people get the light body
 /** About 1.8 m tall. Every part hangs on one bone. aCol: 0 skin, 1 top, 2 legs, 3 hair or cap, 4 shoes. */
-export function body(cap = false) {
+export function body(cap = false, far = false) {
   const out = [],
-    n = LOW ? 6 : 8,
+    n = far ? 4 : LOW ? 6 : 8,
     { thigh, shin, upperArm, forearm } = A.size,
     add = (bone, g, col) => {
       if (g.index) g = g.toNonIndexed();
@@ -50,7 +51,8 @@ export function body(cap = false) {
     // modelled upright and facing +x, relative to the joint
     upright = (bone, g, col) =>
       add(bone, g.applyQuaternion(new THREE.Quaternion(...A.rest[A.bones.indexOf(bone)]).invert()), col),
-    ball = (x, y, z, rx, ry, rz) => new THREE.SphereGeometry(1, n + 2, n).scale(rx, ry, rz).translate(x, y, z),
+    ball = (x, y, z, rx, ry, rz) =>
+      new THREE.SphereGeometry(1, n + (far ? 1 : 2), far ? 3 : n).scale(rx, ry, rz).translate(x, y, z),
     lathe = (points) =>
       new THREE.LatheGeometry(
         points.map((p) => new THREE.Vector2(...p)),
@@ -200,6 +202,33 @@ function crowd(scene, geo, mat, n, r) {
   scene.add(m);
   return { m, pose, look, wear };
 }
+/** The same people twice: in full detail nearby and with a light body further away. */
+function twoCrowds(scene, near, far, mat, n, r) {
+  const list = [crowd(scene, near, mat, n, r), crowd(scene, far, mat, n, r)];
+  list[1].look = Object.assign(list[1].look, list[0].look);
+  const used = [0, 0];
+  for (const c of list) c.m.frustumCulled = false;
+  return {
+    list,
+    start: () => used.fill(0),
+    /** Draws person i. d: metres from the camera. */
+    put(i, matrix, pose, d) {
+      const k = +(d > NEAR),
+        c = list[k],
+        slot = used[k]++;
+      c.wear(slot, i);
+      c.m.setMatrixAt(slot, matrix);
+      c.pose.array.set(pose, slot * 4);
+    },
+    end() {
+      list.forEach((c, k) => {
+        c.m.count = used[k];
+        c.m.visible = used[k] > 0;
+        c.m.instanceMatrix.needsUpdate = c.pose.needsUpdate = true;
+      });
+    },
+  };
+}
 
 export class People {
   constructor(scene, surf, colliders, n = Q.people) {
@@ -207,11 +236,12 @@ export class People {
     this.col = colliders;
     this.r = Math.random;
     const geo = body(),
+      far = body(false, true),
       mat = material();
     this.o = new THREE.Object3D();
     this.max = n;
-    Object.assign(this, crowd(scene, geo, mat, n, this.r));
-    this.m.frustumCulled = false;
+    this.draw = twoCrowds(scene, geo, far, mat, n, this.r);
+    this.worn = new Int32Array(n).fill(-1); // whose umbrella is in which slot
     this.list = Array.from({ length: n }, () => ({
       on: false,
       x: 0,
@@ -254,6 +284,7 @@ export class People {
     this.umbCol.forEach((c, i) => this.umb.setColorAt(i, c));
     scene.add(this.umb);
     this.geo = geo;
+    this.far = far;
     this.mat = mat;
     this.scene = scene;
   }
@@ -320,6 +351,7 @@ export class People {
     this.car = car;
     if (first) for (const p of this.list) p.on = false;
     let n = 0;
+    this.draw.start();
     const want = Math.round(this.max * share);
     this.list.forEach((p, i) => {
       const dx = p.x - car.x,
@@ -395,31 +427,34 @@ export class People {
       p.road = sf === 1;
       // well behind the camera: they walk on but are not drawn
       if (this.eye && (p.x - this.eye.x) * this.dir.x + (p.z - this.eye.z) * this.dir.z < -14) return;
-      if (this.wear(n, i)) {
+      if (this.worn[n] !== i) {
+        this.worn[n] = i;
         this.umb.setColorAt(n, this.umbCol[i]);
         this.umb.instanceColor.needsUpdate = true;
       }
       o.position.set(p.x, sf === 1 || sf === 5 ? 0 : KERB, p.z);
       o.rotation.set(0, -p.a, 0);
-      o.scale.setScalar(this.eye && Math.hypot(p.x - this.eye.x, p.z - this.eye.z) < 1.9 ? 0.001 : p.h); // never right in front of the lens
+      const away = this.eye ? Math.hypot(p.x - this.eye.x, p.z - this.eye.z) : 0;
+      o.scale.setScalar(this.eye && away < 1.9 ? 0.001 : p.h); // never right in front of the lens
       o.updateMatrix();
-      this.m.setMatrixAt(n, o.matrix);
       this.umb.setMatrixAt(n, o.matrix);
       const running = p.run > 0.02;
-      this.pose.array.set(
+      this.draw.put(
+        i,
+        o.matrix,
         [
           running ? row(p.gait, p.ph) : row(p.still, p.rest),
           row(running ? 'jog' : p.gait, p.ph),
           running ? p.run : p.st,
           +(rain > 0.3),
         ],
-        n * 4,
+        away,
       );
       n++;
     });
-    this.m.count = n;
+    this.draw.end();
     this.umb.count = rain > 0.3 ? n : 0;
-    this.m.instanceMatrix.needsUpdate = this.umb.instanceMatrix.needsUpdate = this.pose.needsUpdate = true;
+    this.umb.instanceMatrix.needsUpdate = true;
   }
 }
 
@@ -502,8 +537,8 @@ export function buildCafes(scene, map, surf, solid) {
   return { poles, seats, tables: done.length };
 }
 /** People who stay in one place, drawn only near the camera. Returns { look, update(x, z, poseOf) }. */
-export function settle(scene, geo, mat, places, r) {
-  const { m, pose, look, wear } = crowd(scene, geo, mat, places.length, r),
+export function settle(scene, geo, far, mat, places, r) {
+  const draw = twoCrowds(scene, geo, far, mat, places.length, r),
     o = new THREE.Object3D(),
     at = places.map(([x, y, z, a]) => {
       o.position.set(x, y, z);
@@ -511,20 +546,15 @@ export function settle(scene, geo, mat, places, r) {
       o.updateMatrix();
       return o.matrix.clone();
     });
-  m.frustumCulled = false;
   return {
-    look,
+    look: draw.list[0].look,
     update(x, z, poseOf) {
-      let n = 0;
+      draw.start();
       places.forEach((p, i) => {
-        if (Math.hypot(p[0] - x, p[2] - z) > (LOW ? 60 : 95)) return;
-        wear(n, i);
-        m.setMatrixAt(n, at[i]);
-        pose.array.set(poseOf(i), n++ * 4);
+        const d = Math.hypot(p[0] - x, p[2] - z);
+        if (d < (LOW ? 60 : 95)) draw.put(i, at[i], poseOf(i), d);
       });
-      m.count = n;
-      m.visible = n > 0;
-      m.instanceMatrix.needsUpdate = pose.needsUpdate = true;
+      draw.end();
     },
   };
 }
@@ -534,7 +564,7 @@ export function seat(people, seats) {
     guests = seats.map(() => ({ clip: r() < 0.55 ? 'sitTalk' : 'sit', phase: r() })),
     // the clip sits behind its origin
     places = seats.map(([x, z, a]) => [x + Math.cos(a) * 0.3, KERB, z + Math.sin(a) * 0.3, -a]),
-    group = settle(people.scene, people.geo, people.mat, places, r);
+    group = settle(people.scene, people.geo, people.far, people.mat, places, r);
   return (dt) => {
     for (const g of guests) g.phase += dt / A.clips[g.clip].length;
     group.update(people.eye.x, people.eye.z, (i) => {

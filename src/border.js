@@ -276,6 +276,7 @@ export function buildBorder(scene, map, surf, solid) {
     officers = settle(
       scene,
       body(true),
+      body(true, true),
       material(),
       cops.map(([x, z, a]) => [x, surf(x, z) === 1 ? 0 : KERB, z, -a]),
       r,

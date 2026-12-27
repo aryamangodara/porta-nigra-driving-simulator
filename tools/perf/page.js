@@ -1,5 +1,5 @@
 // Runs inside the game (see run.mjs). Returns the measurements; run.mjs compares them with limits.json.
-export async function measure({ seconds }) {
+export async function measure({ seconds, route, only }) {
   const g = window.__game,
     R = g.renderer,
     wait = (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -59,17 +59,18 @@ export async function measure({ seconds }) {
       Object.assign(g.car, { x: x + Math.sin(a) * 25, z: z + Math.sin(a * 1.3) * 30, vx: 10 });
       g.advance(1 / 60, { throttle: 0, brake: 0, steer: 0, handbrake: 0 });
       if (f % 5) continue;
-      const top = P.m.geometry.attributes.iTop.array;
-      for (let n = 0; n < P.m.count; n++) {
-        P.m.getMatrixAt(n, M);
-        const e = M.elements,
-          i = P.list.findIndex((p) => p.on && Math.abs(p.x - e[12]) < 1e-3 && Math.abs(p.z - e[14]) < 1e-3);
-        if (i < 0) continue;
-        const c = top.slice(n * 3, n * 3 + 3).join();
-        out.shirtChecks++;
-        if (worn.has(i) && worn.get(i) !== c) out.shirtChanges++;
-        worn.set(i, c);
-      }
+      for (const { m } of P.draw.list)
+        for (let n = 0; n < m.count; n++) {
+          const top = m.geometry.attributes.iTop.array;
+          m.getMatrixAt(n, M);
+          const e = M.elements,
+            i = P.list.findIndex((p) => p.on && Math.abs(p.x - e[12]) < 1e-3 && Math.abs(p.z - e[14]) < 1e-3);
+          if (i < 0) continue;
+          const c = top.slice(n * 3, n * 3 + 3).join();
+          out.shirtChecks++;
+          if (worn.has(i) && worn.get(i) !== c) out.shirtChanges++;
+          worn.set(i, c);
+        }
     }
   }
 
@@ -87,27 +88,89 @@ export async function measure({ seconds }) {
     }
   }
 
+  // everybody in town stands around the car
+  const gather = () => {
+    const P = g.people,
+      { x, z } = g.car;
+    for (const p of P.list)
+      if (!p.on || Math.hypot(p.x - x, p.z - z) > 24)
+        for (let k = 0; k < 12; k++) {
+          const a = Math.random() * 6.283,
+            d = 5 + Math.random() * 17,
+            px = x + Math.cos(a) * d,
+            pz = z + Math.sin(a) * d;
+          if (!P.free(px, pz)) continue;
+          Object.assign(p, { on: true, x: px, z: pz, wait: 0, dodge: 0 });
+          P.goal(p, 3);
+          break;
+        }
+  };
+  const key = (code, down) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+
   // ---- real driving, in real time, by day and on a rainy night
   {
     g.resume();
     Object.assign(g.touch, { on: true, easy: true }); // the car drives itself
-    for (const [name, at, weather, time] of [
+    for (const [name, at, weather, time, crowd, wild, trip] of [
+      ['Hauptmarkt to Hauptbahnhof', spots.Hauptmarkt, 'clear', 0, false, false, true],
+      ['Drifts and crashes, day', spots.Hauptbahnhof, 'clear', 0, false, true],
+      ['Drifts and crashes, night', spots['Porta Nigra'], 'rain', 2, false, true],
+      ['Crowd, day', spots.Hauptmarkt, 'clear', 0, true],
+      ['Crowd, rainy night', spots.Hauptmarkt, 'rain', 2, true],
       ['Day, Hauptmarkt', spots.Hauptmarkt, 'clear', 0],
       ['Day, Porta Nigra', spots['Porta Nigra'], 'clear', 0],
       ['Rainy night', spots['Porta Nigra'], 'rain', 2],
     ]) {
+      if (only && !name.toLowerCase().includes(only)) continue;
       console.info('perf: driving, ' + name);
       g.go(at);
       g.setWeather(weather, true);
       g.setTime(time);
-      g.assist.parked = false;
+      g.touch.on = !crowd && !wild;
+      g.assist.parked = !!(crowd || wild);
+      if (crowd) gather();
+      const way = trip ? await route() : null;
       await wait(300);
       const t = [];
       let frame = R.info.render.frame,
         last = performance.now(),
         far = 0,
+        gathered = 0,
+        hits = 0,
+        slides = 0,
+        near = 0,
+        gpu = 0,
         run = true;
       const tick = () => {
+        if (wild) {
+          // thrown sideways at full speed into whatever is there, again and again
+          const now = performance.now(),
+            c = g.car;
+          if (now - gathered > 1500) {
+            gathered = now;
+            g.go(at);
+            const a = c.psi + hits * 0.9;
+            Object.assign(c, { vx: Math.cos(a) * 22, vz: Math.sin(a) * 22 });
+            hits++;
+            key('KeyW', true);
+            key('KeyA', true);
+            key('Space', true);
+          }
+          if (c.slip > 0.35) slides++;
+        }
+        if (crowd) {
+          const now = performance.now();
+          if (now - gathered > 500) {
+            gathered = now;
+            gather();
+            near = Math.max(
+              near,
+              g.people.list.filter((p) => p.on && Math.hypot(p.x - g.car.x, p.z - g.car.z) < 25).length,
+            );
+            key('KeyW', Math.hypot(g.car.vx, g.car.vz) < 9);
+            key('KeyA', true);
+          }
+        }
         if (R.info.render.frame !== frame) {
           const now = performance.now();
           t.push(now - last);
@@ -118,15 +181,31 @@ export async function measure({ seconds }) {
         if (run) requestAnimationFrame(tick);
       };
       tick();
-      await wait(seconds * 1000);
+      if (way) {
+        const late = performance.now() + 120e3;
+        while (way.left() > 12 && performance.now() < late) await wait(250);
+        way.done();
+      } else await wait(seconds * 1000);
       run = false;
-      t.push(performance.now() - last);
+      t.push(performance.now() - last); // before anything else is measured
+      if (crowd || wild) {
+        key('Space', false);
+        key('KeyW', false);
+        key('KeyA', false);
+        gpu = Array.from({ length: 9 }, draw).sort((a, b) => a - b)[4];
+      }
       const s = t.slice(1).sort((a, b) => a - b);
       out.drives[name] = {
         fps: (1000 * s.length) / s.reduce((a, b) => a + b, 0),
         slowFrameMs: s[Math.floor(s.length * 0.99)],
         freezeMs: s.at(-1),
         metres: far,
+        left: way?.left(),
+        lifted: way?.lifted(),
+        length: way?.length,
+        near,
+        gpu,
+        slides: wild ? slides : null,
       };
     }
   }

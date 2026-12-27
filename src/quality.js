@@ -11,6 +11,10 @@ export const Q = LOW
   ? {
       ratio: 1.25,
       pixels: 1.1e6,
+      cloudMap: 512,
+      cloudNoise: 48,
+      cloudSteps: 26,
+      cloudRush: 4,
       minRatio: 0.6,
       samples: 2,
       shadow: 2048,
@@ -35,6 +39,10 @@ export const Q = LOW
   : {
       ratio: 1.5,
       pixels: 1.4e6,
+      cloudMap: 1024,
+      cloudNoise: 80,
+      cloudSteps: 48,
+      cloudRush: 8,
       minRatio: 0.75,
       samples: 4,
       shadow: 4096,

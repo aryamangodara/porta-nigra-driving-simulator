@@ -36,11 +36,12 @@ export function weld(arrays, count) {
   return { index, keep: keep.subarray(0, n) };
 }
 
-/** Welds a BufferGeometry in place. */
+const STATIC = 35044; // THREE.StaticDrawUsage
+/** Welds a BufferGeometry in place. Leaves alone what is written to later, such as tyre marks: it needs its full size. */
 export function weldGeometry(g, BufferAttribute) {
   if (g.index) return;
   const own = Object.entries(g.attributes).filter(([, a]) => !a.isInstancedBufferAttribute);
-  if (!own.length || own.some(([, a]) => a.isInterleavedBufferAttribute)) return;
+  if (!own.length || own.some(([, a]) => a.isInterleavedBufferAttribute || (a.usage ?? STATIC) !== STATIC)) return;
   const { index, keep } = weld(
     own.map(([, a]) => [a.array, a.itemSize]),
     g.attributes.position.count,

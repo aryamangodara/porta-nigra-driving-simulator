@@ -15,6 +15,7 @@ import { buildDecals } from './decals.js';
 import { Particles } from './particles.js';
 import { Pigeons } from './pigeons.js';
 import { Assist } from './assist.js';
+import { Clouds } from './clouds.js';
 import { weldGeometry } from './weld.js';
 import { buildBollards } from './bollards.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -38,10 +39,13 @@ import { clamp, damp, angDiff, lerp } from './util.js';
 
 patchShaders();
 const $ = (s) => document.querySelector(s),
+  STEPS = 9, // calls of status() below
   status = async (s) => {
     $('#status').textContent = s;
+    $('#bar i').style.transform = `scaleX(${++steps / (STEPS + 1)})`;
     await new Promise((r) => setTimeout(r, 30));
   };
+let steps = 0;
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -70,15 +74,23 @@ const out = new OutputPass(),
   grade = gradePass(out);
 composer.addPass(out);
 let ratio = Math.min(devicePixelRatio, Q.ratio);
+const shown = {};
 const resize = () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   // big windows get a coarser grid instead of more work
   const k = Math.min(ratio, Math.sqrt(Q.pixels / (innerWidth * innerHeight)));
-  renderer.setPixelRatio(k);
-  composer.setPixelRatio(k);
-  renderer.setSize(innerWidth, innerHeight);
-  composer.setSize(innerWidth, innerHeight);
+  // each of these calls builds all picture buffers anew, so only the ones that are needed
+  const size = `${innerWidth} ${innerHeight}`;
+  if (k !== shown.k) {
+    renderer.setPixelRatio(k);
+    composer.setPixelRatio(k);
+  }
+  if (size !== shown.size) {
+    renderer.setSize(innerWidth, innerHeight);
+    composer.setSize(innerWidth, innerHeight);
+  }
+  Object.assign(shown, { k, size });
 };
 addEventListener('resize', resize);
 resize();
@@ -178,6 +190,10 @@ const cafes = buildCafes(scene, map, surf, solid),
 const sky = new Sky();
 sky.scale.setScalar(4000);
 scene.add(sky);
+const clouds = new Clouds(renderer),
+  nightClouds = clouds.night();
+clouds.dress(sky);
+scene.add(nightClouds);
 const sun = new THREE.DirectionalLight(0xffffff, 3);
 sun.castShadow = true;
 sun.shadow.mapSize.set(Q.shadow, Q.shadow);
@@ -271,10 +287,12 @@ const stars = (() => {
       sizeAttenuation: false,
       fog: false,
       transparent: true,
+      depthWrite: false,
       opacity: 0.7,
     }),
   );
   p.frustumCulled = false;
+  p.renderOrder = -2;
   rigid(p);
   scene.add(p);
   return p;
@@ -326,6 +344,8 @@ function setTime(i) {
   scene.fog.density = W.fog;
   scene.fog.color.lerp(i === 2 ? NIGHTFOG : W.solid ? MIST : GREY, W.grey);
   sky.visible = i !== 2 && !W.solid;
+  nightClouds.visible = i === 2 && !W.solid;
+  clouds.set(sunDir, W.cov, W.dens);
   stars.visible = i === 2 && W.cov < 0.6;
   if (W.solid) scene.background.copy(scene.fog.color);
   else scene.background.set(0x070b16);
@@ -912,6 +932,8 @@ function frame(now) {
   if (sky.material.uniforms.time) sky.material.uniforms.time.value = now * 0.001;
   sky.position.set(camera.position.x, 0, camera.position.z);
   stars.position.copy(sky.position);
+  nightClouds.position.copy(sky.position);
+  if (!W.solid) clouds.update(dt);
   if (playing) {
     hud.update(dt, car, traffic);
     panel.update();
@@ -921,7 +943,7 @@ function frame(now) {
   if (!playing) began = now; // loading and the menu say nothing about the speed of the game
   frames++;
   ft += raw;
-  if (ft > 2) {
+  if (ft > 1) {
     const fps = frames / ft;
     window.__fps = fps;
     if (document.visibilityState === 'visible' && playing && now - began > 4000 && !settled && ++slow > 1) {
@@ -930,7 +952,7 @@ function frame(now) {
         ratio = best;
         settled = true;
         resize();
-      } else if (fps < 50 && ratio > Q.minRatio) {
+      } else if (fps < 54 && ratio > Q.minRatio) {
         best = ratio;
         tried = fps;
         ratio = Math.max(Q.minRatio, ratio * 0.75);
@@ -942,7 +964,7 @@ function frame(now) {
       }
     }
     // look again later when a busier street turns out slower than the start
-    retry = settled && fps < 48 && ratio > Q.minRatio ? retry + 1 : 0;
+    retry = settled && fps < 52 && ratio > Q.minRatio ? retry + 1 : 0;
     if (retry > patience) {
       settled = false;
       tried = retry = slow = 0;
@@ -973,6 +995,7 @@ function haze(nt) {
   }
 }
 fx.sun = sun;
+clouds.fill();
 growBounds(scene);
 scene.traverse((o) => o.isMesh && weldGeometry(o.geometry, THREE.BufferAttribute));
 await status('Warming up the engine…');
@@ -1000,7 +1023,11 @@ await status('Warming up the engine…');
     o.frustumCulled = f;
   }
 }
+// the first real picture is drawn before the loading picture fades away, so nothing dark shows in between
+frame(performance.now());
 $('#loading').remove();
+$('#cover')?.classList.add('off');
+setTimeout(() => $('#cover')?.remove(), 1500);
 for (const b of document.querySelectorAll('.go button')) b.hidden = false;
 $('#start').focus();
 // 60 pictures a second are plenty: a 120 Hz screen would only make the computer hot
@@ -1014,6 +1041,7 @@ renderer.setAnimationLoop(loop);
 // for development and the speed test (npm run perf)
 if (import.meta.env.DEV || new URLSearchParams(location.search).has('perf'))
   window.__game = {
+    clouds,
     resume: () => renderer.setAnimationLoop(loop),
     height,
     people,

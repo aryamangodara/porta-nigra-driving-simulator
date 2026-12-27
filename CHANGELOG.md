@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0 (2026-12-27)
+
+### Added
+
+- Ray-marched clouds with real depth, lit by the sun, for every weather and time of day, also in front of the stars
+- Loading screen with a picture of the Porta Nigra and a progress bar instead of a black page
+- Speed test: the whole way from the Hauptmarkt to the Hauptbahnhof, dense crowds, drifts and crashes
+
+### Fixed
+
+- The picture froze whenever the car left tyre marks: in drifts, crashes and hard braking near people
+- Lighter crowds, and a quicker reaction with less stutter when the graphics chip falls behind
+
 ## 1.3.0 (2026-12-27)
 
 ### Added

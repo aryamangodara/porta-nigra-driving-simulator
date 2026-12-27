@@ -1,5 +1,7 @@
 // Speed test: plays the built game in Chrome and fails when it is too slow, too heavy or freezes.
 //   npm run perf
+//   npm run perf -- --anyway   also when another program keeps the graphics chip busy (a harder test)
+//   npm run perf -- --only=crowd  just the drives with this word in their name
 // It needs a real graphics chip, so it runs on your own computer and not on GitHub.
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -7,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { preview } from 'vite';
 import { measure } from './page.js';
+import { route } from './route.js';
 const L = JSON.parse(readFileSync(new URL('./limits.json', import.meta.url))),
   chrome = [
     process.env.CHROME,
@@ -30,8 +33,16 @@ async function chipLoad() {
 }
 const BUSY = 40,
   before = await chipLoad();
-if (before > BUSY) {
-  console.error(`The graphics chip is already ${before} % busy. Close other tabs with the game and try again.`);
+const only =
+    process.argv
+      .find((a) => a.startsWith('--only='))
+      ?.slice(7)
+      .toLowerCase() ?? '',
+  anyway = process.argv.includes('--anyway');
+if (before > BUSY && !anyway) {
+  console.error(
+    `The graphics chip is already ${before} % busy. Close other tabs with the game and try again, or add -- --anyway.`,
+  );
   process.exit(2);
 }
 
@@ -52,7 +63,7 @@ const profile = mkdtempSync(join(tmpdir(), 'porta-perf-')),
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   );
-const limit = setTimeout(() => finish(1, 'The speed test took too long and was stopped.'), 90e3);
+const limit = setTimeout(() => finish(1, 'The speed test took too long and was stopped.'), 270e3);
 let done = false;
 async function finish(code, message) {
   if (done) return;
@@ -115,7 +126,7 @@ try {
     await new Promise((r) => setTimeout(r, 250));
   }
   const loading = (Date.now() - began) / 1000,
-    q = await run(`(${measure})(${JSON.stringify({ seconds: 9 })})`);
+    q = await run(`(${measure})({ seconds: 8, route: ${route}, only: ${JSON.stringify(only)} })`);
 
   // ---- the verdict
   let failed = 0;
@@ -132,7 +143,17 @@ try {
       `${d.slowFrameMs.toFixed(0)} ms (at most ${L.maxSlowFrameMs})`,
     );
     check(`${n}: freeze`, d.freezeMs <= L.maxFreezeMs, `${d.freezeMs.toFixed(0)} ms (at most ${L.maxFreezeMs})`);
-    check(`${n}: car moved`, d.metres > 10, `${d.metres.toFixed(0)} m`);
+    check(`${n}: car moved`, d.metres > (d.near || d.slides != null ? 3 : 10), `${d.metres.toFixed(0)} m`);
+  }
+  for (const [n, d] of Object.entries(q.drives).filter(([, d]) => d.length)) {
+    check(`${n}: arrived`, d.left <= 12, `${d.length - d.left} of ${d.length} m`);
+    check(`${n}: set down again`, d.lifted <= 6, `${d.lifted} times (at most 6)`);
+  }
+  for (const [n, d] of Object.entries(q.drives).filter(([, d]) => d.slides != null))
+    check(`${n}: slides`, d.slides > 30, `${d.slides} pictures (at least 30)`);
+  for (const [n, d] of Object.entries(q.drives).filter(([, d]) => d.near)) {
+    check(`${n}: people around`, d.near >= 40, `${d.near} (at least 40)`);
+    check(`${n}: graphics time`, d.gpu <= L.maxGpuMs, `${d.gpu.toFixed(1)} ms (at most ${L.maxGpuMs})`);
   }
   for (const [n, p] of Object.entries(q.places)) {
     check(`${n}: graphics time`, p.gpuMs <= L.maxGpuMs, `${p.gpuMs.toFixed(1)} ms (at most ${L.maxGpuMs})`);
