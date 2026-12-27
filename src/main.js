@@ -24,8 +24,8 @@ import {
   deckBox,
 } from './places.js';
 import { cutUp, Reach } from './cull.js';
-import { Arrival, BAY, guide } from './arrival.js';
-import { Finale } from './finale.js';
+import { Arrival, BAY, guide, record } from './arrival.js';
+import { Finale, THANKS } from './finale.js';
 import { count } from './visits.js';
 import { buildParking } from './parking.js';
 import { buildLandscape, cardGeometry, cardMaterial, treePicture } from './landscape.js';
@@ -559,7 +559,7 @@ const tuning = loadTuning(),
   telemetry = new Telemetry(),
   panel = new Panel(tuning, telemetry);
 const car = new Car(player.spec, surf, colliders, map.bounds, tuning),
-  SPAWN = [...toWorld(-1, 34), THETA - Math.PI / 2];
+  SPAWN = [...toWorld(2.65, 34), THETA - Math.PI / 2]; // in line with one of the two gateways
 car.slope = slope;
 props.updateSignals(0);
 const traffic = new Traffic(scene, map, props.signalState, Q.traffic, surf),
@@ -702,15 +702,16 @@ const finish = () => {
   $('#hud').classList.remove('on');
   $('#toast').classList.remove('on');
   sound.cheer();
-  finale.open(arrival);
+  finale.open(arrival, arrival.from && record(arrival.from, arrival.time));
   count('finish');
 };
-const start = (at) => {
+/** at: where the drive begins, from: the name of that place in STARTS */
+const start = (at = SPAWN, from = 'porta') => {
   if (playing) return;
-  goTo(Array.isArray(at) ? at : SPAWN);
-  arrival.start();
+  goTo(at);
+  arrival.start(from);
   count('start');
-  setTimeout(() => playing && hud.toast('Explore Trier and find the reserved parking spot', 4200), 1200);
+  setTimeout(() => playing && hud.toast("Find the developer's home and park there", 4200), 1200);
   playing = true;
   $('#menu').classList.add('off');
   $('#hud').classList.add('on');
@@ -734,11 +735,15 @@ const toMenu = () => {
 };
 $('#t-close').onclick = () => panel.toggle();
 $('#start').onclick = () => start();
-$('#start-hbf').onclick = () => start(STATION_SPAWN);
-$('#start-dom').onclick = () => start(DOM_SPAWN);
-$('#open-privacy').onclick = () => $('#privacy').showModal();
+$('#start-hbf').onclick = () => start(STATION_SPAWN, 'station');
+$('#start-dom').onclick = () => start(DOM_SPAWN, 'dom');
+for (const n of ['privacy', 'credits']) $(`#open-${n}`).onclick = () => $(`#${n}`).showModal();
+$('#credits dl').innerHTML = THANKS.map(
+  ([role, url, name]) =>
+    `<div><dt>${role}</dt><dd><a href="${url}" target="_blank" rel="noopener">${name}</a></dd></div>`,
+).join('');
 addEventListener('keydown', (e) => {
-  if ($('#privacy').open) return;
+  if ($('dialog[open]')) return;
   if (e.target.type === 'range' && e.code !== 'KeyG' && e.code !== 'Escape') return; // let the sliders have their arrow keys
   if (!playing && e.target.closest?.('button, a')) return; // the chosen button does its own thing
   if (finale.on) {
@@ -793,7 +798,9 @@ const actions = {
       d = L.map((l) => Math.hypot(car.x - l[1][0], car.z - l[1][1])),
       n = L[(d.indexOf(Math.min(...d)) + 1) % L.length];
     goTo(n[1]);
-    hud.toast(n[0]);
+    const timed = arrival.from && !arrival.done;
+    arrival.free();
+    hud.toast(timed ? n[0] + ' · free drive, no time' : n[0], timed ? 2600 : undefined);
   },
   KeyM: () => hud.toast(sound.mute() ? 'Muted' : 'Sound on'),
   KeyP: () => {
@@ -1143,6 +1150,7 @@ function frame(now) {
   if (!W.solid) clouds.update(dt);
   if (playing) {
     hud.update(dt, car, traffic);
+    hud.goal(arrival);
     panel.update();
   }
   river.update(paused ? 0 : dt, {

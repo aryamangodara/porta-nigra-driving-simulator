@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.9.0 (2026-12-27)
+
+### Changed
+
+- The goal is now a story: find the developer's home somewhere in Trier and park there. The start screen, the message at the start, the end screen and the shared texts tell it
+- The drive at the Porta Nigra starts in line with a gateway instead of facing the pillar between the two
+- Jumping to the next sight turns a timed run into a free drive without a time, and so does driving on after the finish
+- "Copy link" also copies the text with the time
+- A new preview picture for shared links: the car on the Römerbrücke at golden hour
+
+### Added
+
+- The goal and the time are in view while driving
+- A best time for each starting place, kept in the browser
+- WhatsApp among the share buttons; phones get one button that opens their own share menu with picture, time and link
+- The credit for the map data on the start screen, with a list of all credits
+
+### Removed
+
+- Adult shops are left out of the map
+
 ## 1.8.4 (2026-12-27)
 
 ### Added

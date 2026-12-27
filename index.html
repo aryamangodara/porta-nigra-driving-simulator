@@ -12,13 +12,13 @@
     <title>Porta Nigra Drive</title>
     <meta
       name="description"
-      content="Drive through Trier in your browser: past the Porta Nigra and the cathedral, over the Römerbrücke, to the parking space at the end of the journey."
+      content="Somewhere in Trier is the developer's home. Explore the city in your browser, past the Porta Nigra and the cathedral, find it and park there."
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Porta Nigra Drive" />
     <meta
       property="og:description"
-      content="Drive through Trier in your browser, over the Mosel to the finish. Can you beat my time?"
+      content="Somewhere in Trier is the developer's home. Explore the city, find it and park there. How long will it take you?"
     />
     <meta property="og:url" content="https://aryamangodara.github.io/porta-nigra-driving-simulator/" />
     <meta property="og:image" content="https://aryamangodara.github.io/porta-nigra-driving-simulator/share.jpg" />
@@ -194,7 +194,7 @@
       #menu a {
         color: inherit;
       }
-      #menu #open-privacy {
+      #menu footer button {
         font: inherit;
         color: inherit;
         background: none;
@@ -204,7 +204,7 @@
         text-shadow: inherit;
         cursor: pointer;
       }
-      #privacy {
+      dialog {
         box-sizing: border-box;
         max-width: min(560px, calc(100vw - 32px));
         max-height: calc(100dvh - 32px);
@@ -218,18 +218,31 @@
         line-height: 1.55;
         user-select: text;
       }
-      #privacy::backdrop {
+      dialog::backdrop {
         background: rgba(14, 12, 9, 0.6);
       }
-      #privacy h2 {
+      dialog h2 {
         margin: 0 0 10px;
         font-size: 22px;
         color: #fff;
       }
-      #privacy a {
+      dialog a {
         color: #f0b44c;
       }
-      #privacy form button {
+      dialog dl > div {
+        display: grid;
+        grid-template-columns: 130px 1fr;
+        gap: 4px 12px;
+        padding: 9px 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      dialog dl {
+        margin: 0 0 20px;
+      }
+      dialog dd {
+        margin: 0;
+      }
+      dialog form button {
         font: 600 16px system-ui;
         color: #1a1611;
         background: #f0b44c;
@@ -302,6 +315,18 @@
         font-size: 17px;
         font-weight: 600;
         text-shadow: 0 1px 5px #000;
+      }
+      #goal {
+        position: fixed;
+        top: 20px;
+        left: 28px;
+        font-size: 14px;
+        text-shadow: 0 1px 5px #000;
+      }
+      #goal b {
+        margin-left: 10px;
+        color: #f0b44c;
+        font-variant-numeric: tabular-nums;
       }
       #toast {
         position: fixed;
@@ -652,6 +677,17 @@
         font-size: 14px;
         margin: 0;
       }
+      .touch #goal {
+        top: calc(var(--t) + 132px);
+        left: var(--l);
+        max-width: 172px;
+        font-size: 12px;
+        line-height: 1.35;
+      }
+      .touch #goal b {
+        display: block;
+        margin: 0;
+      }
       .touch #dash {
         right: var(--r);
         top: var(--t);
@@ -672,6 +708,12 @@
       .touch #toast {
         top: calc(var(--t) + 58px);
         white-space: nowrap;
+      }
+      /* upright, there is no room between the map and the dial */
+      @media (orientation: portrait) {
+        .touch #toast {
+          top: calc(var(--t) + 200px);
+        }
       }
       .touch #panel {
         z-index: 3;
@@ -741,6 +783,7 @@
   </head>
   <body>
     <div id="hud">
+      <div id="goal"><span></span><b></b></div>
       <div id="nav">
         <div id="street"></div>
         <canvas id="mini" width="360" height="360"></canvas>
@@ -813,8 +856,9 @@
     <div id="menu">
       <h1>Porta Nigra Drive</h1>
       <p>
-        Take a car through the centre of Trier: the Roman gate, the Hauptmarkt with its fountain, the cathedral and the
-        avenues to the Hauptbahnhof, or over the Roman bridge across the Mosel. You fit through the gateways.
+        Somewhere in Trier is the developer's home. Explore the city, find it and park there. When you are nearby, a
+        parking sign appears on the map. On the way are the Roman gate, the Hauptmarkt, the cathedral and the Roman
+        bridge. You fit through the gateways.
       </p>
       <div id="loading">
         <span id="status" role="status">Loading…</span>
@@ -840,10 +884,20 @@
         <small
           ><span id="now"></span><br />© 2026 <a href="https://github.com/aryamangodara">Aryaman Godara</a> ·
           <button id="open-privacy">Privacy</button></small
+        ><small
+          >Map data ©
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+            >OpenStreetMap contributors</a
+          >
+          · <button id="open-credits">All credits</button></small
         >
       </footer>
     </div>
-    <script type="module" src="/src/main.js"></script>
+    <dialog id="credits" aria-labelledby="credits-title">
+      <h2 id="credits-title">Credits</h2>
+      <dl></dl>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
     <dialog id="privacy" aria-labelledby="privacy-title">
       <h2 id="privacy-title">Privacy</h2>
       <p>
@@ -868,5 +922,6 @@
       <p>Questions: <a href="https://github.com/aryamangodara">Aryaman Godara on GitHub</a></p>
       <form method="dialog"><button>Close</button></form>
     </dialog>
+    <script type="module" src="/src/main.js"></script>
   </body>
 </html>

@@ -65,6 +65,11 @@ const FOOD = new Set(['restaurant', 'cafe', 'fast_food', 'bar', 'pub', 'ice_crea
     ...['bank', 'pharmacy', 'cinema', 'nightclub', 'post_office', 'casino', 'biergarten', 'hookah_lounge'],
     ...['driving_school', 'theatre', 'library'],
   ]);
+/** The game is for all ages: no signs of adult shops and the like. */
+const ADULT = (t) =>
+  t.shop === 'erotic' ||
+  ['stripclub', 'brothel', 'swingerclub'].includes(t.amenity) ||
+  /pleasure shop|gaykino|erotik|sex.?(shop|kino)/i.test(t.name ?? '');
 const S = 100;
 const r2 = (v) => Math.round(v * 100) / 100;
 const pt = (p) => [r2((p.lon - LON0) * KX), r2(-(p.lat - LAT0) * KZ)];
@@ -311,7 +316,7 @@ for (const e of els) {
       if (OWN.has(e.id)) b.own = 1;
       if (!play.has(mx, mz, -62)) b.far = 1; // only seen from a distance
       if (!b.own && river.length && wet(mx, mz)) return;
-      if (!i && t.name && t.name.length < 70 && (t.shop || SHOPS.has(t.amenity) || t.tourism === 'hotel'))
+      if (!i && t.name && t.name.length < 70 && !ADULT(t) && (t.shop || SHOPS.has(t.amenity) || t.tourism === 'hotel'))
         out.pois.push({ p: [r2(mx), r2(mz)], n: t.name, b: 1, ...(FOOD.has(t.amenity) && { f: 1 }) });
       const put = (k, v) => {
         if (v !== undefined && v !== 0) b[k] = v;
@@ -577,6 +582,7 @@ for (const n of nodes) {
   const p = pt(n),
     t = n.tags;
   if (!inB(p, -3) || under(...p)) continue;
+  if (ADULT(t)) continue;
   if (t.name && t.name.length < 70 && (t.shop || SHOPS.has(t.amenity) || t.tourism === 'hotel')) {
     out.pois.push({ p, n: t.name, ...(FOOD.has(t.amenity) && { f: 1 }) });
     continue;

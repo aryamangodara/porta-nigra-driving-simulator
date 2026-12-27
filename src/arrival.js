@@ -55,21 +55,51 @@ export function guide(car, bay = BAY) {
   };
 }
 
+/** The starting places of a timed run. */
+export const STARTS = { porta: 'the Porta Nigra', dom: 'the Cathedral', station: 'the Hauptbahnhof' };
+/**
+ * Keeps the best time for each starting place in the browser.
+ * Returns { best, before, isNew }: the best time now, the one before this run, and whether this run is the best.
+ */
+export function record(from, time, store = globalThis.localStorage) {
+  let all = {};
+  try {
+    all = JSON.parse(store.getItem('best-times')) ?? {};
+  } catch {
+    // nothing saved, or storage is switched off
+  }
+  const before = all[from] > 0 ? all[from] : null,
+    isNew = before === null || time < before;
+  if (isNew)
+    try {
+      store.setItem('best-times', JSON.stringify({ ...all, [from]: time }));
+    } catch {
+      // then it only counts for this once
+    }
+  return { best: isNew ? time : before, before, isNew };
+}
+
 /** Measures the drive and says once when it has ended in the parking space. */
 export class Arrival {
   constructor(bay = BAY) {
     this.bay = bay;
     this.start();
   }
-  start() {
+  /** from: one of STARTS for a timed run, nothing for a free drive */
+  start(from = null) {
+    this.from = from;
     this.time = this.dist = this.top = this.still = 0;
     this.done = false;
+  }
+  /** Whoever jumps to a sight drives freely from then on: that time could not be compared. */
+  free() {
+    if (!this.done) this.from = null;
   }
   /** Returns true in the one step in which the car counts as parked. */
   update(dt, car) {
     const v = Math.abs(car.speed);
     if (this.done) {
-      if (Math.hypot(car.x - this.bay.x, car.z - this.bay.z) > 25) this.start(); // driven on: it can be done again
+      if (Math.hypot(car.x - this.bay.x, car.z - this.bay.z) > 25) this.start(); // driven on: it can be done again, freely
       return false;
     }
     this.time += dt;

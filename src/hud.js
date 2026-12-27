@@ -1,6 +1,6 @@
 import { inside } from './util.js';
 import { THETA, toWorld } from './porta.js';
-import { BAY, bayOnMap } from './arrival.js';
+import { BAY, bayOnMap, clock } from './arrival.js';
 import { FOUNTAIN_G, DECKS, deckFrame } from './places.js';
 const $ = (s) => document.querySelector(s),
   bridge = deckFrame(DECKS.roman);
@@ -176,6 +176,15 @@ export class Hud {
         $('#street').textContent = n;
       }
     }
+  }
+  /** The goal and the time, always in view; never where the finish is. */
+  goal(arrival) {
+    const text = arrival.done ? 'You found it!' : "Find the developer's home and park there",
+      time = arrival.from ? clock(arrival.time) : 'Free drive';
+    if (this.goalShown === text + time) return;
+    this.goalShown = text + time;
+    $('#goal span').textContent = text;
+    $('#goal b').textContent = time;
   }
   toast(s, ms = 1600) {
     const t = $('#toast');

@@ -1,6 +1,6 @@
 // The end of the game: congratulations, the credits, then a window for sharing the drive.
 import './finale.css';
-import { clock } from './arrival.js';
+import { clock, STARTS } from './arrival.js';
 import { G, logo } from './brand.js';
 
 export const GAME = 'https://aryamangodara.github.io/porta-nigra-driving-simulator/';
@@ -21,7 +21,7 @@ const PLACES = [
   'Römerbrücke & Mosel',
   'Westbahnhof',
 ];
-const THANKS = [
+export const THANKS = [
   ['Map data', 'https://www.openstreetmap.org/copyright', '© OpenStreetMap contributors'],
   ['Terrain', 'https://lvermgeo.rlp.de/', '© GeoBasis-DE / LVermGeoRP (dl-de/by-2-0)'],
   ['Weather', 'https://open-meteo.com/', 'Open-Meteo.com'],
@@ -30,11 +30,14 @@ const THANKS = [
 ];
 /** Pages that take a link to share; Instagram has none and gets a picture instead. */
 export const shareLinks = (text) => ({
+  WhatsApp: `https://wa.me/?text=${encodeURIComponent(`${text} ${GAME}`)}`,
   X: `https://x.com/intent/post?${new URLSearchParams({ text, url: GAME })}`,
   Facebook: `https://www.facebook.com/sharer/sharer.php?${new URLSearchParams({ u: GAME })}`,
   LinkedIn: `https://www.linkedin.com/sharing/share-offsite/?${new URLSearchParams({ url: GAME })}`,
 });
 const ICONS = {
+  WhatsApp:
+    'M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z',
   X: 'M4 3h4.6l4 5.6L17.4 3H20l-6.2 7.2L20.8 21h-4.6l-4.5-6.3L6.3 21H3.6l6.9-8L4 3zm3.4 1.9 9.7 14.2h1.7L9.2 4.9H7.4z',
   Facebook:
     'M13.5 21v-7.6h2.7l.5-3.2h-3.2V8.3c0-1 .4-1.7 1.8-1.7h1.5V3.8c-.4 0-1.3-.2-2.3-.2-2.5 0-4.1 1.5-4.1 4.2v2.4H7.7v3.2h2.7V21z',
@@ -65,7 +68,8 @@ export class Finale {
       <section class="won" role="dialog" aria-label="Congratulations">
         <span class="eyebrow">Journey complete</span>
         <h2>Congratulations!</h2>
-        <p>You explored Trier, crossed the Mosel, and found the reserved bay at the end of Porta Nigra Drive.</p>
+        <p>You explored Trier, found the developer's home and parked there.</p>
+        <p class="best"></p>
         <dl><div><dt>Time</dt><dd></dd></div><div><dt>Distance</dt><dd></dd></div><div><dt>Top speed</dt><dd></dd></div></dl>
         <div class="won-actions">
           <button data-go="roll">Show credits</button>
@@ -124,11 +128,11 @@ export class Finale {
         <div>
           <span class="eyebrow">Trier-West · Finish</span>
           <h2>Share your drive</h2>
-          <p class="note" aria-live="polite">Challenge your friends to find the finish and beat your time.</p>
+          <p class="note" aria-live="polite">Challenge your friends to find the developer's home faster than you.</p>
+          <button data-net="share" class="all">Share</button>
           <div class="nets">${Object.keys(ICONS)
             .map((k) => `<button data-net="${k}">${icon(k)}${k}</button>`)
-            .join('')}</div>
-          <button data-net="copy" class="plain">Copy link</button>
+            .join('')}<button data-net="copy">Copy text and link</button></div>
           <footer><button data-go="drive">Keep driving</button><button data-go="menu" class="plain">Main menu</button></footer>
         </div>
       </section>`;
@@ -213,23 +217,43 @@ export class Finale {
     this.stopScroll();
     this.el.dataset.step = step;
     for (const s of this.el.children) s.inert = !s.classList.contains(step);
-    const focusTarget =
+    let focusTarget =
       step === 'roll' ? this.el.querySelector('.roll [data-go="share"]') : this.el.querySelector(`.${step} button`);
+    // a phone has its own menu for sharing, with every app that is installed
+    if (step === 'share') {
+      const own = document.body.classList.contains('touch') && !!navigator.share;
+      this.el.querySelector('.share').classList.toggle('own-menu', own);
+      if (!own) focusTarget = this.el.querySelector('.nets button');
+    }
     focusTarget?.focus({ preventScroll: true });
     if (step === 'won') this.timers.push(setTimeout(() => this.show('roll'), 9000));
     if (step === 'roll') this.startScroll();
-    if (step === 'share') this.note.textContent = 'Challenge your friends to find the finish and beat your time.';
+    if (step === 'share')
+      this.note.textContent = "Challenge your friends to find the developer's home faster than you.";
   }
-  open({ time, dist, top }) {
-    const km = (dist / 1000).toFixed(1);
+  /** best: what record() says about a timed run; a free drive has no time */
+  open({ time, dist, top, from }, best) {
+    const km = `${(dist / 1000).toFixed(1)} km`,
+      speed = `${Math.round(top * 3.6)} km/h`,
+      place = STARTS[from];
     this.on = true;
     this.shot = false;
-    this.text = `I found the finish and drove ${km} km through Trier in ${clock(time)} on Porta Nigra Drive. Can you beat that?`;
+    this.text = place
+      ? `I found the developer's home in Trier in ${clock(time)}, starting from ${place}, on Porta Nigra Drive. Can you find it faster?`
+      : "I found the developer's home in Trier on Porta Nigra Drive. Can you find it?";
     const dd = this.el.querySelectorAll('.won dd');
+    dd[0].parentElement.hidden = !place;
     dd[0].textContent = clock(time);
-    dd[1].textContent = `${km} km`;
-    dd[2].textContent = `${Math.round(top * 3.6)} km/h`;
-    this.result = `${km} km  ·  ${clock(time)}  ·  ${Math.round(top * 3.6)} km/h`;
+    dd[1].textContent = km;
+    dd[2].textContent = speed;
+    this.el.querySelector('.best').textContent = !place
+      ? 'This was a free drive without a time. For a timed run, start again from the main menu.'
+      : !best.isNew
+        ? `Your best time from ${place} is ${clock(best.best)}.`
+        : best.before === null
+          ? `Your first time from ${place}. Can you beat it?`
+          : `New best time from ${place}! Before: ${clock(best.before)}.`;
+    this.result = [km, place ? clock(time) : 'Free drive', speed].join('  ·  ');
     this.el.hidden = false;
     this.show('won');
   }
@@ -281,21 +305,25 @@ export class Finale {
   }
   async send(net) {
     const say = (t) => (this.note.textContent = t);
-    if (net === 'copy') return say((await this.copy(GAME)) ? 'Link copied.' : GAME);
+    if (net === 'copy') {
+      const all = `${this.text} ${GAME}`;
+      return say((await this.copy(all)) ? 'Text and link copied.' : all);
+    }
+    if (net === 'share') {
+      const words = { text: `${this.text} ${GAME}` },
+        withPicture = { ...words, files: [this.file] };
+      try {
+        await navigator.share(this.file && navigator.canShare?.(withPicture) ? withPicture : words);
+      } catch (e) {
+        if (e.name !== 'AbortError') this.send('copy'); // AbortError: closed without sharing
+      }
+      return;
+    }
     if (net !== 'Instagram') {
       window.open(shareLinks(this.text)[net], '_blank', 'noopener');
       return;
     }
-    // Instagram takes pictures only: hand it over on a phone, otherwise save it
-    const data = { files: [this.file], text: `${this.text} ${GAME}` };
-    if (document.body.classList.contains('touch') && this.file && navigator.canShare?.(data)) {
-      try {
-        await navigator.share(data);
-      } catch {
-        // closed without sharing
-      }
-      return;
-    }
+    // Instagram takes pictures only: save it
     if (!this.file) return say('The picture is not ready yet. Try again in a moment.');
     const a = Object.assign(document.createElement('a'), {
       href: URL.createObjectURL(this.file),

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Arrival, BAY, bayOnMap, clock, guide, inBay } from '../src/arrival.js';
+import { Arrival, BAY, bayOnMap, clock, guide, inBay, record } from '../src/arrival.js';
 import { BRIDGE_SPAWN, KORN_SPAWN, KRAHNEN, WEST_SPAWN, ZOLLKRAN } from '../src/places.js';
 const at = (dx, dz, psi = BAY.psi, speed = 0) => ({ x: BAY.x + dx, z: BAY.z + dz, psi, speed });
 
@@ -28,6 +28,32 @@ test('parking: the drive ends once, and only when the car stands still', () => {
   run(at(-60, 0, 0, 5), 1); // driven on and come back
   run(at(0, 0), 2);
   assert.equal(ends, 2);
+});
+test('timed run: jumping to a sight or driving on after the finish makes it a free drive', () => {
+  const a = new Arrival();
+  a.start('dom');
+  assert.equal(a.from, 'dom');
+  a.free();
+  assert.equal(a.from, null);
+  a.start('porta');
+  for (let t = 0; t < 2; t += 1 / 60) a.update(1 / 60, at(0, 0));
+  assert.ok(a.done);
+  a.free(); // the finished run keeps its time
+  assert.equal(a.from, 'porta');
+  a.update(1 / 60, at(-60, 0, 0, 5));
+  assert.equal(a.from, null);
+});
+test('timed run: every starting place keeps its own best time', () => {
+  const kept = new Map(),
+    store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  assert.deepEqual(record('porta', 300, store), { best: 300, before: null, isNew: true });
+  assert.deepEqual(record('dom', 200, store), { best: 200, before: null, isNew: true });
+  assert.deepEqual(record('porta', 320, store), { best: 300, before: 300, isNew: false });
+  assert.deepEqual(record('porta', 280, store), { best: 280, before: 300, isNew: true });
+  assert.equal(record('dom', 250, store).best, 200);
+  kept.set('best-times', 'not JSON');
+  assert.equal(record('porta', 90, store).best, 90);
+  assert.equal(record('porta', 90, undefined).isNew, true); // storage switched off
 });
 test('parking: times read like a clock', () => {
   assert.equal(clock(754.9), '12:34');
