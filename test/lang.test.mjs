@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { STARTS } from '../src/arrival.js';
 import { choose, LANGS } from '../src/lang.js';
+import { SIGHTS } from '../src/sights.js';
 import { SPEC } from '../src/tuning.js';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'),
@@ -32,13 +33,14 @@ const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'),
   }),
   // names, units and marks that are the same everywhere
   SAME =
-    /^(en|Porta Nigra Drive|Hauptbahnhof|Aryaman Godara|Godara|GoatCounter|GitHub|Open-Meteo|TR AG 007|Export CSV|\W|© 2026 ?(·|Aryaman Godara)?|km\/h|asphalt|N|D|J|R|C|T|L|H|B|G|M|P|\W*\d*°?|[◀▶])$/,
+    /^(en|Porta Nigra Drive|Hauptbahnhof|Aryaman Godara|Godara|GoatCounter|GitHub|Open-Meteo|TR AG 007|Export CSV|\W|© 2026 ?(·|Aryaman Godara)?|km\/h|asphalt|N|D|J|R|C|T|L|H|B|F|G|M|P|\W*\d*°?|[◀▶])$/,
   used = new Set(
     [
       ...shown(read('index.html').split('<body>')[1]),
       ...shown(finale.slice(finale.indexOf('el.innerHTML'), finale.indexOf('document.body.append(el)'))),
       ...calls,
       ...Object.values(STARTS),
+      ...SIGHTS.map((s) => s.fact),
       ...Object.values(SPEC).map((s) => s[4]),
       ...[...code.matchAll(/await status\('([^']+)'/g)].map((m) => m[1]),
       ...[...read('src/weather.js').matchAll(/name: '([^']+)'/g)].map((m) => m[1]),

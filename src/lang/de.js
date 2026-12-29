@@ -48,14 +48,15 @@ export default {
   weather: 'Wetter',
   lights: 'Licht',
   horn: 'Hupe',
+  'photo mode; again to save a picture': 'Fotomodus; nochmal drücken speichert ein Bild',
   'motion blur': 'Bewegungsunschärfe',
   tuning: 'Tuning',
   mute: 'Ton aus',
   pause: 'Pause',
   'main menu': 'Hauptmenü',
   'look around': 'umsehen',
-  'Easy: tap an arrow and the car sets off. Steer with the arrows, hold Brake to stop, keep holding to reverse, and hold Fast for more speed. Manual: slide to steer and use Gas, Brake, Drift and Boost. Menu switches between the two and has the camera, weather, time of day and more. Drag across the picture to look around.':
-    'Einfach: Tippe auf einen Pfeil und das Auto fährt los. Lenke mit den Pfeilen, halte Bremse zum Anhalten, halte weiter für rückwärts und halte Schnell für mehr Tempo. Manuell: Schiebe zum Lenken und nutze Gas, Bremse, Drift und Boost. Im Menü wechselst du zwischen beiden und findest Kamera, Wetter, Tageszeit und mehr. Ziehe über das Bild, um dich umzusehen.',
+  'Easy: tap an arrow and the car sets off. Steer with the arrows, hold Brake to stop, keep holding to reverse, and hold Fast for more speed. Manual: slide to steer and use Gas, Brake, Drift and Boost. Menu switches between the two and has the camera, photo mode, weather, time of day and more. Drag across the picture to look around.':
+    'Einfach: Tippe auf einen Pfeil und das Auto fährt los. Lenke mit den Pfeilen, halte Bremse zum Anhalten, halte weiter für rückwärts und halte Schnell für mehr Tempo. Manuell: Schiebe zum Lenken und nutze Gas, Bremse, Drift und Boost. Im Menü wechselst du zwischen beiden und findest Kamera, Fotomodus, Wetter, Tageszeit und mehr. Ziehe über das Bild, um dich umzusehen.',
 
   // pause
   Paused: 'Pause',
@@ -63,6 +64,39 @@ export default {
   Restart: 'Neu starten',
   'Main menu': 'Hauptmenü',
   Close: 'Schließen',
+
+  // photo mode
+  'Photo mode': 'Fotomodus',
+  'Take picture': 'Bild speichern',
+  Back: 'Zurück',
+  Photo: 'Foto',
+  'Picture saved': 'Bild gespeichert',
+  'Drag to turn, pinch to zoom, move with two fingers': 'Ziehen zum Drehen, mit zwei Fingern zoomen und verschieben',
+  'Drag to turn, scroll to zoom, W A S D to move, Q and E for the height':
+    'Ziehen zum Drehen, Mausrad zum Zoomen, W A S D zum Bewegen, Q und E für die Höhe',
+
+  // the seven sights
+  'Seven sights': 'Sieben Sehenswürdigkeiten',
+  'Sights {n}/{all}': 'Sehenswürdigkeiten {n}/{all}',
+  'Sight {n} of {all}': 'Sehenswürdigkeit {n} von {all}',
+  'All seven sights found!': 'Alle sieben Sehenswürdigkeiten gefunden!',
+  '{n} of {all} found. Drive to a sight to get its stamp.':
+    '{n} von {all} gefunden. Fahre zu einer Sehenswürdigkeit und du bekommst ihren Stempel.',
+  'Not visited yet': 'Noch nicht besucht',
+  'The Romans began this city gate around 170 AD. No mortar was used: iron clamps hold the sandstone blocks together.':
+    'Die Römer begannen dieses Stadttor um 170 n. Chr. Es kommt ohne Mörtel aus: Eisenklammern halten die Sandsteinblöcke zusammen.',
+  'Archbishop Henry I put up the market cross in 958. This one is a copy, the original is in the city museum.':
+    'Erzbischof Heinrich I. ließ das Marktkreuz 958 aufstellen. Hier steht eine Kopie, das Original ist im Stadtmuseum.',
+  "This is the oldest bishop's church in Germany. Building began around 320 AD, in the time of Emperor Constantine.":
+    'Das ist die älteste Bischofskirche Deutschlands. Der Bau begann um 320 n. Chr., zur Zeit von Kaiser Konstantin.',
+  'The station opened in 1878 with the Moselle line, which was part of a military railway from Berlin to Metz.':
+    'Der Bahnhof wurde 1878 mit der Moselstrecke eröffnet. Sie war Teil der „Kanonenbahn“ von Berlin nach Metz.',
+  'This rococo fountain of 1751 honours Elector Franz Georg. Saint George stands on top, four figures show the seasons.':
+    'Dieser Rokokobrunnen von 1751 ehrt Kurfürst Franz Georg. Oben steht der heilige Georg, vier Figuren zeigen die Jahreszeiten.',
+  'This is the oldest bridge in Germany. Its Roman piers have stood in the Mosel since the 2nd century and still carry the traffic.':
+    'Das ist die älteste Brücke Deutschlands. Ihre römischen Pfeiler stehen seit dem 2. Jahrhundert in der Mosel und tragen bis heute den Verkehr.',
+  "Trier's first station was on this side of the Mosel. After more than 40 years, passenger trains came back in 2025.":
+    'Triers erster Bahnhof lag auf dieser Seite der Mosel. Nach über 40 Jahren kamen 2025 die Personenzüge zurück.',
 
   // buttons on phones
   Steering: 'Lenkung',

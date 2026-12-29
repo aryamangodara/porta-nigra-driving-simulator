@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.11.0 (2026-12-30)
+
+### Added
+
+- Seven sights to collect: whoever drives to one gets its stamp and a short fact. The stamps are kept in the browser and shown on the start screen and the pause screen
+- Photo mode (F, or Menu > Photo on phones): the drive stands still, the dials disappear and the camera moves freely. F again saves the picture
+
+### Fixed
+
+- People fade out when they come very close to the camera instead of filling the picture
+- At night in rain, the headlight beam no longer looks like a grey box in the bonnet and bumper cameras
+
 ## 1.10.1 (2026-12-27)
 
 ### Changed

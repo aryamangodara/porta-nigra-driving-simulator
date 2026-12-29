@@ -234,6 +234,8 @@
       }
       dialog {
         box-sizing: border-box;
+        color-scheme: dark;
+        scrollbar-width: thin;
         max-width: min(560px, calc(100vw - 32px));
         max-height: calc(100dvh - 32px);
         overflow: auto;
@@ -407,6 +409,160 @@
         margin-left: 10px;
         color: #f0b44c;
         font-variant-numeric: tabular-nums;
+      }
+      #goal small {
+        display: block;
+        margin-top: 4px;
+        font-size: 13px;
+        color: #ddd6c8;
+      }
+      #card {
+        position: fixed;
+        z-index: 2;
+        top: 20px;
+        right: 28px;
+        width: 330px;
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        padding: 14px 16px;
+        background: rgba(26, 22, 17, 0.9);
+        border-radius: 10px;
+        opacity: 0;
+        transform: translateY(-8px);
+        transition:
+          opacity 0.35s,
+          transform 0.35s;
+        pointer-events: none;
+      }
+      /* below the messages, where there is no room beside them */
+      @media (max-width: 1150px) {
+        #card {
+          top: calc(9% + 52px);
+        }
+      }
+      #card.on {
+        opacity: 1;
+        transform: none;
+      }
+      #card small {
+        color: #f0b44c;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      #card b {
+        display: block;
+        font-size: 17px;
+      }
+      #card p {
+        margin: 4px 0 0;
+        font-size: 13.5px;
+        line-height: 1.4;
+        color: #ddd6c8;
+      }
+      .stamp {
+        flex: none;
+        display: block;
+        width: 72px;
+        height: 72px;
+        fill: none;
+        stroke: #f0b44c;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        transform: rotate(-9deg);
+      }
+      .stamp circle:first-child {
+        stroke-width: 3;
+      }
+      .stamp.open {
+        stroke: #6d655a;
+        transform: none;
+      }
+      #card.on .stamp {
+        animation: stamped 0.45s 0.2s backwards cubic-bezier(0.2, 0.9, 0.3, 1.2);
+      }
+      @keyframes stamped {
+        from {
+          opacity: 0;
+          transform: rotate(-9deg) scale(2.2);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #card.on .stamp {
+          animation: none;
+        }
+      }
+      #sights ul {
+        list-style: none;
+        margin: 0 0 20px;
+        padding: 0;
+      }
+      #sights li {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        padding: 10px 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      #sights li b {
+        color: #fff;
+      }
+      #sights li p {
+        margin: 2px 0 0;
+        font-size: 14px;
+        line-height: 1.45;
+      }
+      #sights .stamp {
+        width: 58px;
+        height: 58px;
+      }
+      #photo {
+        position: fixed;
+        z-index: 3;
+        left: 50%;
+        bottom: max(20px, env(safe-area-inset-bottom));
+        transform: translateX(-50%);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        width: max-content;
+        max-width: calc(100vw - 28px);
+        padding: 10px 14px;
+        background: rgba(18, 17, 15, 0.78);
+        border-radius: 12px;
+        font-size: 14px;
+      }
+      #photo[hidden] {
+        display: none;
+      }
+      #photo button {
+        font: 600 15px system-ui;
+        min-height: 44px;
+        padding: 8px 18px;
+        color: #f4f1ea;
+        background: rgba(255, 255, 255, 0.14);
+        border: 0;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      #photo #ph-take {
+        color: #1a1611;
+        background: #f0b44c;
+      }
+      #photo button:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 2px;
+      }
+      #photo kbd {
+        margin: 0 0 0 6px;
+        color: inherit;
+        border-color: currentColor;
+      }
+      .touch #photo kbd {
+        display: none;
       }
       #toast {
         position: fixed;
@@ -768,6 +924,24 @@
         display: block;
         margin: 0;
       }
+      /* between the arrows and the brake when sideways, above them when upright */
+      .touch #card {
+        top: auto;
+        right: auto;
+        left: 50%;
+        margin-left: calc(min(330px, 100vw - 400px) / -2);
+        width: min(330px, calc(100vw - 400px));
+        bottom: var(--b);
+        gap: 10px;
+        padding: 10px 12px;
+      }
+      .touch #card .stamp {
+        width: 48px;
+        height: 48px;
+      }
+      .touch #card p {
+        font-size: 12px;
+      }
       .touch #dash {
         right: var(--r);
         top: var(--t);
@@ -792,11 +966,17 @@
       /* upright, there is no room between the map and the dial */
       @media (orientation: portrait) {
         .touch #toast {
-          top: calc(var(--t) + 200px);
+          top: calc(var(--t) + 222px);
           width: max-content;
           max-width: calc(100vw - 32px);
           text-align: center;
           white-space: normal;
+        }
+        .touch #card {
+          left: 16px;
+          margin: 0;
+          width: calc(100vw - 32px);
+          bottom: calc(var(--b) + 206px);
         }
       }
       .touch #panel {
@@ -867,7 +1047,7 @@
   </head>
   <body>
     <div id="hud">
-      <div id="goal"><span></span><b></b></div>
+      <div id="goal"><span></span><b></b><small></small></div>
       <div id="nav">
         <div id="street"></div>
         <canvas id="mini" width="360" height="360"></canvas>
@@ -932,10 +1112,21 @@
         ><button data-key="KeyL">Lights</button><button data-key="KeyJ" data-close>Next sight</button
         ><button data-key="KeyR" data-close>Back to road</button><button data-key="KeyB">Motion blur</button
         ><button data-key="KeyM">Sound</button><button data-key="KeyP" data-close>Pause</button
-        ><button data-key="KeyG" data-close>Tuning</button>
+        ><button data-key="KeyF" data-close>Photo</button><button data-key="KeyG" data-close>Tuning</button>
       </div>
     </div>
     <div id="toast" role="status"></div>
+    <div id="card" role="status">
+      <i></i>
+      <div>
+        <small></small><b></b>
+        <p></p>
+      </div>
+    </div>
+    <div id="photo" role="group" aria-label="Photo mode" hidden>
+      <span></span>
+      <button id="ph-take">Take picture<kbd>F</kbd></button><button id="ph-close">Back<kbd>Esc</kbd></button>
+    </div>
     <div id="cover"></div>
     <div id="menu">
       <select id="lang" aria-label="Language"></select>
@@ -961,7 +1152,7 @@
       <div class="keys">
         <span><kbd>W A S D</kbd>or arrows to drive</span><span><kbd>Space</kbd>handbrake</span
         ><span><kbd>Shift</kbd>boost</span><span><kbd>J</kbd>next sight</span
-        ><button data-open="#controls">All controls</button>
+        ><button data-open="#controls">All controls</button><button data-open="#sights">Seven sights</button>
       </div>
       <footer>
         <small
@@ -979,7 +1170,8 @@
     <dialog id="pause" aria-labelledby="pause-title">
       <h2 id="pause-title">Paused</h2>
       <button id="p-resume" autofocus>Resume</button><button id="p-restart">Restart</button
-      ><button data-open="#controls">Controls</button><button id="p-menu">Main menu</button>
+      ><button data-open="#sights">Seven sights</button><button data-open="#controls">Controls</button
+      ><button id="p-menu">Main menu</button>
     </dialog>
     <dialog id="controls" aria-labelledby="controls-title">
       <h2 id="controls-title">Controls</h2>
@@ -994,6 +1186,7 @@
         <span><kbd>N</kbd>weather</span>
         <span><kbd>L</kbd>lights</span>
         <span><kbd>H</kbd>horn</span>
+        <span><kbd>F</kbd>photo mode; again to save a picture</span>
         <span><kbd>B</kbd>motion blur</span>
         <span><kbd>G</kbd>tuning</span>
         <span><kbd>M</kbd>mute</span>
@@ -1004,8 +1197,14 @@
       <p class="fingers">
         Easy: tap an arrow and the car sets off. Steer with the arrows, hold Brake to stop, keep holding to reverse, and
         hold Fast for more speed. Manual: slide to steer and use Gas, Brake, Drift and Boost. Menu switches between the
-        two and has the camera, weather, time of day and more. Drag across the picture to look around.
+        two and has the camera, photo mode, weather, time of day and more. Drag across the picture to look around.
       </p>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
+    <dialog id="sights" aria-labelledby="sights-title">
+      <h2 id="sights-title">Seven sights</h2>
+      <p id="sights-count"></p>
+      <ul></ul>
       <form method="dialog"><button>Close</button></form>
     </dialog>
     <dialog id="credits" aria-labelledby="credits-title">

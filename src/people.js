@@ -75,9 +75,32 @@ const skin = (soft) => (s) => {
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = pNor;')
       .replace('#include <begin_vertex>', 'vec3 transformed = pPos;');
 };
+/** People this close to the camera (metres) are gone, and fully there from the second distance on. */
+export const CLOSE = { value: new THREE.Vector2(2.6, 4.2) };
+/** Lets a crowd fade out in front of the lens. Dots instead of glass: the alpha channel is taken, see post.js. */
+function fade(s) {
+  s.uniforms.uClose = CLOSE;
+  s.vertexShader =
+    'uniform vec2 uClose; varying float vThere;\n' +
+    s.vertexShader.replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+      { vec3 at = (modelMatrix * instanceMatrix[3]).xyz;
+        #ifdef TERRAIN_ON
+        at.y += terrainH(at.xz);
+        #endif
+        at.y = clamp(cameraPosition.y, at.y, at.y + 1.8); vThere = smoothstep(uClose.x, uClose.y, distance(cameraPosition, at)); }`,
+    );
+  s.fragmentShader =
+    'varying float vThere;\n' +
+    s.fragmentShader.replace(
+      'void main() {',
+      'void main() { if (vThere < .999 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) >= vThere) discard;',
+    );
+}
 /** The look of people, for the near and for the light body. */
 export function material() {
-  return [!LOW, false].map((soft) => {
+  return [!LOW, false].map((soft, far) => {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.85 });
     m.onBeforeCompile = (s) => {
       skin(soft)(s);
@@ -100,8 +123,9 @@ export function material() {
           diffuseColor.rgb *= mix(vP, mix(vShirt, vP * .5, smoothstep(-.002, .002, rim)), open * (1. - smoothstep(.007, .01, rim)));`,
           )
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSheen;');
+      if (!far) fade(s);
     };
-    m.customProgramCacheKey = () => 'person' + soft;
+    m.customProgramCacheKey = () => 'person' + soft + far;
     return m;
   });
 }
@@ -230,6 +254,7 @@ export class People {
       new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6 }),
       n,
     );
+    this.umb.material.onBeforeCompile = fade;
     this.umb.castShadow = true;
     this.umb.userData.moves = true;
     this.umb.frustumCulled = false;
@@ -399,7 +424,7 @@ export class People {
       o.position.set(p.x, sf === 1 || sf === 5 ? 0 : KERB, p.z);
       o.rotation.set(0, -p.a, 0);
       const away = this.eye ? Math.hypot(p.x - this.eye.x, p.z - this.eye.z) : 0;
-      o.scale.setScalar(this.eye && away < 1.9 ? 0.001 : p.h); // never right in front of the lens
+      o.scale.setScalar(p.h);
       o.updateMatrix();
       this.umb.setMatrixAt(n, o.matrix);
       const running = p.run > 0.02;

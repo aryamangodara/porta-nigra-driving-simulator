@@ -199,7 +199,7 @@ export class FxPass extends Pass {
         float n = ${Math.max(1, Q.vol)}.0, dt = len / n, j = ign(gl_FragCoord.xy), sunS = 0., bm = 0., T = 0.;
         for (float i = 0.; i < n; i++) { float t = (i + j) * dt; vec3 w = ro + rd * t; vec4 s = sunM * vec4(w, 1.); vec3 c = s.xyz / s.w; float lit = all(greaterThan(c.xy, vec2(0.))) && all(lessThan(c.xy, vec2(1.))) && c.z < 1. ? texture(tSun, vec3(c.xy, c.z - .0004)) : 1.;
           float h = exp(-max(0., w.y - hazeY) * .035), a = exp(-t * dens * 1.2); sunS += lit * h * a * dt;
-          if (beamI > 0.) for (int k = 0; k < 2; k++) { vec3 v = w - beamP[k]; float q = length(v), cs = dot(v, beamD) / q; bm += smoothstep(.86, .985, cs) * a / (1.5 + q * q * .06) * dt; } }
+          if (beamI > 0.) for (int k = 0; k < 2; k++) { vec3 v = w - beamP[k]; float q = length(v), cs = dot(v, beamD) / q; float e = smoothstep(.8, 1., cs); bm += e * e * a / (1.5 + q * q * .06) * dt; } }
         float g = .74, mu = dot(rd, sunDir), ph = .0796 * (1. - g * g) / pow(1. + g * g - 2. * g * mu, 1.5) + .035; vec3 o = sunCol * ph * sunS * dens + vec3(1., .93, .8) * bm * beamI * dens;
         for (int k = 0; k < ${LN}; k++) if (lamps[k].w > 0.) { vec3 q = lamps[k].xyz - ro; float b = dot(q, rd), h = sqrt(max(.04, dot(q, q) - b * b)); o += lampCol * lamps[k].w * dens * (atan((len - b) / h) + atan(b / h)) / h; }
         gl_FragColor = vec4(min(o, vec3(6.)), zOut); }`,

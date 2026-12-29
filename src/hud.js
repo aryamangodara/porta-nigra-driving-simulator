@@ -179,13 +179,16 @@ export class Hud {
     }
   }
   /** The goal and the time, always in view; never where the finish is. */
-  goal(arrival, beat) {
+  goal(arrival, beat, sights, all) {
     const text = t(arrival.done ? 'You found it!' : "Find the developer's home and park there"),
       run = arrival.from ? clock(arrival.time) : t('Free drive'),
       time =
         beat && beat.from === arrival.from ? t('{time} · beat {best}', { time: run, best: clock(beat.time) }) : run;
-    if (this.goalShown === text + time) return;
-    this.goalShown = text + time;
+    const seen = t('Sights {n}/{all}', { n: sights, all }),
+      now = text + time + seen;
+    if (this.goalShown === now) return;
+    this.goalShown = now;
+    $('#goal small').textContent = seen;
     $('#goal span').textContent = text;
     $('#goal b').textContent = time;
   }

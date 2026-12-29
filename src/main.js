@@ -8,7 +8,7 @@ import { loadTerrain, height, slope, growBounds, rigid } from './terrain.js';
 import { buildDom, DOM_SPAWN } from './dom.js';
 import { buildMarket, FOUNTAIN, MARKET_SPAWN } from './market.js';
 import { buildFacades } from './facades.js';
-import { People, buildCafes, seat, loadPeople } from './people.js';
+import { CLOSE, People, buildCafes, seat, loadPeople } from './people.js';
 import { buildPlaza } from './plaza.js';
 import { buildBorder } from './border.js';
 import {
@@ -26,6 +26,8 @@ import {
 import { cutUp, Reach } from './cull.js';
 import { Arrival, BAY, challenge, clock, guide, record, STARTS } from './arrival.js';
 import { Finale, THANKS } from './finale.js';
+import { Photo } from './photo.js';
+import { SIGHTS, Sights, stamp } from './sights.js';
 import { count } from './visits.js';
 import { buildParking } from './parking.js';
 import { buildLandscape, cardGeometry, cardMaterial, treePicture } from './landscape.js';
@@ -62,7 +64,7 @@ import { LOW, Q } from './quality.js';
 import { Touch, immersive } from './touch.js';
 import { Panel, loadTuning } from './panel.js';
 import { current, initLanguage, num, say, t, translate } from './lang.js';
-import { clamp, damp, angDiff, lerp } from './util.js';
+import { clamp, damp, angDiff, inside, lerp } from './util.js';
 
 patchShaders();
 const $ = (s) => document.querySelector(s),
@@ -103,11 +105,14 @@ const out = new OutputPass(),
 composer.addPass(out);
 let ratio = Math.min(devicePixelRatio, Q.ratio);
 const shown = {};
-const resize = () => {
+/** fine: how many pixels a photo gets; nothing for the running game */
+const resize = (fine) => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   // big windows get a coarser grid instead of more work
-  const k = Math.min(ratio, Math.sqrt(Q.pixels / (innerWidth * innerHeight)));
+  const k = fine
+    ? Math.max(shown.k, Math.sqrt(fine / (innerWidth * innerHeight)))
+    : Math.min(ratio, Math.sqrt(Q.pixels / (innerWidth * innerHeight)));
   // each of these calls builds all picture buffers anew, so only the ones that are needed
   const size = `${innerWidth} ${innerHeight}`;
   if (k !== shown.k) {
@@ -122,7 +127,7 @@ const resize = () => {
   mirrorSize?.(innerWidth * k, innerHeight * k);
 };
 let mirrorSize = null; // set once there is a river
-addEventListener('resize', resize);
+addEventListener('resize', () => resize());
 resize();
 
 await status('Reading the street map…');
@@ -714,6 +719,7 @@ const finish = () => {
   if (!panel.el.hidden) panel.toggle();
   $('#hud').classList.remove('on');
   $('#toast').classList.remove('on');
+  $('#card').classList.remove('on');
   sound.cheer();
   finale.open(arrival, arrival.from && record(arrival.from, arrival.time), beat);
   count('finish');
@@ -724,9 +730,10 @@ const start = (at = SPAWN, from = 'porta') => {
   if (playing) return;
   begun = [at, from];
   goTo(at);
+  sights.jumped();
   arrival.start(from);
   count('start');
-  setTimeout(() => playing && hud.toast(t("Find the developer's home and park there"), 4200), 1200);
+  setTimeout(() => playing && !photo.on && hud.toast(t("Find the developer's home and park there"), 4200), 1200);
   playing = true;
   $('#menu').classList.add('off');
   $('#hud').classList.add('on');
@@ -742,12 +749,121 @@ const resume = () => {
 };
 /** The same drive once more, with a new time. */
 const restart = () => {
+  closePhoto();
   playing = false;
   ended = 0;
   resume();
   keys.clear();
   start(...begun);
 };
+// ---- the seven sights: a stamp and a fact for each
+const sights = new Sights();
+let cardGone = 0;
+/** The stamp just collected, with its fact, for as long as it takes to read. */
+const showCard = (s) => {
+  const el = $('#card');
+  el.querySelector('i').innerHTML = stamp(s);
+  el.querySelector('b').textContent = s.name;
+  el.querySelector('p').textContent = t(s.fact);
+  el.querySelector('small').textContent = sights.all
+    ? t('All seven sights found!')
+    : t('Sight {n} of {all}', { n: sights.found.size, all: SIGHTS.length });
+  el.classList.add('on');
+  clearTimeout(cardGone);
+  cardGone = setTimeout(() => el.classList.remove('on'), 11000);
+};
+/** Every sight in the window with the stamps; the fact only once it has been visited. */
+const showStamps = () => {
+  say($('#sights-count'), () =>
+    t('{n} of {all} found. Drive to a sight to get its stamp.', { n: sights.found.size, all: SIGHTS.length }),
+  );
+  $('#sights ul').replaceChildren(
+    ...SIGHTS.map((s) => {
+      const li = document.createElement('li'),
+        has = sights.found.has(s.id);
+      li.innerHTML = `${stamp(s, has)}<div><b></b><p></p></div>`;
+      li.querySelector('b').textContent = s.name;
+      li.querySelector('p').textContent = t(has ? s.fact : 'Not visited yet');
+      return li;
+    }),
+  );
+};
+
+// ---- photo mode
+const photo = new Photo(renderer.domElement, height, (x, y, z) => {
+  if (Math.hypot(x, z) < 30) {
+    // the gate can be driven through, so its walls count and not its outline
+    let wall = false;
+    if (y < 30) colliders.query(x, z, 0.35, () => (wall = true));
+    return wall;
+  }
+  if (surf(x, z) !== 5) return false;
+  const b = map.buildings.find((q) => !q.mn && inside(q.p, x, z));
+  return y < height(x, z) + (b ? (b.top ?? 24) + 4 : inside(map.station, x, z) ? 14 : 0);
+});
+let wanted = false; // a picture is to be saved
+const openPhoto = () => {
+  if (paused || ended || photo.on) return;
+  if (!panel.el.hidden) panel.toggle();
+  photo.open(car, camera);
+  keys.clear();
+  touch.release();
+  sound.ctx?.suspend();
+  for (const q of ['#hud', '#toast', '#card']) $(q).classList.remove('on');
+  $('#photo').hidden = false;
+  say($('#photo span'), () =>
+    touch.on
+      ? t('Drag to turn, pinch to zoom, move with two fingers')
+      : t('Drag to turn, scroll to zoom, W A S D to move, Q and E for the height'),
+  );
+};
+const closePhoto = () => {
+  if (!photo.on) return;
+  photo.close();
+  wanted = false;
+  keys.clear();
+  $('#photo').hidden = true;
+  $('#hud').classList.add('on');
+  snap = true;
+  if (playing) sound.ctx?.resume();
+};
+/** Draws the picture once more, finer than the running game does, and saves it. Phones show their own share menu. */
+const takePhoto = () => {
+  wanted = false;
+  if (!LOW) {
+    resize(3.7e6);
+    fx.cut();
+    composer.render();
+  }
+  renderer.domElement.toBlob(
+    async (b) => {
+      if (!b) return;
+      const file = new File([b], 'porta-nigra-drive-photo.jpg', { type: 'image/jpeg' });
+      if (touch.on && navigator.canShare?.({ files: [file] }))
+        try {
+          return await navigator.share({ files: [file] });
+        } catch (e) {
+          if (e.name === 'AbortError') return; // closed without sharing
+        }
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      hud.toast(t('Picture saved'));
+    },
+    'image/jpeg',
+    0.93,
+  );
+  if (!LOW) {
+    resize();
+    fx.cut();
+    composer.render(); // the new, empty picture buffer must not be seen
+  }
+};
+$('#ph-take').onclick = (e) => {
+  wanted = true;
+  e.currentTarget.blur(); // the keyboard goes on moving the camera
+};
+$('#ph-close').onclick = closePhoto;
 /** The game stands still behind the pause screen until that is closed. */
 const pause = () => {
   if (paused || ended) return;
@@ -767,6 +883,8 @@ $('#p-restart').onclick = () => restart();
 $('#p-menu').onclick = () => toMenu();
 /** Back to the start screen, with the car where a new drive begins. */
 const toMenu = () => {
+  closePhoto();
+  $('#card').classList.remove('on');
   playing = false;
   resume();
   ended = 0;
@@ -784,7 +902,11 @@ $('#t-close').onclick = () => panel.toggle();
 $('#start').onclick = () => start();
 $('#start-hbf').onclick = () => start(STATION_SPAWN, 'station');
 $('#start-dom').onclick = () => start(DOM_SPAWN, 'dom');
-for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => $(b.dataset.open).showModal();
+for (const b of document.querySelectorAll('[data-open]'))
+  b.onclick = () => {
+    if (b.dataset.open === '#sights') showStamps();
+    $(b.dataset.open).showModal();
+  };
 if (beat) {
   say($('#beat'), () =>
     t('A friend found it in {time}, starting from {place}. Can you beat that?', {
@@ -801,7 +923,8 @@ $('#credits dl').innerHTML = THANKS.map(
 translate(); // what the panel, the end screen and the credits have added
 addEventListener('keydown', (e) => {
   if ($('dialog[open]')) {
-    if (e.code === 'KeyP' && !e.repeat && $('#pause').open && !$('#controls').open) resume();
+    if (e.code === 'KeyP' && !e.repeat && document.querySelectorAll('dialog[open]').length === 1 && $('#pause').open)
+      resume();
     return;
   }
   if (e.target.type === 'range' && e.code !== 'KeyG' && e.code !== 'Escape') return; // let the sliders have their arrow keys
@@ -814,6 +937,13 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (!playing) {
     if (e.code === 'Enter' || e.code === 'Space') start();
+    return;
+  }
+  if (photo.on) {
+    keys.add(e.code);
+    if (e.code === 'KeyF') wanted = true;
+    else if (e.code === 'Escape') closePhoto();
+    else if (['KeyT', 'KeyN', 'KeyL'].includes(e.code)) actions[e.code](); // the light may still be chosen
     return;
   }
   keys.add(e.code);
@@ -858,12 +988,14 @@ const actions = {
       d = L.map((l) => Math.hypot(car.x - l[1][0], car.z - l[1][1])),
       n = L[(d.indexOf(Math.min(...d)) + 1) % L.length];
     goTo(n[1]);
+    sights.jumped();
     const timed = arrival.from && !arrival.done;
     arrival.free();
     hud.toast(timed ? t('{place} · free drive, no time', { place: n[0] }) : n[0], timed ? 2600 : undefined);
   },
   KeyM: () => hud.toast(t(sound.mute() ? 'Muted' : 'Sound on')),
   KeyP: () => pause(),
+  KeyF: () => openPhoto(),
   Escape: toMenu,
 };
 const touch = new Touch(actions, LOW);
@@ -872,7 +1004,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     touch.release();
     sound.ctx?.suspend();
-  } else if (playing && !paused) sound.ctx?.resume();
+  } else if (playing && !paused && !photo.on) sound.ctx?.resume();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => {
@@ -880,7 +1012,7 @@ addEventListener('blur', () => {
   touch.release();
 });
 renderer.domElement.addEventListener('pointermove', (e) => {
-  if (e.buttons) {
+  if (e.buttons && !photo.on) {
     orbit[0] += e.movementX * 0.005;
     orbit[1] = clamp(orbit[1] + e.movementY * 0.003, -0.15, 0.9);
     idle = 0;
@@ -940,6 +1072,15 @@ function moveCamera(dt) {
     camera.position.set(v[0], v[1], v[2]);
     camera.lookAt(v[3], v[4], v[5]);
     camera.fov = v[6] ?? 58;
+    camera.updateProjectionMatrix();
+    return;
+  }
+  if (photo.on) {
+    const { from, at } = photo.view();
+    camera.up.set(0, 1, 0);
+    camera.position.set(...from);
+    camera.lookAt(...at);
+    camera.fov = 50 + tall();
     camera.updateProjectionMatrix();
     return;
   }
@@ -1109,9 +1250,19 @@ function frame(now) {
   inDt = dt;
   const inp = playing ? input() : { throttle: 0, brake: 0, steer: 0, handbrake: 0 };
   share = (time === 2 ? 0.5 : 1) * (rainAmt > 0.3 ? 0.45 : 1);
-  if (!paused) {
+  if (photo.on) {
+    // nothing moves, but people behind the camera are not drawn: they have to know where it looks
+    photo.update(dt, keys);
+    camera.getWorldDirection(people.dir);
+    people.update(0, car, share, rainAmt);
+    updateGuests(0);
+  } else if (!paused) {
     advance(dt, inp);
     skids();
+    if (playing && !ended) {
+      const s = sights.update(dt, car);
+      if (s) showCard(s);
+    }
     if (playing && arrival.update(dt, car)) finish();
   }
   parking.update(now / 1000, Math.hypot(car.x - BAY.x, car.z - BAY.z), uniforms.uNight.value, ended);
@@ -1158,6 +1309,8 @@ function frame(now) {
   player.lights.uTail.value = car.brk > 0.1 && !car.reverse ? 5 : lightsOn ? 1 : 0;
   const cut = snap;
   moveCamera(dt);
+  // people between the chase camera and the car would hide it; in front of the bonnet they belong in the picture
+  CLOSE.value.set(...(photo.on ? [0.5, 1] : camMode > 1 ? [1.2, 2] : [2.6, 4.2]));
   if (cut) fx.cut();
   fx.dt = raw;
   player.root.updateMatrixWorld();
@@ -1207,7 +1360,7 @@ function frame(now) {
   if (!W.solid) clouds.update(dt);
   if (playing) {
     hud.update(dt, car, traffic);
-    hud.goal(arrival, beat);
+    hud.goal(arrival, beat, sights.found.size, SIGHTS.length);
     panel.update();
   }
   river.update(paused ? 0 : dt, {
@@ -1221,6 +1374,7 @@ function frame(now) {
   river.mirror(camera);
   around?.update(car.x, height(car.x, car.z) + 1.2, car.z, time + W.name, cut);
   composer.render();
+  if (wanted) takePhoto();
   if (ended > 0.6 && !finale.shot) {
     finale.shot = true;
     finale.photograph(renderer.domElement);
@@ -1278,6 +1432,9 @@ function haze(nt) {
     lampRig.updateMatrixWorld();
     beam.forEach((b, i) => u.beamP.value[i].setFromMatrixPosition(b.matrixWorld));
     u.beamD.value.set(1, -0.05, 0).transformDirection(lampRig.matrixWorld);
+    // a camera close to the lamps looks along the whole beam at once: weaker there, or it is a grey wall
+    const near = 1 - THREE.MathUtils.smoothstep(camera.position.distanceTo(u.beamP.value[0]), 2.5, 5.5);
+    u.beamI.value *= 1 - 0.8 * near * Math.max(0, camera.getWorldDirection(tmp).dot(u.beamD.value));
   }
 }
 fx.sun = sun;
@@ -1445,6 +1602,9 @@ if (import.meta.env.DEV || new URLSearchParams(location.search).has('perf'))
     SPAWN,
     arrival,
     finale,
+    sights,
+    photo,
+    showCard,
     SPOTS: { MARKET_SPAWN, DOM_SPAWN, STATION_SPAWN, KORN_SPAWN, BRIDGE_SPAWN, WEST_SPAWN },
     touch,
     input,

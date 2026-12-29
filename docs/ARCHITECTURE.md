@@ -90,6 +90,10 @@ The drivable area is a closed outline (`map.outline`), not a rectangle. `area.js
 - `bollard-logic.js` decides when a row of bollards sinks. It shares its `[x, z, radius]` entries with `Colliders` and sets the radius negative while the posts are down, so nothing has to be rebuilt.
 - `people.js` keeps a fixed number of walkers around the player and moves them when they fall too far behind. Animation clips are stored in a small texture (`people.bin`, one row per frame, two texels per bone), and the vertex shader reads and blends them, so one draw call moves the whole crowd. `body.js` builds the bodies to fit that skeleton. A vertex follows one bone or, near a joint, two; the fourth value of `aBone` says what it is (skin, sleeve, hair, shoe...), and the vertex shader colours it from the person's own colours and hides hairstyles and rucksacks they do not have. Beyond 16 m people get a light body of about 800 triangles. `loadPeople()` must finish before `body()` is called. The clips are keyframed by an animator, not motion capture.
 
+- People fade out close to the camera with a dot pattern in their shader (`fade()` in `people.js`), because the alpha channel is not opacity. `CLOSE` holds the two distances; `main.js` sets them for each camera.
+- `sights.js` holds the seven sights: place, radius, fact and stamp. It has no Three.js in it and is covered by tests.
+- `photo.js` is the camera of photo mode. While `photo.on`, `frame()` skips `advance()` and only lets the crowd know where the camera looks. `takePhoto()` draws one finer picture, saves it and goes back to the size of the running game.
+
 ## Data
 
 `public/data` holds generated files; do not edit them by hand. To rebuild the map and terrain, you need `curl` and `dwebp` (from the WebP tools).
