@@ -437,6 +437,14 @@ function setTime(i) {
     m.userData.lights.uTail.value = t.night > 0.1 ? 1 : 0;
   }
   setLights(t.night > 0.1);
+  overLight();
+}
+// At night cars and people are drawn after the light of the street lamps on the ground, or it would shine through their
+// wheels and feet. By day they stay in front, where they save drawing what is behind them.
+let standing = [];
+function overLight() {
+  const n = uniforms.uNight.value > 0.02 ? 2 : 0;
+  for (const o of standing) o.renderOrder = n;
 }
 // the colour of the light that falls into the river, and of the sky above it where nothing is mirrored
 const WATER = [
@@ -1559,6 +1567,15 @@ const _w0 = performance.now();
   shadows.dirty = true;
 }
 reach = new Reach(scene);
+scene.traverse((o) => {
+  if (!o.isMesh || o.material.transparent) return;
+  for (let q = o; q; q = q.parent)
+    if (q.userData.moves || q.userData.stands) {
+      standing.push(o);
+      break;
+    }
+});
+overLight();
 // the first real picture is drawn before the loading picture fades away, so nothing dark shows in between
 const _f0 = performance.now();
 frame(performance.now());

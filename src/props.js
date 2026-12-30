@@ -148,7 +148,7 @@ export function buildProps(scene, map, T, surf, taxis, cards, river) {
           const k = new THREE.InstancedMesh(g, mat[i], Math.max(1, list.length));
           k.castShadow = k.receiveShadow = true;
           k.frustumCulled = false;
-          if (car) rigid(k);
+          if (car) rigid(k).userData.stands = true;
           if (all[0]?.c) k.setColorAt(0, all[0].c);
           scene.add(k);
           return k;
@@ -402,7 +402,8 @@ export function buildProps(scene, map, T, surf, taxis, cards, river) {
   const pool = new THREE.MeshBasicMaterial({
     map: T.glow,
     color: 0xffb066,
-    transparent: true,
+    // blended, but drawn right after the ground: whatever stands on it comes later and is not painted over, see main.js
+    transparent: false,
     opacity: 0,
     blending: THREE.CustomBlending,
     blendSrc: THREE.SrcAlphaFactor,
@@ -415,13 +416,14 @@ export function buildProps(scene, map, T, surf, taxis, cards, river) {
     polygonOffsetUnits: -8,
   });
   const pools = inst(
-    new THREE.PlaneGeometry(22, 22).rotateX(-Math.PI / 2),
+    // fine enough to follow the hills: with four corners it hung up to half a metre above the road
+    new THREE.PlaneGeometry(22, 22, LOW ? 6 : 11, LOW ? 6 : 11).rotateX(-Math.PI / 2),
     pool,
     heads.slice(0, -necks.length).map((h) => [h[0], KERB + 0.04, h[1]]),
     false,
   );
   // on the bridge the light ends at the railings instead of falling through to the river
-  const strip = new THREE.PlaneGeometry(12.8, 22, 2, 4).rotateX(-Math.PI / 2).translate(6, 0, 0);
+  const strip = new THREE.PlaneGeometry(12.8, 22, 4, 8).rotateX(-Math.PI / 2).translate(6, 0, 0);
   for (let i = 0, p = strip.attributes.position, u = strip.attributes.uv; i < u.count; i++)
     u.setXY(i, (p.getX(i) - 1.55) / 22 + 0.5, p.getZ(i) / 22 + 0.5);
   const deckPools = inst(
@@ -448,6 +450,7 @@ export function buildProps(scene, map, T, surf, taxis, cards, river) {
     pool.side = THREE.DoubleSide;
     scene.add(bayPool);
   }
+  for (const o of [pools, deckPools, bayPool]) o.renderOrder = 1;
   for (const l of lamps) poles.push([l[0], l[2], 0.12]);
 
   // ---- traffic lights

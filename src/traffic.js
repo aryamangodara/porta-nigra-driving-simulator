@@ -60,7 +60,7 @@ export class Traffic {
           add(r, i - 1, i);
           if (!r.o) add(r, i, i - 1);
         }
-    const types = Object.keys(SPECS),
+    const types = Object.keys(SPECS).filter((t) => t !== 'fastback'), // that one is the player's
       per = {};
     this.cars = Array.from({ length: n }, (_, i) => {
       const type = types[i % 4];

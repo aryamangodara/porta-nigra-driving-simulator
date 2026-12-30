@@ -540,6 +540,7 @@ export function buildBuses(parent, list) {
       g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = -h;
+    g.userData.stands = true;
     for (const [geo, mat] of [model, displays(kind, bus), under]) {
       const m = new THREE.Mesh(geo, mat);
       m.castShadow = m.receiveShadow = mat === model[1];

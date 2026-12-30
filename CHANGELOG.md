@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.11.1 (2026-12-30)
+
+### Changed
+
+- The player's car has a body of its own: a low fastback with a sloping roof, wider hips and bolder wheels. It drives and parks as before
+
+### Fixed
+
+- At night the light of the street lamps no longer shines through wheels and feet, which made cars look as if they were floating
+- The rear tyres can be seen from behind
+
 ## 1.11.0 (2026-12-30)
 
 ### Added
