@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.12.1 (2026-12-30)
+
+### Changed
+
+- The car pulls a little harder, holds the road better and answers the steering sooner. Easy driving on phones is a little faster as well
+- Grass no longer holds the car: it speeds up twice as fast there, keeps its line in bends and climbs banks
+- The tuning panel saves only the values a player has changed, so that improvements reach everyone
+
+### Fixed
+
+- Traffic lights stood in the middle of the road at wide junctions, hard to see at night. They now stand beside it
+- Parked cars reached into the lane in side streets with traffic both ways. They now stand further on the kerb, and never in a bend
+- Cars came out of house walls where a street leads through a building. Traffic now avoids those streets
+- The house across the Dominikanerstraße closed the street. One can drive below it now, as in Trier
+- A short piece of the Wasserweg led out of the finished map onto an empty field. The drivable area now ends at the junction, behind a police roadblock
+
 ## 1.12.0 (2026-12-30)
 
 ### Added

@@ -1,12 +1,13 @@
 // AI traffic that follows the real one-way system, obeys the lights and queues behind you.
 import * as THREE from 'three';
 import { Area } from './area.js';
+import { openStreets } from './kerbside.js';
 import { rng, pick, clamp, angDiff, damp } from './util.js';
 import { Fleet, COLORS, SPECS, placed } from './cars.js';
 
 const AWAY = 480; // cars further away than this come back into the streets around the player
 export class Traffic {
-  constructor(scene, map, signals, n = 18, surf = () => 1) {
+  constructor(scene, map, signals, n = 18, surf = () => 1, solid = () => false) {
     this.surf = surf;
     this.signals = signals;
     this.r = rng(Date.now() & 0xffff);
@@ -52,7 +53,6 @@ export class Traffic {
         j: r.j[j],
       };
       this.edges.push(e);
-      (this.out.get(e.na) ?? this.out.set(e.na, []).get(e.na)).push(e);
     };
     for (const r of map.roads)
       if (r.nd && r.k !== 'service' && !r.minor && (r.o || r.w >= 5))
@@ -60,6 +60,8 @@ export class Traffic {
           add(r, i - 1, i);
           if (!r.o) add(r, i, i - 1);
         }
+    this.edges = openStreets(this.edges, solid);
+    for (const e of this.edges) (this.out.get(e.na) ?? this.out.set(e.na, []).get(e.na)).push(e);
     const types = Object.keys(SPECS).filter((t) => t !== 'fastback'), // that one is the player's
       per = {};
     this.cars = Array.from({ length: n }, (_, i) => {

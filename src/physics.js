@@ -16,10 +16,10 @@ export const SURF = {
   1: S('asphalt', 1, 14, 0.04, 0, 0.001),
   2: S('asphalt', 0.92, 20, 0.5, 1, 0.006),
   3: S('asphalt', 0.96, 16, 0.12, 1, 0.002),
-  4: S('grass', 1, 100, 0.7, 1, 0.02),
+  4: S('grass', 1, 36, 0.6, 1, 0.014),
   5: S('asphalt', 0.95, 20, 0.1, 1, 0.001),
   6: S('gravel', 1, 42, 0.55, 1, 0.014),
-  7: S('grass', 0.5, 900, 0.2, 1, 0.01), // in the Mosel
+  7: S('grass', 0.38, 900, 0.2, 1, 0.01), // in the Mosel
 };
 
 export class Colliders {
@@ -160,9 +160,7 @@ export class Car {
     return { y: q.up * 0.11 + n * q.bump, q };
   }
   grip(q) {
-    return (
-      q.mu * (q.kind === 'gravel' ? this.tune.gravel : q.kind === 'grass' ? this.tune.gravel * 0.85 : this.tune.asphalt)
-    );
+    return q.mu * (q.kind === 'gravel' ? this.tune.gravel : q.kind === 'grass' ? this.tune.gravel : this.tune.asphalt);
   }
 
   /** Four independent ray-cast struts; wheel loads feed the tyre model. */
@@ -251,7 +249,7 @@ export class Car {
     this.steer = damp(
       this.steer,
       target,
-      inp.analog || D > 0.3 ? 11 : Math.abs(target) > Math.abs(this.steer) ? 5 : 9,
+      inp.analog || D > 0.3 ? 11 : Math.abs(target) > Math.abs(this.steer) ? 6.5 : 11,
       dt,
     );
 

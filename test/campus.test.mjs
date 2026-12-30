@@ -76,3 +76,13 @@ test('the Forum in front of the Mensa is level', () => {
       assert.ok(Math.abs(y - 77.05) < 0.5, `${x}, ${z}: ${y}`);
     }
 });
+test('nobody can drive off the finished map', () => {
+  const [x0, z0, x1, z1] = map.extent,
+    model = new Area(map.outline[0]);
+  for (let x = x0 - 200; x < x1 + 200; x += 6)
+    for (let z = z0 - 200; z < z1 + 200; z += 6) {
+      if (!play.has(x, z, 9)) continue;
+      const room = Math.min(x - x0, x1 - x, z - z0, z1 - z, model.dist(x, z));
+      assert.ok(room > 30, `${x}, ${z}: only ${room.toFixed(0)} m to the end of the map`);
+    }
+});

@@ -1,5 +1,6 @@
 // Trees, lamps, traffic lights, parked cars, surrounding hills.
 import * as THREE from 'three';
+import { bends, lanesReach, offRoad, parkedAt } from './kerbside.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, inside, pick } from './util.js';
 import { carGeometry, SHELLS, MATS, COLORS, SPECS, placed } from './cars.js';
@@ -458,11 +459,14 @@ export function buildProps(scene, map, T, surf, taxis, cards, river) {
 
   // ---- traffic lights
   const sig = map.signals.map((s) => {
-    const o = s.o ? s.w / 2 + 0.6 : s.w / 2 + 0.6;
+    const o = s.w / 2 + 0.6,
+      at = [s.p[0] - s.d[1] * o, s.p[1] + s.d[0] * o],
+      // where a road widens into a junction, its edge is further away than its own width says
+      [x, z] = offRoad(surf, ...at, -s.d[1], s.d[0]) ?? at;
     return {
       ...s,
-      x: s.p[0] - s.d[1] * o,
-      z: s.p[1] + s.d[0] * o,
+      x,
+      z,
       axis: Math.abs(s.d[0] * 0.9 + s.d[1] * 0.44) > 0.72 ? 0 : 1,
     };
   });
@@ -522,9 +526,11 @@ export function buildProps(scene, map, T, surf, taxis, cards, river) {
 
   // ---- parked cars, half on the kerb as is customary
   const parked = { hatch: [], sedan: [], estate: [], suv: [] },
+    WIDE = Math.max(...Object.keys(parked).map((k) => SPECS[k].W)),
     bad = [...map.crossings.map((c) => c.p), ...map.signals.map((c) => c.p)];
   for (const q of roads) q.p.forEach((p, i) => q.j[i] && bad.push(p));
-  const taken = [],
+  const corners = roads.flatMap((q) => bends(q.p)),
+    taken = [],
     boxes = new Map(
       roads.map((q) => {
         const [xs, zs] = [0, 1].map((i) => q.p.map((p) => p[i]));
@@ -545,11 +551,12 @@ export function buildProps(scene, map, T, surf, taxis, cards, river) {
           dz = (b[1] - a[1]) / L;
         for (; run < L; run += 5.9 + r() * 1.2) {
           if (r() < 0.42) continue;
-          const o = q.w / 2 - 0.35,
+          const o = parkedAt(q, WIDE),
             x = a[0] + dx * run - dz * o,
             z = a[1] + dz * run + dx * o;
           if (
             bad.some((p) => Math.hypot(p[0] - x, p[1] - z) < 13) ||
+            corners.some((p) => Math.hypot(p[0] - x, p[1] - z) < 7.5) ||
             taken.some((p) => Math.hypot(p[0] - x, p[1] - z) < 5.2) ||
             Math.hypot(x, z) < 45
           )
@@ -564,13 +571,19 @@ export function buildProps(scene, map, T, surf, taxis, cards, river) {
           )
             continue;
           if (
-            [-2, 0, 2].some((d) =>
-              roads.some(
-                (k) => close(k, x, z) && k.p.some((p, i) => i && lineDist(x + dx * d, z + dz * d, k.p[i - 1], p) < 2),
-              ),
+            roads.some(
+              (k) =>
+                close(k, x, z) &&
+                [-2.2, 0, 2.2].some((d) =>
+                  [-WIDE / 2, WIDE / 2].some((e) =>
+                    k.p.some(
+                      (p, i) => i && lineDist(x + dx * d - dz * e, z + dz * d + dx * e, k.p[i - 1], p) < lanesReach(k),
+                    ),
+                  ),
+                ),
             )
           )
-            continue; // leave a lane free
+            continue; // leave the lanes free
           const type = pick(r, Object.keys(parked)),
             sp = SPECS[type],
             ang = Math.atan2(dz, dx) + (r() - 0.5) * 0.04,

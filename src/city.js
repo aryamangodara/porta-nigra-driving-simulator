@@ -874,6 +874,7 @@ export function buildCity(map, T) {
         );
       }
     };
+    if (y0) tris(p, [], y0, trim, [0.3, 0.28, 0.26]); // the ceiling above the street
     const slope = (a, c, c2, a2) => {
       // eave a->c, upper a2->c2
       const n = normal([c[0], c[2], c[1]], [a[0], a[2], a[1]], [a2[0], a2[2], a2[1]]),

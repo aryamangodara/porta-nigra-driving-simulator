@@ -1,6 +1,6 @@
 // Tuning sliders + live telemetry. Values are written straight into the object the car reads.
 import { t } from './lang.js';
-import { SPEC, defaults, sanitize } from './tuning.js';
+import { SPEC, changed, defaults, sanitize } from './tuning.js';
 const KEY = 'porta-nigra-tuning',
   $ = (s) => document.querySelector(s);
 export const loadTuning = () => {
@@ -61,7 +61,7 @@ export class Panel {
   }
   save() {
     try {
-      localStorage.setItem(KEY, JSON.stringify(this.tune));
+      localStorage.setItem(KEY, JSON.stringify(changed(this.tune)));
     } catch {
       /* private mode: keep for this visit only */
     }

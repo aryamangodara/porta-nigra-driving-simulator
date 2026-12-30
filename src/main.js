@@ -604,7 +604,11 @@ const car = new Car(player.spec, surf, colliders, map.bounds, tuning),
   SPAWN = [...toWorld(2.65, 34), THETA - Math.PI / 2]; // in line with one of the two gateways
 car.slope = slope;
 props.updateSignals(0);
-const traffic = new Traffic(scene, map, props.signalState, Q.traffic, surf),
+const traffic = new Traffic(scene, map, props.signalState, Q.traffic, surf, (x, z) => {
+    let wall = false;
+    colliders.query(x, z, 0.5, () => (wall = true));
+    return wall;
+  }),
   hud = new Hud(map),
   sound = new Sound(),
   assist = new Assist(

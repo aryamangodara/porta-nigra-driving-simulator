@@ -2,8 +2,8 @@
 import { Area } from './area.js';
 import { clamp, damp, angDiff } from './util.js';
 const R = 0.95,
-  CRUISE = 15,
-  FAST = 26;
+  CRUISE = 16.5,
+  FAST = 29;
 export class Assist {
   /** streets: [[ax, az, bx, bz], ...] centre lines used for gentle self-centring. */
   constructor(car, colliders, bounds, streets = []) {

@@ -172,7 +172,13 @@ const PLAY = (() => {
     if (e.type !== 'way' || !WAY_UP.has(t.name) || !/^secondary/.test(t.highway) || !e.geometry) continue;
     const p = e.geometry.map(pt);
     // only what lies on the way: the same streets go on elsewhere
-    if (p.some(([x, z]) => x < 620 || (x < 760 && z < -330) || (x > 880 && x < 1000 && z < -470) || z > 1235)) continue;
+    if (
+      p.some(
+        ([x, z]) =>
+          x < 620 || (x < 760 && z < -330) || (x > 880 && x < 1000 && z < -470) || (x < 870 && z < -480) || z > 1235,
+      )
+    )
+      continue;
     strips.push(...offset([toC(p)], widthOf(t, true) / 2 + 12.6, true));
   }
   const all = offset(offset([...union([...strips, ccw(toC(CITY)), ccw(toC(CAMPUS))])], 9), -9),
@@ -689,6 +695,13 @@ for (const n of nodes) {
       w: r.w,
       z: +(t.crossing_ref === 'zebra' || t.crossing === 'zebra' || t['crossing:markings'] === 'zebra'),
     });
+}
+// a house that spans a street: its ground floor is open, as in the Dominikanerstraße
+for (const b of out.buildings) {
+  if (b.k !== 'bridge' || b.mn) continue;
+  const under = ([ax, az], [bx, bz]) =>
+    Array.from({ length: 21 }, (_, i) => i / 20).some((t) => inside(b.p, ax + (bx - ax) * t, az + (bz - az) * t));
+  if (out.roads.some((r) => r.nd && r.p.some((q, i) => i && under(r.p[i - 1], q)))) b.mn = 1;
 }
 fs.writeFileSync(process.argv[4], JSON.stringify(out));
 console.log(

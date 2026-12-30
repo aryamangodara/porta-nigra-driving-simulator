@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Car, Colliders } from '../src/physics.js';
-import { defaults, sanitize, SPEC } from '../src/tuning.js';
+import { changed, defaults, sanitize, SPEC } from '../src/tuning.js';
 import { Telemetry } from '../src/telemetry.js';
 
 const H = 1 / 120,
@@ -110,6 +110,27 @@ test('reversing is not a spinout', () => assert.equal(drive(4, () => I(0, 1)).c.
 test('walls stop the car', () => {
   const { c } = drive(5, () => I(1), { v: 15, walls: [[30, -20, 30, 20]] });
   assert.ok(c.x < 28);
+});
+test('grass slows the car a little, but does not hold it', () => {
+  const GRASS = 4,
+    after = (code) => drive(5, () => I(1), { code }).kmh;
+  assert.ok(after(GRASS) > 50, `only ${after(GRASS).toFixed(0)} km/h after 5 s`);
+  assert.ok(after(GRASS) < after(ASPHALT) * 0.8);
+  // a bend at 50 km/h is driven, not slid through
+  const bend = drive(3, (t, c) => I(c.speed < 14 ? 0.6 : 0, 0, 1), { code: GRASS, v: 14 });
+  assert.ok(bend.peak < 20, `slides ${bend.peak.toFixed(0)}°`);
+  // and a bank does not stop it
+  const c = new Car({ wb: 2.63, R: 0.325 }, () => GRASS, new Colliders([], []), [-1e5, -1e5, 1e5, 1e5], defaults());
+  c.slope = () => [0.2, 0];
+  for (let i = 0; i < 8 * 120; i++) c.step(H, I(1));
+  assert.ok(c.speed * 3.6 > 25, `only ${(c.speed * 3.6).toFixed(0)} km/h up the bank`);
+});
+test('only changed tuning is saved, and old saved defaults give way to the new ones', () => {
+  assert.deepEqual(changed(defaults()), { v: 2 });
+  const mine = { ...defaults(), forwardForce: 7600, slipThreshold: 14 };
+  assert.deepEqual(sanitize(changed(mine)), mine);
+  const old = sanitize({ ...defaults(), forwardForce: 7600, lateralGrip: 1.05, gravel: 0.6, boostRate: 0.5 });
+  assert.deepEqual(old, { ...defaults(), boostRate: 0.5 });
 });
 test('saved tuning is validated', () => {
   const t = sanitize({ forwardForce: 9000, gravel: 99, lateralGrip: 'x', evil: 1 });
