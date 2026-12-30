@@ -2,8 +2,8 @@
 // Names of places are not translated anywhere: they are German already.
 export default {
   // start screen
-  "Somewhere in Trier is the developer's home. Explore the city, find it and park there. When you are nearby, a parking sign appears on the map. On the way are the Roman gate, the Hauptmarkt, the cathedral and the Roman bridge. You fit through the gateways.":
-    'Irgendwo in Trier ist das Zuhause des Entwicklers. Erkunde die Stadt, finde es und parke dort. Bist du in der Nähe, erscheint ein Parkschild auf der Karte. Auf dem Weg liegen die Porta Nigra, der Hauptmarkt, der Dom und die Römerbrücke. Durch die Tore passt du hindurch.',
+  "Somewhere in Trier is the developer's home. Explore the city, find it and park there. When you are nearby, a parking sign appears on the map. On the way are the Roman gate, the Hauptmarkt, the cathedral and the Roman bridge. You fit through the gateways. One road leads up the hill to the university.":
+    'Irgendwo in Trier ist das Zuhause des Entwicklers. Erkunde die Stadt, finde es und parke dort. Bist du in der Nähe, erscheint ein Parkschild auf der Karte. Auf dem Weg liegen die Porta Nigra, der Hauptmarkt, der Dom und die Römerbrücke. Durch die Tore passt du hindurch. Eine Straße führt hinauf zur Universität.',
   'A friend found it in {time}, starting from {place}. Can you beat that?':
     'Jemand hat es in {time} gefunden, ab {place}. Bist du schneller?',
   'Loading…': 'Lädt …',
@@ -14,10 +14,12 @@ export default {
   'Building the Porta Nigra…': 'Die Porta Nigra wird gebaut …',
   'Carving the cathedral…': 'Der Dom wird gemeißelt …',
   'Planting trees, parking cars…': 'Bäume werden gepflanzt, Autos geparkt …',
+  'Building the university…': 'Die Universität wird gebaut …',
   'Opening the cafés…': 'Die Cafés öffnen …',
   'Warming up the engine…': 'Der Motor läuft warm …',
   'Start at the Porta Nigra': 'Start an der Porta Nigra',
-  Cathedral: 'Dom',
+  'Start at the Cathedral': 'Start am Dom',
+  University: 'Universität',
   'Tap an arrow and the car sets off. Steer with the arrows, hold Brake to stop, keep holding to reverse. Menu has manual controls. Landscape works best.':
     'Tippe auf einen Pfeil und das Auto fährt los. Lenke mit den Pfeilen, halte Bremse zum Anhalten, halte weiter für rückwärts. Im Menü gibt es die manuelle Steuerung. Am besten im Querformat.',
   'Trier right now: {weather}, {temp} °C': 'Trier gerade: {weather}, {temp} °C',
@@ -155,6 +157,7 @@ export default {
   'the Porta Nigra': 'der Porta Nigra',
   'the Cathedral': 'dem Dom',
   'the Hauptbahnhof': 'dem Hauptbahnhof',
+  'the university': 'der Universität',
 
   // end of the drive
   Congratulations: 'Glückwunsch',

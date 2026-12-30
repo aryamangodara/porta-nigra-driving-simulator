@@ -1,18 +1,19 @@
 // Convert an Overpass JSON export into the compact map used by the game.
-//   node tools/build-map.mjs osm.json public/data/map.json
+//   node tools/build-map.mjs osm.json osm-uni.json public/data/map.json
 // Units: metres. Origin: Porta Nigra. +x east, +z south. Data (c) OpenStreetMap contributors, ODbL.
 import fs from 'node:fs';
 import C from 'clipper-lib';
 import { DECKS, UNDER, balconyEdge, deckBox, deckFrame } from '../src/places.js';
 import { Area } from '../src/area.js';
 import { inside } from '../src/util.js';
+import { CAMPUS, PARK, WAY_UP, condense } from './condense.mjs';
 
 const LAT0 = 49.759657,
   LON0 = 6.644012;
 const KX = 111320 * Math.cos((LAT0 * Math.PI) / 180),
   KZ = 111200;
 // drivable area: Porta Nigra, Hauptbahnhof and Hauptmarkt, then the Kornmarkt, the Römerbrücke and the Westbahnhof
-const PLAY = [
+const CITY = [
   [-275, -125],
   [665, -125],
   [665, 460],
@@ -52,11 +53,17 @@ const OLD = [-350, -200, 740, 530],
     [-1030, 1105],
     [-1500, 1105],
   ],
-  BOUNDS = [-1622, -200, 740, 1106];
+  BOUNDS = [-1622, -520, 2140, 1500];
 const RIVER = [-2700, -1500, -300, 2900]; // the water itself, up to the next bends
 const STATION = 26543353;
 // Dom, Liebfrauenkirche, St. Gangolf, the old Westbahnhof and both river cranes: outlines kept, modelled by hand
 const OWN = new Set([50284360, 50284368, 106551592, 48459313, 128045670, 128045671]);
+// the campus of the university: modelled by hand in campus.js, on the slope as it is
+const UNI = new Set([
+  ...[88343458, 88343460, 88403431, 88403440, 77112877], // A to E
+  ...[77113647, 51916370, 88407223, 51916425, 101741553], // library, Audimax and Mensa, N, geological laboratory, P
+  ...[105705597, 107321281, 107321285, 157865639, 44842747, 88818638, 130697325, 130697330, 1564206689], // V, Studihaus, DM
+]);
 // lifts, stairs, shelters and footbridge of the new station Trier West: modelled by hand
 const PLATFORM_PARTS = (id) => id >= 1484049090 && id <= 1484049104;
 const FOOD = new Set(['restaurant', 'cafe', 'fast_food', 'bar', 'pub', 'ice_cream']),
@@ -71,6 +78,8 @@ const ADULT = (t) =>
   ['stripclub', 'brothel', 'swingerclub'].includes(t.amenity) ||
   /pleasure shop|gaykino|erotik|sex.?(shop|kino)/i.test(t.name ?? '');
 const S = 100;
+/** On the way to the university, outside the city. */
+const UPHILL = ([x, z]) => x > 880 || z < -330;
 const r2 = (v) => Math.round(v * 100) / 100;
 const pt = (p) => [r2((p.lon - LON0) * KX), r2(-(p.lat - LAT0) * KZ)];
 const num = (v) => {
@@ -79,6 +88,17 @@ const num = (v) => {
 };
 
 const els = JSON.parse(fs.readFileSync(process.argv[2])).elements;
+// the way up to the university comes after the city, so that nothing in the city changes its place in the lists
+{
+  const known = new Set(els.map((e) => e.type + e.id)),
+    back = ([x, z]) => ({ lon: LON0 + x / KX, lat: LAT0 - z / KZ }),
+    metres = (p) => [(p.lon - LON0) * KX, -(p.lat - LAT0) * KZ];
+  els.push(
+    ...condense(JSON.parse(fs.readFileSync(process.argv[3])).elements, metres, back).filter(
+      (e) => !known.has(e.type + e.id),
+    ),
+  );
+}
 const DRIVE = {
   primary: 1,
   primary_link: 1,
@@ -124,6 +144,43 @@ const emit = (ps) =>
 const platforms = () => [...out.platforms, ...out.west.platforms].map((q) => ccw(toC(q.p)));
 const ccw = (p) => (C.Clipper.Orientation(p) ? p : [...p].reverse());
 
+/** The width of the carriageway of a street. */
+const widthOf = (t, main) => {
+  const lanes = num(t.lanes);
+  return (
+    (t.name === 'Römerbrücke' && lanes > 1 ? DECKS.roman.road : num(t.width)) ??
+    (main
+      ? Math.min(lanes ?? 2, WAY_UP.has(t.name) ? 3 : 9) * 3.3 + 0.6
+      : t.name === 'Universitätsring'
+        ? 6.4
+        : t.highway === 'service'
+          ? 3.6
+          : t.highway === 'living_street'
+            ? 4.8
+            : lanes >= 2
+              ? lanes * 3.2
+              : t.oneway === 'yes'
+                ? 5.2
+                : 6.6)
+  );
+};
+// the drivable area: the city, one road up to the university, and the campus
+const PLAY = (() => {
+  const strips = [];
+  for (const e of els) {
+    const t = e.tags ?? {};
+    if (e.type !== 'way' || !WAY_UP.has(t.name) || !/^secondary/.test(t.highway) || !e.geometry) continue;
+    const p = e.geometry.map(pt);
+    // only what lies on the way: the same streets go on elsewhere
+    if (p.some(([x, z]) => x < 620 || (x < 760 && z < -330) || (x > 880 && x < 1000 && z < -470) || z > 1235)) continue;
+    strips.push(...offset([toC(p)], widthOf(t, true) / 2 + 12.6, true));
+  }
+  const all = offset(offset([...union([...strips, ccw(toC(CITY)), ccw(toC(CAMPUS))])], 9), -9),
+    [ring] = C.Clipper.CleanPolygons(all, 1.2 * S).sort(
+      (a, b) => Math.abs(C.Clipper.Area(b)) - Math.abs(C.Clipper.Area(a)),
+    );
+  return ring.map((q) => [q.X / S, q.Y / S]);
+})();
 const box = ([x0, z0, x1, z1]) => [
     [x0, z0],
     [x1, z0],
@@ -132,7 +189,7 @@ const box = ([x0, z0, x1, z1]) => [
   ],
   play = new Area(PLAY),
   // the outline of everything that is modelled
-  MODEL = clean(union([...offset([ccw(toC(PLAY))], 75), ccw(toC(box(OLD))), ccw(toC(BANKS))])),
+  MODEL = clean(union([...offset([ccw(toC(PLAY))], 75), ccw(toC(box(OLD))), ccw(toC(BANKS)), ccw(toC(PARK))])),
   model = new Area(
     MODEL.sort((a, b) => Math.abs(C.Clipper.Area(b)) - Math.abs(C.Clipper.Area(a)))[0].map((q) => [q.X / S, q.Y / S]),
   ),
@@ -203,6 +260,8 @@ const out = {
   platforms: [],
   west: { rails: [], platforms: [] },
   pois: [],
+  ponds: [],
+  carparks: [],
   furniture: [],
   barriers: [],
   buildings: [],
@@ -314,6 +373,7 @@ for (const e of els) {
       }
       const b = { p, k: t.building };
       if (OWN.has(e.id)) b.own = 1;
+      if (UNI.has(e.id)) Object.assign(b, { own: 2, id: e.id });
       if (!play.has(mx, mz, -62)) b.far = 1; // only seen from a distance
       if (!b.own && river.length && wet(mx, mz)) return;
       if (!i && t.name && t.name.length < 70 && !ADULT(t) && (t.shop || SHOPS.has(t.amenity) || t.tourism === 'hotel'))
@@ -347,21 +407,14 @@ for (const e of els) {
       const lanes = num(t.lanes),
         one = t.oneway === 'yes';
       const main = /^(primary|secondary|tertiary)/.test(t.highway) || t.name === 'Römerbrücke';
-      const w =
-        (t.name === 'Römerbrücke' && lanes > 1 ? DECKS.roman.road : num(t.width)) ??
-        (main
-          ? (lanes ?? 2) * 3.3 + 0.6
-          : t.highway === 'service'
-            ? 3.6
-            : t.highway === 'living_street'
-              ? 4.8
-              : lanes >= 2
-                ? lanes * 3.2
-                : one
-                  ? 5.2
-                  : 6.6);
+      const w = widthOf(t, main);
       for (const q of parts) {
-        const r = { p: q.p, k: main ? 'secondary' : t.highway, w: r2(Math.max(3, w)), nd: q.nd };
+        const r = {
+          p: q.p,
+          k: main ? 'secondary' : t.name === 'Universitätsring' ? 'residential' : t.highway,
+          w: r2(Math.max(3, w)),
+          nd: q.nd,
+        };
         if (one) r.o = 1;
         if (lanes) r.l = lanes;
         if (t.name) r.n = t.name;
@@ -395,7 +448,12 @@ for (const e of els) {
   } else if (e.type === 'way' && !t.waterway && !t.man_made && !t.public_transport && !t.railway) {
     const p = e.geometry.map(pt);
     if (!p.some((q) => inB(q))) continue;
-    if (t.leisure === 'park' && inside(p, -395.6, 501.2))
+    // up on the hill the car parks are tarmac one can drive on, and the ponds are water
+    if (UPHILL(p[0]) && t.amenity === 'parking') {
+      carriage.push([ccw(toC(p))]);
+      if (inside(CAMPUS, ...p[0]) || inside(CAMPUS, ...p[2])) out.carparks.push(p.slice(0, -1));
+    } else if (UPHILL(p[0]) && t.natural === 'water') out.ponds.push(p.slice(0, -1));
+    else if (t.leisure === 'park' && inside(p, -395.6, 501.2))
       gravel.push(ccw(toC(p))); // under the trees of the Kornmarkt
     else if (t.landuse !== 'railway') grass.push(ccw(toC(p)));
   }
@@ -454,7 +512,8 @@ const TILE = 160,
         m = diff(paths(bool(ctIntersection, here(bank), ground)), [...here(dry), ...here(wetU), ...on]);
       walk.push(...on);
       meadow.push(emit(m));
-      rest.push(emit(diff(ground, [...taken, ...on, ...m])));
+      // gardens and lawns instead of the yards of the old town
+      (UPHILL([x + TILE / 2, z + TILE / 2]) ? meadow : rest).push(emit(diff(ground, [...taken, ...on, ...m])));
     }
 }
 out.ground = {
@@ -478,7 +537,7 @@ out.sheet = emit(C.Clipper.CleanPolygons(offset(river, 4), 0.6 * S));
   const s = 32,
     x0 = -2880,
     z0 = -1664,
-    w = 150,
+    w = 196,
     h = 146,
     stream = new Area(
       out.river
@@ -631,7 +690,7 @@ for (const n of nodes) {
       z: +(t.crossing_ref === 'zebra' || t.crossing === 'zebra' || t['crossing:markings'] === 'zebra'),
     });
 }
-fs.writeFileSync(process.argv[3], JSON.stringify(out));
+fs.writeFileSync(process.argv[4], JSON.stringify(out));
 console.log(
   Object.fromEntries(
     Object.entries(out).map(([k, v]) => [

@@ -4,7 +4,7 @@
 
 Created by **[Aryaman Godara](https://github.com/aryamangodara)**.
 
-A browser driving simulator set in Trier, Germany, around the Roman Porta Nigra, the Hauptmarkt, the cathedral and the Hauptbahnhof, and over the Mosel on the Römerbrücke to the Westbahnhof. Built with Three.js; no game engine and no image or model files. People move with animation clips by [Quaternius](https://quaternius.com/) (CC0).
+A browser driving simulator set in Trier, Germany, around the Roman Porta Nigra, the Hauptmarkt, the cathedral and the Hauptbahnhof, up to the university, and over the Mosel on the Römerbrücke to the Westbahnhof. Built with Three.js; no game engine and no image or model files. People move with animation clips by [Quaternius](https://quaternius.com/) (CC0).
 
 **Play it:** https://aryamangodara.github.io/porta-nigra-driving-simulator/
 
@@ -40,7 +40,7 @@ Open the address it prints. `npm run build` writes a static site to `dist/`. Eve
 | N | Weather: clear, overcast, rain, thunderstorm, valley fog, light snow |
 | L / H | Headlights / horn |
 | R | Back to the nearest road |
-| J | Next sight: Porta Nigra, Hauptmarkt, cathedral, Hauptbahnhof, Kornmarkt, Römerbrücke, Westbahnhof |
+| J | Next sight: Porta Nigra, Hauptmarkt, cathedral, Hauptbahnhof, Kornmarkt, Römerbrücke, Westbahnhof, university |
 | F | Photo mode: drag to turn, scroll to zoom, W A S D to move, Q / E for the height, F again to save the picture |
 | B | Motion blur on / off |
 | P / M | Pause screen / mute |
@@ -55,13 +55,14 @@ PCs get the full graphics, phones a lighter version (`src/quality.js`). `?mobile
 
 The game speaks English and German. It follows the browser; the list on the start screen or `?lang=de` changes it.
 
-`?from=whatsapp` (any short word) tells the visit counter where a link was shared. `?beat=3:42&start=dom` opens the game with a time to beat; `start` is `porta`, `dom` or `station`. The share buttons at the finish make such links themselves.
+`?from=whatsapp` (any short word) tells the visit counter where a link was shared. `?beat=3:42&start=uni` opens the game with a time to beat; `start` is `porta`, `uni` or `station` (`dom` works in older links). The share buttons at the finish make such links themselves.
 
 Gamepads work too: left stick, triggers, A for handbrake, B for horn, X or RB for boost.
 
 ## What is real and what is not
 
 - Streets, one-way directions, lanes, building footprints, storey counts, traffic lights and many trees come from OpenStreetMap (about 0.85 square kilometres, from the Hauptbahnhof to the Westbahnhof). So do shop names, walls, fences, benches, bus stops, tracks and platforms.
+- The road up to the university is condensed: two dull stretches of the real 3.7 km are left out. All side roads are closed. The campus buildings stand on their real outlines and heights; their facades are modelled freely after the originals.
 - Ground heights come from the state survey's laser scan, so the city side of the Porta Nigra lies lower than the road side.
 - The Porta Nigra and its square, the Hauptmarkt with the Petrusbrunnen, the cathedral, the Liebfrauenkirche and the Hauptbahnhof with its square, the Georgsbrunnen, the Römerbrücke, the old cranes and the Westbahnhof are modelled by hand on their mapped outlines, with photos as reference. They are close, not survey-exact.
 - Facades, sign designs, parked cars, people, market stalls, lamps and the avenue trees are generated. The train, buses and taxis are generic.
@@ -95,6 +96,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 | `porta.js`, `plaza.js` | The gate and its square |
 | `market.js`, `dom.js`, `station.js`, `station-square.js` | Hauptmarkt; cathedral and Liebfrauenkirche; Hauptbahnhof; its square with the street clock and Haus Michelle |
 | `kornmarkt.js`, `bridge.js`, `cranes.js`, `westbahnhof.js` | Georgsbrunnen; Römerbrücke and railway flyover; the two river cranes; Westbahnhof and Trier West |
+| `campus.js`, `campus-walls.js`, `campus-plan.js`, `mensa.js` | University: buildings and Forum; storeys and windows; car parks and trees; Mensa and Audimax |
 | `monument.js`, `lookout.js` | On the Römerbrücke: pillars, crucifix and Saint Nicholas; the balcony with the bronze block and the plaque |
 | `arrival.js`, `parking.js`, `finale.js`, `brand.js` | End of the drive: parked or not, the parking space, congratulations, credits and sharing; the Godara emblem |
 | `sights.js`, `photo.js` | The seven sights with their stamps and facts; photo mode |

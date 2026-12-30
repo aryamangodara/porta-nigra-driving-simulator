@@ -11,6 +11,8 @@ import { buildFacades } from './facades.js';
 import { CLOSE, People, buildCafes, seat, loadPeople } from './people.js';
 import { buildPlaza } from './plaza.js';
 import { buildBorder } from './border.js';
+import { buildCampus } from './campus.js';
+import { planCampus, UNI_SPAWN } from './campus-plan.js';
 import {
   BRIDGE_SPAWN,
   DECKS,
@@ -83,7 +85,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(),
-  camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.25, 4500);
+  camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.25, 6500);
 scene.fog = new THREE.FogExp2(0xb9c6d2, 0.00085);
 
 const composer = new EffectComposer(
@@ -149,7 +151,9 @@ const surf = (() => {
     h = (z1 - z0) * K,
     c = Object.assign(document.createElement('canvas'), { width: T, height: T }),
     x = c.getContext('2d', { willReadFrequently: true }),
-    a = new Uint8Array(w * h),
+    // one entry per piece: its picture, or a single number where all of it is the same
+    a = [],
+    across = Math.ceil(w / T),
     shapes = [],
     fill = (rings, v) => {
       const b = [1e9, 1e9, -1e9, -1e9];
@@ -184,11 +188,15 @@ const surf = (() => {
       const l = u / K + x0,
         t = v / K + z0,
         s = T / K;
+      const here = shapes.filter(([b]) => !(b[0] > l + s || b[2] < l || b[1] > t + s || b[3] < t));
+      if (!here.length) {
+        a.push(0);
+        continue;
+      }
       x.setTransform(K, 0, 0, K, -l * K, -t * K);
       x.fillStyle = '#000';
       x.fillRect(l, t, s, s);
-      for (const [b, rings, col] of shapes) {
-        if (b[0] > l + s || b[2] < l || b[1] > t + s || b[3] < t) continue;
+      for (const [, rings, col] of here) {
         x.fillStyle = col;
         x.beginPath();
         for (const r of rings) {
@@ -197,14 +205,17 @@ const surf = (() => {
         }
         x.fill('evenodd');
       }
-      const d = x.getImageData(0, 0, T, T).data;
-      for (let j = 0; j < Math.min(T, h - v); j++)
-        for (let i = 0; i < Math.min(T, w - u); i++) a[(v + j) * w + u + i] = Math.round(d[(j * T + i) * 4] / 30);
+      const d = x.getImageData(0, 0, T, T).data,
+        q = new Uint8Array(T * T);
+      for (let i = 0; i < q.length; i++) q[i] = Math.round(d[i * 4] / 30);
+      a.push(q.every((k) => k === q[0]) ? q[0] : q);
     }
   return (px, pz) => {
     const i = Math.floor((px - x0) * K),
       j = Math.floor((pz - z0) * K);
-    return i < 0 || j < 0 || i >= w || j >= h ? 0 : a[j * w + i];
+    if (i < 0 || j < 0 || i >= w || j >= h) return 0;
+    const q = a[Math.floor(j / T) * across + Math.floor(i / T)];
+    return typeof q === 'number' ? q : q[(j % T) * T + (i % T)];
   };
 })();
 
@@ -224,6 +235,8 @@ const dom = buildDom(scene, T),
   market = buildMarket(scene, map),
   korn = buildKornmarkt(scene);
 await status('Planting trees, parking cars…');
+const plan = planCampus(map, surf);
+map.trees.push(...plan.trees);
 const tree = treeGeometry(5),
   cards = { geo: cardGeometry(), mat: cardMaterial(treePicture(renderer, tree, T.leaf)) },
   country = buildLandscape(scene, map, cards),
@@ -231,10 +244,12 @@ const tree = treeGeometry(5),
   west = buildWestbahnhof(scene, map, T),
   cranes = buildCranes(scene),
   station = buildStation(scene, map, T),
-  props = buildProps(scene, map, T, surf, station.taxis, cards, country.river),
+  props = buildProps(scene, map, T, surf, [...station.taxis, ...plan.cars], cards, country.river),
   details = buildDetails(scene, map, T, surf),
   parking = buildParking(scene);
-props.heads.push(...station.heads, ...parking.heads);
+await status('Building the university…');
+const campus = buildCampus(scene, map, T, surf, plan);
+props.heads.push(...station.heads, ...parking.heads, ...campus.heads);
 const bollards = buildBollards(scene, details.bollards);
 const firstCol = new Colliders(
     [
@@ -246,8 +261,17 @@ const firstCol = new Colliders(
       ...props.colliders,
       ...station.colliders,
       ...details.colliders,
+      ...campus.colliders,
     ],
-    [...bollards.poles, ...props.poles, ...station.poles, ...details.poles, ...plaza.poles, ...market.poles],
+    [
+      ...bollards.poles,
+      ...props.poles,
+      ...station.poles,
+      ...details.poles,
+      ...plaza.poles,
+      ...market.poles,
+      ...campus.poles,
+    ],
   ),
   solid = (x, z, r) => {
     let h = false;
@@ -430,7 +454,7 @@ function setTime(i) {
   if (W.solid) scene.background.copy(scene.fog.color);
   else scene.background.set(0x070b16);
   uniforms.uNight.value = t.night;
-  for (const q of [props, station, details, dom, market, korn, west, country, river.ship]) q.setNight(t.night);
+  for (const q of [props, station, details, dom, market, korn, west, campus, country, river.ship]) q.setNight(t.night);
   bloom.strength = t.bloom;
   for (const m of Object.values(SHELLS)) {
     m.userData.lights.uHead.value = +(t.night > 0.1);
@@ -531,6 +555,7 @@ const colliders = new Colliders(
     ...props.colliders,
     ...station.colliders,
     ...details.colliders,
+    ...campus.colliders,
     ...bridges.colliders,
     ...west.colliders,
     ...border.colliders,
@@ -547,6 +572,7 @@ const colliders = new Colliders(
     ...west.poles,
     ...cranes.poles,
     ...parking.poles,
+    ...campus.poles,
   ],
 );
 const people = new People(scene, surf, colliders);
@@ -907,9 +933,12 @@ const toMenu = () => {
   sound.ctx?.suspend();
 };
 $('#t-close').onclick = () => panel.toggle();
-$('#start').onclick = () => start();
+// links from the time when the cathedral was a starting place: the first button begins there, so that the times compare
+const old = beat?.from === 'dom';
+if (old) $('#start').textContent = 'Start at the Cathedral';
+$('#start').onclick = () => (old ? start(DOM_SPAWN, 'dom') : start());
 $('#start-hbf').onclick = () => start(STATION_SPAWN, 'station');
-$('#start-dom').onclick = () => start(DOM_SPAWN, 'dom');
+$('#start-uni').onclick = () => start(UNI_SPAWN, 'uni');
 for (const b of document.querySelectorAll('[data-open]'))
   b.onclick = () => {
     if (b.dataset.open === '#sights') showStamps();
@@ -944,7 +973,7 @@ addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   if (!playing) {
-    if (e.code === 'Enter' || e.code === 'Space') start();
+    if (e.code === 'Enter' || e.code === 'Space') $('#start').click();
     return;
   }
   if (photo.on) {
@@ -992,6 +1021,7 @@ const actions = {
         ['Georgsbrunnen', KORN_SPAWN],
         ['Römerbrücke', BRIDGE_SPAWN],
         ['Westbahnhof', WEST_SPAWN],
+        ['Universität Trier', UNI_SPAWN],
       ],
       d = L.map((l) => Math.hypot(car.x - l[1][0], car.z - l[1][1])),
       n = L[(d.indexOf(Math.min(...d)) + 1) % L.length];
@@ -1622,7 +1652,8 @@ if (import.meta.env.DEV || new URLSearchParams(location.search).has('perf'))
     sights,
     photo,
     showCard,
-    SPOTS: { MARKET_SPAWN, DOM_SPAWN, STATION_SPAWN, KORN_SPAWN, BRIDGE_SPAWN, WEST_SPAWN },
+    campus,
+    SPOTS: { UNI_SPAWN, MARKET_SPAWN, DOM_SPAWN, STATION_SPAWN, KORN_SPAWN, BRIDGE_SPAWN, WEST_SPAWN },
     touch,
     input,
     Q,

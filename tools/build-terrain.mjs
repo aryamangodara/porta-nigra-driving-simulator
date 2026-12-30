@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { inside } from '../src/util.js';
+import { condensedHeight } from './condense.mjs';
 import { BALCONY, DECKS, LEVEL, PIERS, SHRINE, UNDER, deckBox, deckFrame } from '../src/places.js';
 const [dir, mapFile, outFile] = process.argv.slice(2),
   map = JSON.parse(fs.readFileSync(mapFile)),
@@ -13,6 +14,7 @@ const [dir, mapFile, outFile] = process.argv.slice(2),
   N = 2 ** 16,
   tiles = new Map();
 let W = 512;
+const missing = new Set();
 for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.ppm'))) {
   const d = fs.readFileSync(`${dir}/${f}`),
     m = /^P6\s+(\d+)\s+(\d+)\s+255\s/.exec(d.subarray(0, 40).toString('latin1')),
@@ -22,7 +24,10 @@ for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.ppm'))) {
 }
 const px = (i, j) => {
   const t = tiles.get(`${Math.floor(i / W)}/${Math.floor(j / W)}`);
-  if (!t) throw new Error('missing tile');
+  if (!t) {
+    missing.add(`${Math.floor(i / W)}/${Math.floor(j / W)}`);
+    return NaN;
+  }
   const k = ((j % W) * W + (i % W)) * 3;
   return t[k] * 256 + t[k + 1] + t[k + 2] / 256 - 32768;
 };
@@ -37,6 +42,7 @@ const raw = (x, z) => {
     b = v - j;
   return (px(i, j) * (1 - a) + px(i + 1, j) * a) * (1 - b) + (px(i, j + 1) * (1 - a) + px(i + 1, j + 1) * a) * b;
 };
+const ground = condensedHeight(raw);
 const [x0, z0, x1, z1] = map.extent,
   S = 2,
   w = (x1 - x0) / S + 1,
@@ -71,11 +77,52 @@ const near = new Uint8Array(w * h);
 for (let j = 0; j < h; j++) {
   let last = null;
   for (let i = 0; i < w; i++)
-    if (near[j * w + i]) last = g[j * w + i] = raw(x0 + i * S, z0 + j * S) - BASE;
+    if (near[j * w + i]) last = g[j * w + i] = ground(x0 + i * S, z0 + j * S) - BASE;
     else if (last !== null) g[j * w + i] = last;
   for (let i = w - 1, l = 0; i >= 0; i--)
     if (near[j * w + i]) l = g[j * w + i];
     else if (!g[j * w + i]) g[j * w + i] = l;
+}
+if (missing.size) throw new Error(`missing tiles: ${[...missing].join(' ')}`);
+// Along the way up to the university the heights run out smoothly in every direction: the country is fitted to them.
+{
+  const levels = [{ w, h, v: Float32Array.from(g, (q, i) => (near[i] ? q : 0)), k: Float32Array.from(near) }];
+  while (Math.max(levels.at(-1).w, levels.at(-1).h) > 2) {
+    const a = levels.at(-1),
+      b = { w: (a.w + 1) >> 1, h: (a.h + 1) >> 1 };
+    b.v = new Float32Array(b.w * b.h);
+    b.k = new Float32Array(b.w * b.h);
+    for (let j = 0; j < a.h; j++)
+      for (let i = 0; i < a.w; i++) {
+        const n = (j >> 1) * b.w + (i >> 1),
+          k = a.k[j * a.w + i];
+        b.v[n] += a.v[j * a.w + i] * k;
+        b.k[n] += k;
+      }
+    b.v.forEach((q, n) => b.k[n] && ((b.v[n] = q / b.k[n]), (b.k[n] = Math.min(1, b.k[n]))));
+    levels.push(b);
+  }
+  for (let l = levels.length - 2; l >= 0; l--) {
+    const a = levels[l],
+      b = levels[l + 1];
+    for (let j = 0; j < a.h; j++)
+      for (let i = 0; i < a.w; i++) {
+        const n = j * a.w + i;
+        if (a.k[n] >= 1) continue;
+        const u = Math.min(b.w - 1.001, Math.max(0, i / 2 - 0.25)),
+          v = Math.min(b.h - 1.001, Math.max(0, j / 2 - 0.25)),
+          p = Math.floor(u),
+          q = Math.floor(v),
+          at = (x, y) => b.v[Math.min(b.h - 1, y) * b.w + Math.min(b.w - 1, x)],
+          s =
+            (at(p, q) * (1 - u + p) + at(p + 1, q) * (u - p)) * (1 - v + q) +
+            (at(p, q + 1) * (1 - u + p) + at(p + 1, q + 1) * (u - p)) * (v - q);
+        a.v[n] = a.v[n] * a.k[n] + s * (1 - a.k[n]);
+      }
+  }
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++)
+      if (!near[j * w + i] && (x0 + i * S > 760 || z0 + j * S < -200)) g[j * w + i] = levels[0].v[j * w + i];
 }
 // the new street under the flyover is younger than the laser scan: cut it through the old embankment
 const segments = map.roads
@@ -284,9 +331,34 @@ const dist = (p, x, z) => {
 };
 const at = (x, z) => g[Math.round((z - z0) / S) * w + Math.round((x - x0) / S)],
   pads = [[gate, 0, 2.5]];
-for (const [p, f] of [[map.station, 5], ...map.buildings.filter((b) => b.own).map((b) => [b.p, 6])]) {
+for (const [p, f] of [[map.station, 5], ...map.buildings.filter((b) => b.own === 1).map((b) => [b.p, 6])]) {
   const v = p.map((q) => at(...q)).sort((a, b) => a - b);
   pads.push([p, v[Math.floor(v.length * 0.25)], f]);
+}
+// the Forum of the university is a deck; the laser scan shows a mound there, so it is levelled between its two roads
+{
+  const rings = map.ground.ped.map(([q]) => Array.from({ length: q.length / 2 }, (_, i) => [q[i * 2], q[i * 2 + 1]])),
+    forum = rings.find((q) => inside(q, 1675, 1245));
+  if (!forum) throw new Error('the Forum of the university is missing');
+  for (let j = Math.floor((1186 - z0) / S); j < (1306 - z0) / S; j++)
+    for (let i = Math.floor((1626 - x0) / S); i < (1730 - x0) / S; i++) {
+      const [x, z] = [x0 + i * S, z0 + j * S],
+        k = j * w + i,
+        ends = step(1190, 1222, z) * (1 - step(1272, 1304, z));
+      g[k] = mix(g[k], 77.05, ends * 0.92 * (1 - step(1, 17, dist(forum, x, z))));
+    }
+}
+// ponds up on the hill: a hollow below the lowest place of the bank, which the game fills with water
+for (const p of map.ponds) {
+  const level = Math.min(...p.map((q) => at(...q))),
+    xs = p.map((q) => q[0]),
+    zs = p.map((q) => q[1]);
+  for (let j = Math.floor((Math.min(...zs) - 6 - z0) / S); j < (Math.max(...zs) + 6 - z0) / S; j++)
+    for (let i = Math.floor((Math.min(...xs) - 6 - x0) / S); i < (Math.max(...xs) + 6 - x0) / S; i++) {
+      const d = dist(p, x0 + i * S, z0 + j * S),
+        k = j * w + i;
+      g[k] = d <= 0.2 ? level - 0.6 : Math.min(g[k], mix(level + 0.05, g[k], step(0.2, 5, d)));
+    }
 }
 const g0 = g.slice();
 for (const [p, v, f] of pads) {

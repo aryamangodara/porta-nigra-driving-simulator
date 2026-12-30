@@ -6,7 +6,7 @@ import { body, material, settle, standing } from './people.js';
 import { height, rigid } from './terrain.js';
 import { KERB } from './city.js';
 import { Area, shrink } from './area.js';
-import { DECKS, UNDER, deckFrame } from './places.js';
+import { DECKS, UNDER, deckFrame, onCampus, uphill } from './places.js';
 import { angDiff, inside, rng } from './util.js';
 const TILE = 120;
 const canvas = (w, h, f) => {
@@ -27,10 +27,13 @@ export function buildBorder(scene, map, surf, solid) {
     blocks = [],
     colliders = [],
     fence = [],
+    rail = [], // along the country road
+    mesh = [], // around the campus
     tiles = new Map();
-  const M = (x, y, z, a = 0) => {
+  const M = (x, y, z, a = 0, long = 1) => {
     o.position.set(x, y, z);
     o.rotation.set(0, -a, 0);
+    o.scale.set(long, 1, 1);
     o.updateMatrix();
     return o.matrix.clone();
   };
@@ -100,14 +103,16 @@ export function buildBorder(scene, map, surf, solid) {
   const rails = map.ground.ballast.map(([p]) => p.reduce((a, v, i) => (i % 2 ? a.at(-1).push(v) : a.push([v]), a), []));
   const side = (ax, az, bx, bz) => {
     const L = Math.hypot(bx - ax, bz - az),
-      n = Math.floor(L / 2.3),
+      n = Math.max(1, Math.floor(L / 2.3)),
       a = Math.atan2(bz - az, bx - ax);
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n,
         x = ax + (bx - ax) * t,
         z = az + (bz - az) * t;
       if ([0, 5, 7].includes(surf(x, z)) || rails.some((p) => inside(p, x, z))) continue;
-      fence.push([x, z, a + (r() - 0.5) * 0.05]);
+      if (onCampus(x, z)) mesh.push([x, z, a, L / n / 2.5]);
+      else if (uphill(x, z)) rail.push([x, z, a, L / n / 2.5]);
+      else fence.push([x, z, a + (r() - 0.5) * 0.05]);
     }
   };
   ring.forEach((a, i) => side(...a, ...ring[(i + 1) % ring.length]));
@@ -142,7 +147,7 @@ export function buildBorder(scene, map, surf, solid) {
       const m = new THREE.InstancedMesh(geo, mat, l.length);
       l.forEach((q, i) => {
         const up = y ?? (surf(q[0], q[1]) === 1 ? 0 : KERB);
-        m.setMatrixAt(i, car ? placed(car, q[0], q[1], -q[2], up) : M(q[0], up, q[1], q[2]));
+        m.setMatrixAt(i, car ? placed(car, q[0], q[1], -q[2], up) : M(q[0], up, q[1], q[2], q[3]));
       });
       m.castShadow = m.receiveShadow = true;
       if (car) rigid(m);
@@ -152,6 +157,48 @@ export function buildBorder(scene, map, surf, solid) {
     }
   };
   tile(fence, F.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.7 }));
+
+  // guard rails up the hill: a folded steel band on posts
+  const G = new Parts(),
+    band = new THREE.Shape(
+      [
+        [0, 0.44],
+        [0.05, 0.48],
+        [0.05, 0.55],
+        [0, 0.59],
+        [0.05, 0.63],
+        [0.05, 0.7],
+        [0, 0.74],
+        [-0.02, 0.73],
+        [0.02, 0.69],
+        [0.02, 0.64],
+        [-0.03, 0.59],
+        [0.02, 0.54],
+        [0.02, 0.49],
+        [-0.02, 0.45],
+      ].map((p) => new THREE.Vector2(...p)),
+    );
+  G.add(
+    new THREE.ExtrudeGeometry(band, { depth: 2.52, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(1.26, 0, 0),
+    '#b3b9bb',
+  ).box(0.06, 0.72, 0.1, 0, 0.3, -0.1, '#8f9698');
+  const steel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.65 });
+  tile(rail, G.geometry(), steel);
+  // the green double-rod fence of every German school and university
+  const N = new Parts(),
+    rods = canvas(256, 128, (x) => {
+      x.clearRect(0, 0, 256, 128);
+      x.fillStyle = '#17402c';
+      for (let i = 0; i < 256; i += 8) x.fillRect(i, 0, 2, 128);
+      for (let i = 0; i < 128; i += 21) x.fillRect(0, i, 256, 4);
+    });
+  N.box(0.06, 1.35, 0.06, -1.25, 0.6, 0, '#17402c');
+  tile(mesh, N.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }));
+  tile(
+    mesh,
+    new THREE.PlaneGeometry(2.5, 1.2).translate(0, 0.64, 0),
+    new THREE.MeshStandardMaterial({ map: rods, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.5 }),
+  );
 
   // ---- the road blocks
   const cars = [],

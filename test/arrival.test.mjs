@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Arrival, BAY, bayOnMap, challenge, clock, guide, inBay, record, shareUrl } from '../src/arrival.js';
@@ -61,6 +62,7 @@ test('challenge links: the time to beat survives the way through a link', () => 
   assert.equal(shareUrl(game, { time: 222.9, from: null }, 'x'), `${game}?from=x`); // a free drive has no time
   assert.equal(shareUrl(game, { time: 90, from: null }), game);
   assert.deepEqual(challenge(new URL(shareUrl(game, { time: 222.9, from: 'dom' })).search), { time: 222, from: 'dom' });
+  assert.deepEqual(challenge('?beat=4:00&start=uni'), { time: 240, from: 'uni' });
   assert.deepEqual(challenge('?beat=12%3A05'), { time: 725, from: 'porta' });
   assert.deepEqual(challenge('?beat=1:00&start=toString'), { time: 60, from: 'porta' });
   for (const s of ['', '?beat=', '?beat=0:00', '?beat=3:77', '?beat=abc', '?beat=<b>1:00'])
@@ -98,4 +100,13 @@ test('parking on map: hidden in central Trier, visible from Römerbrücke and Tr
     assert.equal(bayOnMap(p[0], p[1]), false, `hidden at ${p[0]}, ${p[1]}`);
   for (const p of [[-1165, 871], [-1257, 863], [-1350, 855], [BAY.x, BAY.z], WEST_SPAWN])
     assert.equal(bayOnMap(p[0], p[1]), true, `visible at ${p[0]}, ${p[1]}`);
+});
+test('start screen: Porta Nigra, university and Hauptbahnhof', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.deepEqual(
+    [...page.matchAll(/<button id="(start[a-z-]*)"/g)].map((m) => m[1]),
+    ['start', 'start-uni', 'start-hbf'],
+  );
+  // times from the cathedral that were shared before keep their place
+  assert.deepEqual(challenge('?beat=3:42&start=dom'), { time: 222, from: 'dom' });
 });

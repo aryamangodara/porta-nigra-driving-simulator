@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.12.0 (2026-12-30)
+
+### Added
+
+- The University of Trier: one open road leads up the hill to the campus, with police at every side road. The Forum, the ring road and the car parks can be driven on
+- The campus with the library and its copper roof, the Audimax with its dark tower, the Mensa with tables in front, the buildings A to E, N, P and V, ponds, sculptures and lit windows at night
+- "University" as a starting place, in challenge links and as a stop of the J key
+
+### Changed
+
+- The start screen offers the Porta Nigra, the university and the Hauptbahnhof; the university takes the place of the cathedral. Links with a time to beat from the cathedral still start there
+- The hills in the east follow the real ground, and distant hills are no longer cut off
+- The outline of the drivable area is checked about ten times faster, which shortens loading
+
 ## 1.11.1 (2026-12-30)
 
 ### Changed

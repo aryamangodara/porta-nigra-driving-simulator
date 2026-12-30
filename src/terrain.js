@@ -95,18 +95,39 @@ export function rigid(root) {
   });
   return root;
 }
-/** Meshes were bounded on the flat plan; allow for the hills when culling. */
+/**
+ * Meshes were bounded on the flat plan; when culling, allow for the ground that lifts them. The university lies 80 m
+ * higher than the old town, so the spheres move up with the ground instead of only growing.
+ */
 export function growBounds(scene, m = 13) {
-  const seen = new Set();
+  const seen = new Map(),
+    at = new THREE.Sphere();
+  scene.updateMatrixWorld();
   scene.traverse((o) => {
-    if (o.isInstancedMesh) {
-      if (o.boundingSphere) o.boundingSphere.radius += m;
-      return;
+    if (!o.isMesh || (!o.isInstancedMesh && !o.frustumCulled)) return;
+    const own = o.isInstancedMesh ? o : o.geometry;
+    if (!own || (o.isInstancedMesh && !o.boundingSphere)) return;
+    if (!o.isInstancedMesh && !seen.has(own)) own.computeBoundingSphere();
+    const s = own.boundingSphere;
+    if (!seen.has(own)) seen.set(own, [s, s.clone(), Infinity, -Infinity]);
+    const known = seen.get(own),
+      lifted = ![].concat(o.material).some((k) => k?.defines?.RIGID !== undefined);
+    let [lo, hi] = [0, 0];
+    if (lifted) {
+      at.copy(known[1]).applyMatrix4(o.matrixWorld);
+      [lo, hi] = [Infinity, -Infinity];
+      for (let i = -3; i <= 3; i++)
+        for (let j = -3; j <= 3; j++) {
+          const h = height(at.center.x + (at.radius * i) / 3, at.center.z + (at.radius * j) / 3);
+          lo = Math.min(lo, h);
+          hi = Math.max(hi, h);
+        }
     }
-    const g = o.geometry;
-    if (!g || seen.has(g) || !o.frustumCulled) return;
-    seen.add(g);
-    g.computeBoundingSphere();
-    g.boundingSphere.radius += m;
+    known[2] = Math.min(known[2], lo);
+    known[3] = Math.max(known[3], hi);
   });
+  for (const [s, , lo, hi] of seen.values()) {
+    s.center.y += (lo + hi) / 2;
+    s.radius += Math.max(m, (hi - lo) / 2 + 3);
+  }
 }

@@ -56,8 +56,13 @@ export function guide(car, bay = BAY) {
 }
 
 /** The starting places of a timed run. */
-export const STARTS = { porta: 'the Porta Nigra', dom: 'the Cathedral', station: 'the Hauptbahnhof' };
-/** The challenge in a link such as ?beat=3:42&start=dom: { time, from }, or null. */
+export const STARTS = {
+  porta: 'the Porta Nigra',
+  station: 'the Hauptbahnhof',
+  uni: 'the university',
+  dom: 'the Cathedral', // no longer on the start screen, only in links that were shared before
+};
+/** The challenge in a link such as ?beat=3:42&start=uni: { time, from }, or null. */
 export function challenge(search) {
   const q = new URLSearchParams(search),
     m = /^(\d{1,3}):([0-5]\d)$/.exec(q.get('beat') ?? ''),

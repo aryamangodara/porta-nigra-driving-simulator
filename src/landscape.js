@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Area } from './area.js';
 import { uniforms } from './city.js';
-import { LEVEL } from './places.js';
+import { LEVEL, uphill } from './places.js';
 import { LOW } from './quality.js';
 import { height, rigid } from './terrain.js';
 import { clamp, lerp, rng } from './util.js';
@@ -29,9 +29,20 @@ export function valley(x, z, river) {
   let h = -3.2 + wave(x, z) * 0.8;
   if (west) {
     const up = d - foot(z) + wave(x * 1.7, z * 1.7) * 45;
-    h += smooth(0, 300, up) * (142 + wave(x, z) * 26) + smooth(250, 900, up) * 45 + smooth(15, 60, up) * 14 * (z < 700);
-  } else h += smooth(1230, 1800, x + wave(x, z) * 70) * (128 + wave(z, x) * 30);
+    // the hills sink towards the ends of the land that is drawn, or they would end like a wall
+    const end = smooth(-1640, -900, z) * smooth(3100, 2300, z);
+    h +=
+      end *
+      (smooth(0, 300, up) * (142 + wave(x, z) * 26) + smooth(250, 900, up) * 45 + smooth(15, 60, up) * 14 * (z < 700));
+  } else h += smooth(1000, 1700, x + wave(x, z) * 70) * (92 + wave(z, x) * 24);
   return h;
+}
+
+/** The open country as it is drawn: next to the model it lies as high as the model itself. dm: metres to the model. */
+function lay(x, z, dr, dm) {
+  const wide = lerp(160, 520, smooth(700, 1000, x)), // the hills in the east are shaped by the road up to the university
+    h = valley(x, z, dr);
+  return dm < wide ? lerp(height(x, z) - 0.04, h, smooth(12, wide, dm)) : h;
 }
 
 export const COLUMN = [-2085, 668]; // the Mariensäule above the west bank
@@ -173,8 +184,7 @@ function buildGround(map, river, model) {
       if (n !== undefined) return n;
       const dr = river.dist(x, z),
         dm = -model.dist(x, z);
-      let h = valley(x, z, dr);
-      if (dm < 160) h = lerp(height(x, z) - 0.04, h, smooth(12, 160, dm));
+      let h = lay(x, z, dr, dm);
       const open = h;
       h = Math.min(h, LEVEL - 0.35 + Math.max(0, -dr) * (0.62 - 0.1 * wave(x * 9, z * 9)));
       known.set(key, (n = pos.length / 3));
@@ -194,6 +204,22 @@ function buildGround(map, river, model) {
     const x = x0 + (i % w) * s,
       z = z0 + Math.floor(i / w) * s,
       [a, b, d, e] = [vertex(x, z), vertex(x, z + s), vertex(x + s, z + s), vertex(x + s, z)];
+    idx.push(a, b, d, a, d, e);
+  }
+  // the model up the hill is not drawn from far away: a rough copy of the ground lies a little below it
+  const under = (x, z) => {
+    let low = Infinity;
+    for (const i of [-0.7, 0, 0.7]) for (const j of [-0.7, 0, 0.7]) low = Math.min(low, height(x + i * s, z + j * s));
+    pos.push(x, low - 0.8, z);
+    c.set(0x55692f);
+    col.push(c.r, c.g, c.b);
+    return pos.length / 3 - 1;
+  };
+  for (let i = 0; i < cells.length; i++) {
+    const x = x0 + (i % w) * s,
+      z = z0 + Math.floor(i / w) * s;
+    if (cells[i] === '1' || !uphill(x, z) || model.dist(x + s / 2, z + s / 2) < -s) continue;
+    const [a, b, d, e] = [under(x, z), under(x, z + s), under(x + s, z + s), under(x + s, z)];
     idx.push(a, b, d, a, d, e);
   }
   for (const rings of part) {
@@ -235,10 +261,10 @@ function buildTown(river, model) {
       if (dr > -75) continue;
       const dm = model.dist(px, pz);
       if (dm > -16 || dm < -(LOW ? 420 : 900)) continue;
-      const h = valley(px, pz, dr);
-      if (h > 26 || (h > 6 && r() < 0.8)) continue;
-      const base = dm > -160 ? lerp(height(px, pz), h, smooth(12, 160, -dm)) : h,
-        turn = Math.round(Math.sin(px * 0.0031 + pz * 0.0023) * 3) * 0.35 + (r() < 0.4 ? Math.PI / 2 : 0);
+      const h = valley(px, pz, dr),
+        base = lay(px, pz, dr, -dm);
+      if (Math.max(h, base) > 26 || (h > 6 && r() < 0.8)) continue;
+      const turn = Math.round(Math.sin(px * 0.0031 + pz * 0.0023) * 3) * 0.35 + (r() < 0.4 ? Math.PI / 2 : 0);
       list.push([px, base, pz, turn, 9 + r() * 9, 6 + r() * 8, 9 + r() * 4, r()]);
     }
   const roof = new THREE.BufferGeometry(),
@@ -306,7 +332,7 @@ function buildWoods(river, model, geo, mat) {
     lists = new Map(),
     gap = LOW ? 21 : 12.5,
     put = (x, y, z, s) => {
-      const k = Math.floor((z + 1700) / 900);
+      const k = Math.floor((z + 1700) / 900) + (x > 0 ? 50 + Math.floor(x / 900) : 0);
       (lists.get(k) ?? lists.set(k, []).get(k)).push([x, y, z, s]);
     };
   for (let z = -1200; z < 2500; z += gap)
@@ -320,6 +346,17 @@ function buildWoods(river, model, geo, mat) {
       // only the side that faces the river, and the ridge
       if (-dr > foot(b) + 520 || (h < 22 && r() < 0.45)) continue;
       put(a, h - 1.2, b, 1.25 + r() * 0.75 + (LOW ? 0.5 : 0));
+    }
+  // woods on both sides of the road up to the university, with clearings
+  const wide = gap * 1.15;
+  for (let z = -900; z < 1900; z += wide)
+    for (let x = 860; x < 2560; x += wide) {
+      const a = x + (r() - 0.5) * wide,
+        b = z + (r() - 0.5) * wide,
+        dm = -model.dist(a, b);
+      if (dm < 9 || dm > 330 || !uphill(a, b) || (dm > 25 && wave(a * 2.3, b * 2.3) > 0.32) || r() < dm / 700) continue;
+      const h = lay(a, b, -900, dm);
+      if (h > 9) put(a, h - 0.6, b, 0.85 + r() * 0.6 + (LOW ? 0.4 : 0));
     }
   // bushes and trees along the banks outside the model
   for (let z = -1100; z < 2500; z += 8)

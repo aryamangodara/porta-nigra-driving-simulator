@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Soup, rng, pick } from './util.js';
 import { Parts } from './parts.js';
+import { uphill } from './places.js';
 import { KERB } from './city.js';
 import { Q } from './quality.js';
 
@@ -160,7 +161,9 @@ export function buildDecals(scene, map, surf, solid) {
       );
     };
   const roads = map.roads.filter((q) => q.nd && q.k !== 'service'),
-    total = roads.reduce(
+    // Q.decals in the city; the road up to the university gets them just as close together
+    city = roads.filter((q) => !uphill(...q.p[0])),
+    total = city.reduce(
       (t, q) => t + q.p.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - q.p[i - 1][0], p[1] - q.p[i - 1][1]) : 0), 0),
       0,
     ),

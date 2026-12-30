@@ -93,6 +93,8 @@ The drivable area is a closed outline (`map.outline`), not a rectangle. `area.js
 
 - People fade out close to the camera with a dot pattern in their shader (`fade()` in `people.js`), because the alpha channel is not opacity. `CLOSE` holds the two distances; `main.js` sets them for each camera.
 - `sights.js` holds the seven sights: place, radius, fact and stamp. It has no Three.js in it and is covered by tests.
+- The campus: `campus-plan.js` decides without Three.js where cars and trees stand, `campus-walls.js` raises storeys, windows and columns from an outline, `campus.js` holds the houses (`HOUSES`, `STYLES`) and most of the Forum, `mensa.js` the roof, tower and entrances of Mensa and Audimax and the furniture in front. The laser scan has a mound where the Forum is a level deck, so `build-terrain.mjs` levels it. Nothing solid may stand on the way over the Forum (`nearWay()`).
+- `uphill()` and `onCampus()` in `places.js` tell the road up and the campus from the city. The city's rules for decals, lamps and barriers do not apply there.
 - `photo.js` is the camera of photo mode. While `photo.on`, `frame()` skips `advance()` and only lets the crowd know where the camera looks. `takePhoto()` draws one finer picture, saves it and goes back to the size of the running game.
 
 ## Data
@@ -103,11 +105,19 @@ The drivable area is a closed outline (`map.outline`), not a rectangle. `area.js
 curl --data-urlencode data@tools/osm-query.overpassql https://overpass-api.de/api/interpreter -o osm.json
 ```
 
+The road to the university and its campus come from a second query:
+
 ```bash
-npm run map -- osm.json public/data/map.json
+curl --data-urlencode data@tools/osm-university.overpassql https://overpass-api.de/api/interpreter -o university.json
 ```
 
-The terrain needs the zoom 16 tiles that cover the map, each saved as `dem/16_<x>_<y>.webp` from `https://tiles.mapterhorn.com/16/<x>/<y>.webp` (x 33973 to 33979, y 22293 to 22296) and converted to PPM:
+```bash
+npm run map -- osm.json university.json public/data/map.json
+```
+
+The real road is 3.7 km long. `tools/condense.mjs` leaves out two dull stretches (`CUTS`) and moves everything behind them up, for the map and for the heights alike.
+
+The terrain needs the zoom 16 tiles that cover the map, each saved as `dem/16_<x>_<y>.webp` from `https://tiles.mapterhorn.com/16/<x>/<y>.webp` (x 33973 to 33979, y 22293 to 22296, and those along the road to the university; the tool names every tile that is missing) and converted to PPM:
 
 ```bash
 for f in dem/*.webp; do dwebp "$f" -ppm -o "${f%.webp}.ppm"; done

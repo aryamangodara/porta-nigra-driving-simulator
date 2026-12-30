@@ -1,5 +1,5 @@
 // The drivable area: any closed outline, with the distance to its edge and the way back in.
-import { area, inside } from './util.js';
+import { area } from './util.js';
 
 /** [[x, z], ...] or, for a plain rectangle, [x0, z0, x1, z1]. */
 export const outline = (b) =>
@@ -33,6 +33,13 @@ const CELL = 16;
 export class Area {
   constructor(bounds) {
     this.p = outline(bounds);
+    this.e = Float64Array.from(
+      this.p.flatMap(([x, z], i, p) => {
+        const [ax, az] = p.at(i - 1),
+          [dx, dz] = [x - ax, z - az];
+        return [ax, az, dx, dz, dx * dx + dz * dz];
+      }),
+    );
     this.deep = new Map(); // cells far from every edge, found once and remembered
     this.d = 0;
     this.nx = this.nz = 0;
@@ -41,24 +48,28 @@ export class Area {
   dist(x, z) {
     let best = Infinity,
       ex = 0,
-      ez = 0;
-    const p = this.p;
-    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-      const [ax, az] = p[j],
-        dx = p[i][0] - ax,
-        dz = p[i][1] - az,
-        t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))),
-        ox = x - ax - dx * t,
-        oz = z - az - dz * t,
+      ez = 0,
+      within = false;
+    // all in one pass over plain numbers: this runs for every tree and every corner of the landscape
+    for (let i = 0, e = this.e; i < e.length; i += 5) {
+      const ox0 = x - e[i],
+        oz0 = z - e[i + 1],
+        dx = e[i + 2],
+        dz = e[i + 3],
+        k = ox0 * dx + oz0 * dz,
+        t = k <= 0 ? 0 : k >= e[i + 4] ? 1 : k / e[i + 4],
+        ox = ox0 - dx * t,
+        oz = oz0 - dz * t,
         d = ox * ox + oz * oz;
       if (d < best) {
         best = d;
         ex = ox;
         ez = oz;
       }
+      if (oz0 < 0 !== oz0 < dz && ox0 < (dx * oz0) / dz) within = !within;
     }
     const l = Math.sqrt(best) || 1e-9,
-      s = inside(p, x, z) ? 1 : -1;
+      s = within ? 1 : -1;
     this.nx = (ex / l) * s;
     this.nz = (ez / l) * s;
     return (this.d = l * s);

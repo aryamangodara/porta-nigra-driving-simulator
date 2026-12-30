@@ -8,7 +8,7 @@ import { Q } from './quality.js';
 import { KERB, uniforms } from './city.js';
 import { stationWorld } from './station.js';
 import { SQUARE_TREES } from './station-square.js';
-import { DECKS, KRAHNEN, PIERS, SHRINE, ZOLLKRAN, balconyEdge, deckFrame } from './places.js';
+import { DECKS, KRAHNEN, onCampus, PIERS, SHRINE, ZOLLKRAN, balconyEdge, deckFrame } from './places.js';
 import { LOW } from './quality.js';
 import { MIRROR } from './river.js';
 
@@ -288,7 +288,10 @@ export function buildProps(scene, map, T, surf, taxis, cards, river) {
     necks = [],
     roman = deckFrame(DECKS.roman),
     roads = map.roads.filter((q) => q.nd && q.k !== 'service' && !q.bike); // the Römerbrücke has its own
-  for (const q of [...roads, ...map.roads.filter((k) => k.k === 'ped').map((k) => ({ ...k, w: 7 }))]) {
+  for (const q of [
+    ...roads,
+    ...map.roads.filter((k) => k.k === 'ped' && !onCampus(...k.p[0])).map((k) => ({ ...k, w: 7 })),
+  ]) {
     let run = 12,
       side = 1;
     for (let i = 1; i < q.p.length; i++) {
@@ -533,7 +536,7 @@ export function buildProps(scene, map, T, surf, taxis, cards, river) {
       return x > b[0] && x < b[1] && z > b[2] && z < b[3];
     };
   for (const q of roads)
-    if (!q.k.startsWith('secondary') && !q.minor && q.n !== 'Paulinstraße') {
+    if (!q.k.startsWith('secondary') && !q.minor && !['Paulinstraße', 'Universitätsring'].includes(q.n)) {
       let run = 6;
       for (let i = 1; i < q.p.length; i++) {
         const [a, b] = [q.p[i - 1], q.p[i]],

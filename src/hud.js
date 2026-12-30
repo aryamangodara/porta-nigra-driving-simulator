@@ -2,13 +2,14 @@ import { inside } from './util.js';
 import { THETA, toWorld } from './porta.js';
 import { BAY, bayOnMap, clock } from './arrival.js';
 import { t } from './lang.js';
+import { LOW } from './quality.js';
 import { FOUNTAIN_G, DECKS, deckFrame } from './places.js';
 const $ = (s) => document.querySelector(s),
   bridge = deckFrame(DECKS.roman);
 export class Hud {
   constructor(map) {
     this.map = map;
-    this.K = 1.5;
+    this.K = LOW ? 1.1 : 1.5; // phones only take pictures of up to 16 million dots
     const [x0, z0, x1, z1] = map.extent,
       c = (this.base = document.createElement('canvas'));
     c.width = (x1 - x0) * this.K;
@@ -168,6 +169,7 @@ export class Hud {
       else if (Math.hypot(car.x + 85, car.z - 392) < 34) n = 'Trierer Dom';
       else if (Math.hypot(car.x - FOUNTAIN_G[0], car.z - FOUNTAIN_G[1]) < 42) n = 'Kornmarkt';
       else if (Math.hypot(car.x + 1438, car.z - 852) < 26) n = 'Westbahnhof';
+      else if (Math.hypot(car.x - 1675, car.z - 1245) < 30) n = 'Forum Universität';
       else {
         const [s, t] = bridge.from(car.x, car.z);
         if (s > 0 && s < bridge.len && Math.abs(t) < 9) n = 'Römerbrücke';

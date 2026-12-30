@@ -2,6 +2,10 @@
 // Metres; heights are relative to the floor of the Porta Nigra.
 
 /** Surface of the Mosel (the river is held at this level by the weir downstream). */
+/** The road up to the university and the campus itself: open country, no longer the old town. */
+export const uphill = (x, z) => x > 880 || z < -330;
+/** The campus of the university, roughly. */
+export const onCampus = (x, z) => x > 1520 && z > 740;
 export const LEVEL = -10.5;
 
 /** Bridges: the middle of both ends, width, and the height of the road at a and b; road: kerb to kerb, bike: cycle lane. */
