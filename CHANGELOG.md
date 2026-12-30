@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.13.0 (2026-12-30)
+
+### Added
+
+- Flags in the language menu
+
+### Changed
+
+- The player's car has a completely new body: a long red fastback saloon with a black roof, a wide honeycomb grille, slim headlamps, a light bar behind, ten-spoke wheels with red brakes and round exhausts
+
 ## 1.12.1 (2026-12-30)
 
 ### Changed

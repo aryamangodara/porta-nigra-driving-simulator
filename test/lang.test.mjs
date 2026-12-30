@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { STARTS } from '../src/arrival.js';
+import { FLAGS } from '../src/flags.js';
 import { choose, LANGS } from '../src/lang.js';
 import { SIGHTS } from '../src/sights.js';
 import { SPEC } from '../src/tuning.js';
@@ -73,3 +74,7 @@ for (const [lang, [name, texts]] of Object.entries(LANGS).filter(([l]) => l !== 
     }
   });
 }
+
+test('every language has a flag for the menu', () => {
+  assert.deepEqual(Object.keys(FLAGS).sort(), Object.keys(LANGS).sort());
+});

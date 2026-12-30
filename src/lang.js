@@ -1,6 +1,7 @@
 // The languages of the game. The English text is the key: t('Resume') looks it up in the file of the chosen language and
-// shows the English itself where nothing is found. A new language needs a copy of lang/de.js and a line in LANGS;
+// shows the English itself where nothing is found. A new language needs a copy of lang/de.js, a line in LANGS and a flag in flags.js;
 // test/lang.test.mjs says what is missing.
+import { FLAGS } from './flags.js';
 import de from './lang/de.js';
 
 /** Name of each language in that language, and its texts. */
@@ -47,7 +48,7 @@ const swap = (key, now, set, node) => {
 /** Puts all fixed texts under this element into the chosen language. */
 export function translate(root = document.body) {
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, (n) =>
-    n.parentElement.closest('script, style, select') || live.has(n.parentElement)
+    n.parentElement.closest('script, style, #lang') || live.has(n.parentElement)
       ? NodeFilter.FILTER_REJECT
       : NodeFilter.FILTER_ACCEPT,
   );
@@ -68,8 +69,8 @@ export function setLanguage(code, keep = true) {
       // private mode: for this visit only
     }
 }
-/** Chooses the language from the address (?lang=de), the last choice or the browser, and fills the list to change it. */
-export function initLanguage(select) {
+/** Chooses the language from the address (?lang=de), the last choice or the browser, and fills the menu to change it. */
+export function initLanguage(menu) {
   let saved = null;
   try {
     saved = localStorage.getItem(KEY);
@@ -77,7 +78,32 @@ export function initLanguage(select) {
     // private mode
   }
   setLanguage(choose(new URLSearchParams(location.search).get('lang'), saved, ...(navigator.languages ?? [])), false);
-  select.replaceChildren(...Object.entries(LANGS).map(([code, [name]]) => new Option(name, code)));
-  select.value = lang;
-  select.onchange = () => setLanguage(select.value);
+  const summary = menu.querySelector('summary'),
+    list = menu.querySelector('div'),
+    show = () => {
+      summary.innerHTML = FLAGS[lang] + LANGS[lang][0];
+      for (const b of list.children) b.setAttribute('aria-pressed', b.lang === lang);
+    };
+  for (const [code, [name]] of Object.entries(LANGS)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.lang = code;
+    b.innerHTML = FLAGS[code] + name;
+    b.onclick = () => {
+      setLanguage(code);
+      show();
+      menu.open = false;
+      summary.focus();
+    };
+    list.append(b);
+  }
+  show();
+  addEventListener('pointerdown', (e) => {
+    if (!menu.contains(e.target)) menu.open = false;
+  });
+  menu.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !menu.open) return;
+    menu.open = false;
+    summary.focus();
+  });
 }

@@ -53,7 +53,8 @@ import { buildPorta, toWorld, THETA } from './porta.js';
 import { buildProps, treeGeometry } from './props.js';
 import { buildStation, STATION_SPAWN } from './station.js';
 import { buildDetails } from './details.js';
-import { playerCar, stance, SHELLS } from './cars.js';
+import { stance, SHELLS } from './cars.js';
+import { playerCar } from './player-car.js';
 import { Car, Colliders } from './physics.js';
 import { Traffic } from './traffic.js';
 import { Sound } from './audio.js';
@@ -969,7 +970,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (e.target.type === 'range' && e.code !== 'KeyG' && e.code !== 'Escape') return; // let the sliders have their arrow keys
-  if (!playing && e.target.closest?.('button, a, select')) return; // the chosen button does its own thing
+  if (!playing && e.target.closest?.('button, a, summary')) return; // the chosen button does its own thing
   if (finale.on) {
     if (e.code === 'Escape') toMenu();
     return; // the buttons have the keyboard now

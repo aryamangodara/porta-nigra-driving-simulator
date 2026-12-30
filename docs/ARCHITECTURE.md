@@ -141,7 +141,7 @@ Always rebuild the terrain after the map, because the terrain is levelled under 
 
 The English text in the code is the key. Fixed texts in `index.html` and in the end screen are found and translated by `translate()`; texts made while the game runs go through `t('…', { name: value })`, and through `say(element, () => t('…'))` when they stay on the screen while the language can change. Names of places stay as they are.
 
-To add a language, copy `src/lang/de.js`, translate the right side, and add a line to `LANGS` in `src/lang.js`. When an English text changes, change its key in every language file too: `test/lang.test.mjs` lists texts that are missing or left over.
+To add a language, copy `src/lang/de.js`, translate the right side, add a line to `LANGS` in `src/lang.js` and a flag to `src/flags.js`. When an English text changes, change its key in every language file too: `test/lang.test.mjs` lists texts that are missing or left over.
 
 ## Testing and debugging
 

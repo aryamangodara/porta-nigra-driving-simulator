@@ -144,7 +144,7 @@ function body(kind) {
       for (let i = 0; i < index.length; i += 3) [index[i], index[i + 1]] = [index[i + 1], index[i]];
       well.computeVertexNormals();
       add('rubber', well.translate(x, WHEEL, e * (HW - 0.31)));
-      const { tyre } = wheelGeometry(WHEEL, false),
+      const { tyre } = wheelGeometry(WHEEL),
         turn = (g) => (e < 0 ? g.rotateY(Math.PI) : g).translate(x, WHEEL, e * (HW - 0.17)),
         dish = x > 0 ? 0.1 : -0.03; // front hubs stand out, rear ones sit deep
       add('rubber', turn(tyre.scale(1, 1, 1.35)));

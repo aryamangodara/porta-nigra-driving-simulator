@@ -43,17 +43,3 @@ export const emblem = () =>
     roughness: 0.28,
     metalness: 0.35,
   });
-/** The name in single bright letters, for the tailgate. */
-export const lettering = () =>
-  new THREE.MeshStandardMaterial({
-    map: picture(1024, 96, (x) => {
-      x.font = '700 92px "Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif';
-      x.textAlign = 'center';
-      x.textBaseline = 'alphabetic';
-      x.fillStyle = metal(x, 96);
-      [...'GODARA'].forEach((c, i) => x.fillText(c, 92 + i * 168, 82));
-    }),
-    alphaTest: 0.5,
-    roughness: 0.25,
-    metalness: 0.35,
-  });

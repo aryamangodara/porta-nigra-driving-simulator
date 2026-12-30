@@ -94,18 +94,70 @@
         position: absolute;
         top: max(18px, env(safe-area-inset-top));
         right: max(22px, env(safe-area-inset-right));
-        min-height: 40px;
-        padding: 6px 12px;
+        z-index: 1;
         font: 600 15px system-ui;
         color: #f4f1ea;
-        background: rgba(18, 16, 13, 0.72);
+      }
+      #lang summary,
+      #lang div {
+        background: rgba(18, 16, 13, 0.86);
         border: 1px solid rgba(255, 255, 255, 0.24);
         border-radius: 8px;
+      }
+      #lang summary,
+      #lang button {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 40px;
+        padding: 6px 12px;
+        box-sizing: border-box;
         cursor: pointer;
       }
-      #lang:focus-visible {
+      #lang summary {
+        list-style: none;
+      }
+      #lang summary::-webkit-details-marker {
+        display: none;
+      }
+      #lang summary::after {
+        content: '';
+        width: 6px;
+        height: 6px;
+        margin: -4px 2px 0 auto;
+        border: solid;
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+      }
+      #lang div {
+        position: absolute;
+        top: calc(100% + 6px);
+        right: 0;
+        min-width: 100%;
+        box-sizing: border-box;
+        overflow: hidden;
+      }
+      #lang button {
+        width: 100%;
+        margin: 0;
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        border-radius: 0;
+      }
+      #lang button:hover,
+      #lang button[aria-pressed='true'] {
+        background: rgba(255, 255, 255, 0.16);
+      }
+      #lang svg {
+        flex: none;
+        border-radius: 2px;
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+      }
+      #lang :focus-visible {
         outline: 3px solid #fff;
-        outline-offset: 2px;
+        outline-offset: -3px;
       }
       h1 {
         font:
@@ -1129,7 +1181,10 @@
     </div>
     <div id="cover"></div>
     <div id="menu">
-      <select id="lang" aria-label="Language"></select>
+      <details id="lang" aria-label="Language">
+        <summary></summary>
+        <div></div>
+      </details>
       <h1>Porta Nigra Drive</h1>
       <p>
         Somewhere in Trier is the developer's home. Explore the city, find it and park there. When you are nearby, a

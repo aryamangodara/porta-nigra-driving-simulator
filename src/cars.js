@@ -1,6 +1,5 @@
-// Procedural car bodies: lofted shell with real wheel arches, greenhouse, lights, wheels.
+// Procedural bodies of the other cars (the player's is in player-car.js): lofted shell with real wheel arches, greenhouse, lights, wheels.
 // Local frame: +x forward, +y up, +z right. Ground at y = 0.
-import { emblem, lettering } from './brand.js';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lerp, clamp } from './util.js';
@@ -12,38 +11,8 @@ import { AROUND } from './reflections.js';
 /**
  * Metres. cowl: foot of the windscreen, front/back: ends of the roof, tail: foot of the rear screen,
  * doors: rear edge of the front and of the back door glass, pane/lean: rear end of the side glass and its slope.
- * Optional: hips: how far the body swells over the wheels, nose/stern: share of the width lost towards the ends,
- * plate: height of the number plate behind, tuck: how much higher the rear bumper ends, so that the tyres show below it,
- * waist/top: width of the cabin at its foot and at the roof, curve: how round the cabin is (0.3 is square).
  */
 export const SPECS = {
-  /** The player's car: a low fastback. Length, width and axles are those of the hatch, so it drives and parks alike. */
-  fastback: {
-    L: 4.58,
-    W: 1.8,
-    wb: 2.69,
-    off: 0.08,
-    H: 1.33,
-    R: 0.35,
-    cowl: 0.98,
-    front: -0.02,
-    back: -0.72,
-    tail: -2.02,
-    hood: 0.71,
-    belt: 0.88,
-    boot: 0.93,
-    doors: [-0.36, -1.1],
-    pane: -1.62,
-    lean: 1.5,
-    hips: 0.055,
-    plate: 0.62,
-    tuck: 0.13,
-    nose: 0.31,
-    stern: 0.17,
-    waist: 0.89,
-    top: 0.64,
-    curve: 0.42,
-  },
   hatch: {
     L: 4.58,
     W: 1.8,
@@ -172,9 +141,9 @@ const strip = (g) => {
 const merge = (a) => mergeGeometries(a.map(strip));
 
 /** Tyre, bright parts (machined faces, brake disc) and dark parts (sides of the spokes, rim bed). */
-export function wheelGeometry(R, hi) {
+export function wheelGeometry(R) {
   const w = 0.215,
-    s = hi ? (LOW ? 40 : 72) : LOW ? 14 : 26,
+    s = LOW ? 14 : 26,
     pt = (r, z) => new THREE.Vector2(r, z),
     rr = R * 0.735,
     face = w / 2 - 0.018,
@@ -210,21 +179,11 @@ export function wheelGeometry(R, hi) {
     const a = (i / 5) * Math.PI * 2 + 0.31;
     for (const o of [-1, 1]) {
       const k = o * rr * 0.23;
-      rim.push(spoke(0.05, rr * 0.95, hi ? 0.032 : 0.022, hi ? 0.04 : 0.026, face + 0.004, 0.006, a + o * 0.05, k));
-      if (hi) dark.push(spoke(0.05, rr * 0.95, 0.038, 0.046, face, 0.05, a + o * 0.05, k));
+      rim.push(spoke(0.05, rr * 0.95, 0.022, 0.026, face + 0.004, 0.006, a + o * 0.05, k));
     }
-    if (hi) dark.push(spoke(rr * 0.35, rr * 0.95, 0.012, 0.03, face - 0.02, 0.03, a + Math.PI / 5, 0));
   }
-  dark.push(
-    new THREE.CylinderGeometry(0.066, 0.072, 0.045, hi ? 28 : 10).rotateX(Math.PI / 2).translate(0, 0, face - 0.02),
-  );
-  rim.push(
-    new THREE.CylinderGeometry(0.03, 0.03, 0.05, hi ? 20 : 8).rotateX(Math.PI / 2).translate(0, 0, face - 0.018),
-  );
-  if (hi)
-    rim.push(
-      new THREE.CylinderGeometry(rr * 0.7, rr * 0.7, 0.014, 48).rotateX(Math.PI / 2).translate(0, 0, 0.012), // brake disc
-    );
+  dark.push(new THREE.CylinderGeometry(0.066, 0.072, 0.045, 10).rotateX(Math.PI / 2).translate(0, 0, face - 0.02));
+  rim.push(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 8).rotateX(Math.PI / 2).translate(0, 0, face - 0.018));
   return { tyre: merge([tyre, ...dark]), rim: merge(rim) };
 }
 
@@ -248,7 +207,7 @@ const smin = (a, b, k) => {
 };
 
 /** Shell (paint + glass + lamps, split up in the shader) and separate dark / chrome parts. */
-export function carGeometry(type, hi = false) {
+export function carGeometry(type) {
   const s = SPECS[type],
     h = s.L / 2,
     hw = s.W / 2,
@@ -260,11 +219,8 @@ export function carGeometry(type, hi = false) {
   const width = (x) => {
     const f = clamp((x - h + 1.05) / 1.05, 0, 1),
       b = clamp((-h + 0.75 - x) / 0.75, 0, 1);
-    return hw * (1 - (s.nose ?? 0.27) * f ** 2.5 - (s.stern ?? 0.13) * b ** 2.4) * (1 - round(h - x) - round(h + x));
+    return hw * (1 - 0.27 * f ** 2.5 - 0.13 * b ** 2.4) * (1 - round(h - x) - round(h + x));
   };
-  /** How far the body swells over the wheels, more behind than in front. */
-  const hip = (x) =>
-    (s.hips ?? 0) * (Math.exp(-(((x - ax[1]) / 0.62) ** 2)) + 0.6 * Math.exp(-(((x - ax[0]) / 0.62) ** 2)));
   const topY = (x) => {
     const t = clamp((x - s.cowl + 0.15) / (h - s.cowl + 0.15), 0, 1);
     let y = lerp(s.belt, s.hood, 0.45 * t + 0.55 * t * t);
@@ -275,7 +231,7 @@ export function carGeometry(type, hi = false) {
     0.19 +
     (s.R - 0.33) +
     0.05 * ss(h - 0.5, h, x) +
-    (0.1 + (s.tuck ?? 0)) * ss(-h + 0.6, -h, x) +
+    0.1 * ss(-h + 0.6, -h, x) +
     0.3 * round(h - x) +
     0.3 * round(h + x);
   const arch = (x) => {
@@ -287,13 +243,13 @@ export function carGeometry(type, hi = false) {
     return y;
   };
   const xs = new Set(),
-    N = hi ? (LOW ? 60 : 110) : LOW ? 18 : 34;
+    N = LOW ? 18 : 34;
   for (let i = 0; i <= N; i++) xs.add(-h + (s.L * i) / N);
-  for (const d of hi ? [0.01, 0.025, 0.045, 0.07, 0.1, 0.14, 0.19] : [0.03, 0.1]) {
+  for (const d of [0.03, 0.1]) {
     xs.add(h - d);
     xs.add(-h + d);
   }
-  const an = hi ? (LOW ? 24 : 40) : LOW ? 8 : 16;
+  const an = LOW ? 8 : 16;
   for (const a of ax) for (let i = 0; i <= an; i++) xs.add(a - Math.cos((i / an) * Math.PI) * ar);
   const st = [...xs].sort((a, b) => a - b).filter((x, i, a) => !i || x - a[i - 1] > 0.004);
   // half section [share of the width, share of the height]: hollow doors under a crisp shoulder
@@ -316,34 +272,17 @@ export function carGeometry(type, hi = false) {
     [0.2, 1.037],
     [0, 1.04],
   ];
-  let sec = SEC; // Catmull-Rom refinement keeps reflections smooth
-  if (hi) {
-    sec = [];
-    for (let i = 0; i < SEC.length - 1; i++)
-      for (let k = 0; k < 4; k++) {
-        const t = k / 4,
-          P = [-1, 0, 1, 2].map((o) => SEC[clamp(i + o, 0, SEC.length - 1)]);
-        sec.push(
-          [0, 1].map((c) => {
-            const [a, b, d, e] = P.map((q) => q[c]);
-            return 0.5 * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t * t + (3 * b - a - 3 * d + e) * t ** 3);
-          }),
-        );
-      }
-    sec.push(SEC.at(-1));
-  }
   const rows = st.map((x) => {
     const w = width(x),
       t = topY(x),
       b = arch(x),
       lo = sill(x);
-    return sec.map(([k, f]) => {
+    return SEC.map(([k, f]) => {
       let y = lerp(lo, t, f),
         z = k * w;
       if (f > 1 && x > s.cowl - 0.1)
         y += 0.013 * ss(0.66, 0.54, z) * ss(s.cowl - 0.1, s.cowl + 0.3, x) * ss(h, h - 0.35, x); // raised middle of the bonnet
       y = Math.max(y, b);
-      z += hip(x) * ss(0.2, 0.72, f) * (1 - ss(0.8, 1, f));
       for (const a of ax) {
         const d = (Math.hypot(x - a, y - s.R) - ar) / 0.12;
         if (d > -0.05 && d < 1) z += 0.017 * (1 - Math.max(0, d)) ** 2; // lip round the wheel arches
@@ -362,32 +301,22 @@ export function carGeometry(type, hi = false) {
       [0.9, 0.04],
       [1, 0],
     ],
-    STERN = s.tuck
-      ? [
-          [0, 0],
-          [0.08, 0.05],
-          [0.16, 0.06],
-          [0.24, 0.035],
-          [0.74, 0.035],
-          [0.88, 0.05],
-          [1, 0],
-        ]
-      : [
-          [0, 0],
-          [0.14, 0.03],
-          [0.27, 0.085],
-          [0.43, 0.09],
-          [0.5, 0.045],
-          [0.74, 0.035],
-          [0.88, 0.045],
-          [1, 0],
-        ];
+    STERN = [
+      [0, 0],
+      [0.14, 0.03],
+      [0.27, 0.085],
+      [0.43, 0.09],
+      [0.5, 0.045],
+      [0.74, 0.035],
+      [0.88, 0.045],
+      [1, 0],
+    ];
   for (const [r, d, k] of [
     [rows.at(-1), 1, NOSE],
     [rows[0], -1, STERN],
   ]) {
     const y0 = r[0][1],
-      y1 = r[sec.findIndex((q) => q[1] >= 1)][1],
+      y1 = r[SEC.findIndex((q) => q[1] >= 1)][1],
       c = [];
     for (let i = 0; i <= 10; i++) {
       const f = i / 10;
@@ -422,8 +351,8 @@ export function carGeometry(type, hi = false) {
 
   // greenhouse: one loft, glazing is masked in the shader from (roofline y, section parameter)
   const y0 = s.belt - 0.03,
-    bw = hw * (s.waist ?? 0.92),
-    rw = hw * (s.top ?? 0.715),
+    bw = hw * 0.92,
+    rw = hw * 0.715,
     xf = s.cowl + 0.02,
     xb = s.tail - 0.02;
   const line = (x, ax_, ay, bx, by) => ay + ((x - ax_) * (by - ay)) / (bx - ax_);
@@ -436,18 +365,18 @@ export function carGeometry(type, hi = false) {
     );
   };
   const gx = [],
-    gn = hi ? (LOW ? 70 : 130) : LOW ? 22 : 44;
+    gn = LOW ? 22 : 44;
   for (let i = 0; i <= gn; i++)
     gx.push(lerp(xb, xf, 0.5 - 0.5 * Math.cos((i / gn) * Math.PI) * 0.35 - 0.325 * (1 - (2 * i) / gn)));
   const ex = [],
     gr = gx.map((x) => {
       const Y = roof(x),
         row = [],
-        n = hi ? (LOW ? 22 : 36) : LOW ? 10 : 18,
+        n = LOW ? 10 : 18,
         plan = 1 - 0.1 * ss(0.1, xf + 0.1, x) - 0.12 * ss(-0.9, xb, x);
       for (let j = 0; j <= n; j++) {
         const a = ((j / n) * Math.PI) / 2,
-          c = Math.cos(a) ** (s.curve ?? 0.3),
+          c = Math.cos(a) ** 0.3,
           sy = Math.sin(a) ** 0.42,
           y = y0 + (Y - y0) * sy,
           w = lerp(bw, rw, clamp((y - y0) / (s.H - y0), 0, 1)) * plan;
@@ -462,17 +391,7 @@ export function carGeometry(type, hi = false) {
   const shell = [body, cab, cabM].map((g) => (g.index ? g.toNonIndexed() : g));
   G.shell = mergeGeometries(shell);
 
-  if (s.tuck)
-    // the floor ends at the rear axle and rises behind it, which leaves the tyres in view from behind
-    G.dark.push(
-      box(h - 0.25 - ax[1], 0.1, s.W - 0.42, (h - 0.25 + ax[1]) / 2, 0.27, 0),
-      box(s.L - 0.75, 0.3, s.W - 0.64, 0, 0.4 + s.tuck + 0.07, 0),
-      box(0.5, 0.26, s.W - 0.34, ax[1] - 0.7, 0.33 + s.tuck + 0.13, 0), // closes the bumper from below
-      box(0.62, 0.04, s.W - 0.72, 0, 0, 0)
-        .rotateZ(-0.24)
-        .translate(ax[1] - 0.3, 0.345, 0),
-    );
-  else G.dark.push(box(s.L - 0.5, 0.1, s.W - 0.42, 0, 0.27, 0), box(s.L - 0.75, 0.42, s.W - 0.64, 0, 0.5, 0));
+  G.dark.push(box(s.L - 0.5, 0.1, s.W - 0.42, 0, 0.27, 0), box(s.L - 0.75, 0.42, s.W - 0.64, 0, 0.5, 0));
   const paint = (g, tag = [0, -1]) => {
       g = strip(g);
       g.setAttribute(
@@ -487,7 +406,7 @@ export function carGeometry(type, hi = false) {
       g.computeVertexNormals();
       return g;
     };
-  if (type !== 'sedan' && type !== 'fastback')
+  if (type !== 'sedan')
     // roof spoiler over the rear screen; the shader makes its trailing half gloss black
     paint(
       warp(new THREE.BoxGeometry(0.34, 0.032, rw * 1.86, 4, 1, 14), (x, y, z) => [
@@ -497,19 +416,12 @@ export function carGeometry(type, hi = false) {
       ]),
       [9, 0.9],
     );
-  if (hi)
-    G.dark.push(
-      warp(new THREE.BoxGeometry(0.15, 0.06, 0.036, 6, 3, 2), (x, y, z) => {
-        const t = (y + 0.03) / 0.06;
-        return [x * (1 - 0.72 * t) - 0.04 * t + s.back + 0.24, y + s.H - 0.005, z * (1 - 0.6 * t)];
-      }),
-    ); // shark fin aerial
   for (const z of [1, -1]) {
     // wing mirror: rounded in front, flat glass behind
     const mx = s.cowl - 0.36,
       my = s.belt + 0.1;
     G.dark.push(
-      warp(new THREE.SphereGeometry(1, hi ? 28 : 12, hi ? 18 : 8), (a, b, c) => [
+      warp(new THREE.SphereGeometry(1, 12, 8), (a, b, c) => [
         mx + Math.max(a, -0.12) * 0.115,
         my + Math.sign(b) * Math.abs(b) ** 0.8 * (0.066 - 0.012 * Math.max(0, a)) - 0.022 * Math.max(0, -c * z),
         z * (hw + 0.09) + Math.sign(c) * Math.abs(c) ** 0.75 * 0.118,
@@ -517,44 +429,26 @@ export function carGeometry(type, hi = false) {
       box(0.05, 0.03, 0.2, mx + 0.02, s.belt + 0.03, z * (hw - 0.03)),
     );
     G.dark.push(box(s.wb - 2 * ar - 0.02, 0.07, 0.05, ax[0] - s.wb / 2, sill(0) + 0.015, z * hw * 0.935));
-    if (hi) {
-      G.chrome.push(box(0.006, 0.1, 0.17, mx - 0.018, my, z * (hw + 0.09)));
-      for (const x of [s.doors[0] + 0.2, s.doors[1] + 0.08])
-        paint(
-          new THREE.CapsuleGeometry(0.0165, 0.17, 6, 12)
-            .rotateZ(Math.PI / 2)
-            .scale(1, 1, 0.8)
-            .translate(x, s.belt - 0.155, z * (width(x) + hip(x) + 0.008)),
-        );
-      G.chrome.push(
-        new THREE.CylinderGeometry(0.04, 0.043, 0.09, 24, 1, true)
-          .rotateZ(Math.PI / 2)
-          .scale(1, 0.8, 1.5)
-          .translate(-h + 0.022, 0.33 + (s.tuck ?? 0), z * 0.5),
-      );
-    }
   }
-  const badge = (x, y, r = hi ? 0.053 : 0.043) =>
+  const badge = (x, y, r = 0.043) =>
     new THREE.CylinderGeometry(r, r, 0.014, 28).rotateZ(Math.PI / 2).translate(x, y, 0);
   G.chrome.push(badge(h + 0.094, s.hood - 0.115), badge(-h - 0.094, s.boot - 0.155));
   const out = { shell: G.shell, dark: merge(G.dark), chrome: merge(G.chrome) };
-  if (!hi) {
-    const w = wheelGeometry(s.R, false),
-      t = [],
-      r = [];
-    for (const x of ax)
-      for (const z of [1, -1]) {
-        const f = (g) => {
-          g = g.clone();
-          if (z < 0) g.rotateY(Math.PI);
-          return g.translate(x, s.R, z * (hw - 0.13));
-        };
-        t.push(f(w.tyre));
-        r.push(f(w.rim));
-      }
-    out.dark = merge([out.dark, ...t]);
-    out.chrome = merge([out.chrome, ...r]);
-  }
+  const w = wheelGeometry(s.R),
+    t = [],
+    r = [];
+  for (const x of ax)
+    for (const z of [1, -1]) {
+      const f = (g) => {
+        g = g.clone();
+        if (z < 0) g.rotateY(Math.PI);
+        return g.translate(x, s.R, z * (hw - 0.13));
+      };
+      t.push(f(w.tyre));
+      r.push(f(w.rim));
+    }
+  out.dark = merge([out.dark, ...t]);
+  out.chrome = merge([out.chrome, ...r]);
   return out;
 }
 
@@ -562,6 +456,53 @@ export const MATS = {
   dark: new THREE.MeshStandardMaterial({ color: 0x101011, roughness: 0.7 }),
   chrome: new THREE.MeshStandardMaterial({ color: 0xb4b8bc, metalness: 0.45, roughness: 0.3 }),
 };
+/**
+ * The clear-coated finish that all cars share. `colour` is shader code that sets diffuseColor and, for anything that is
+ * not paint, carRough; carGlow is light of its own. It can use vL, the place on the car, and vEx, the tag of the part.
+ */
+export function coat(q, uniforms, pars, colour) {
+  Object.assign(q.uniforms, uniforms, AROUND);
+  q.vertexShader =
+    'attribute vec2 extra, aSig; varying vec2 vEx, vSig; varying vec3 vL, vLn;\n' +
+    q.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvEx = extra; vL = position; vLn = normal; vSig = aSig;',
+    );
+  q.fragmentShader =
+    `varying vec2 vEx, vSig; varying vec3 vL, vLn; uniform float uHead, uTail;
+      #ifdef AROUND
+      uniform samplerCube uAround; uniform float uAroundOn;
+      #endif
+      vec3 carGlow = vec3(0.); float carRough = -1.;
+      float gt(float a, float b){ float w = fwidth(a) * .7 + 1e-5; return smoothstep(b - w, b + w, a); }
+      float seam(float a, float b){ float w = max(fwidth(a), .0035); return (1. - smoothstep(w * .5, w * 1.2, abs(a - b))) * min(1., .0035 / w); }\n${pars}\n` +
+    q.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + colour)
+      .replace(
+        '#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\nif (carRough >= 0.) roughnessFactor = carRough;',
+      )
+      .replace(
+        '#include <metalnessmap_fragment>',
+        '#include <metalnessmap_fragment>\nif (carRough >= 0.) metalnessFactor = 0.;',
+      )
+      .replace(
+        '#include <lights_physical_fragment>',
+        '#include <lights_physical_fragment>\nif (carRough >= 0.) material.clearcoat = 0.;',
+      )
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += carGlow;')
+      .replace(
+        '#include <lights_fragment_maps>',
+        `#include <lights_fragment_maps>
+      #ifdef AROUND
+      if (uAroundOn > 0.) { // the houses around, drawn from where the player is (reflections.js)
+        vec3 rw = inverseTransformDirection(reflect(-geometryViewDir, geometryClearcoatNormal), viewMatrix);
+        float up = saturate(1. - dot(geometryViewDir, geometryClearcoatNormal)); vec3 seen = textureLod(uAround, rw, carRough > .1 ? 3. : 0.).rgb * uAroundOn;
+        seen *= mix(1., mix(.06, .7, smoothstep(.35, 1., vL.y)), smoothstep(.12, -.1, rw.y)); // the car shades the ground it mirrors
+        if (carRough < 0.) clearcoatRadiance = seen * .8; else if (carRough < .3) radiance = seen * (1.1 + up * .4); }
+      #endif`,
+      );
+}
 /** Clear-coated paint; glass, lamps, grille and shut lines are carved out by position. */
 export function shellMaterial(type, color = 0xffffff) {
   const s = SPECS[type],
@@ -576,26 +517,12 @@ export function shellMaterial(type, color = 0xffffff) {
       side: THREE.DoubleSide,
     });
   m.defines = { ...m.defines, ...(LOW ? {} : { AROUND: '' }), RIGID: '' };
-  m.onBeforeCompile = (q) => {
-    Object.assign(q.uniforms, u, AROUND);
-    q.vertexShader =
-      'attribute vec2 extra, aSig; varying vec2 vEx, vSig; varying vec3 vL;\n' +
-      q.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nvEx = extra; vL = position; vSig = aSig;',
-      );
-    q.fragmentShader =
-      `varying vec2 vEx, vSig; varying vec3 vL; uniform float uHead, uTail;
-      #ifdef AROUND
-      uniform samplerCube uAround; uniform float uAroundOn;
-      #endif
-      vec3 carGlow = vec3(0.); float carRough = -1.;
-      float gt(float a, float b){ float w = fwidth(a) * .7 + 1e-5; return smoothstep(b - w, b + w, a); }
-      float seam(float a, float b){ float w = max(fwidth(a), .0035); return (1. - smoothstep(w * .5, w * 1.2, abs(a - b))) * min(1., .0035 / w); }\n` +
-      q.fragmentShader
-        .replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
+  m.onBeforeCompile = (q) =>
+    coat(
+      q,
+      u,
+      '',
+      `
       { vec3 col = diffuseColor.rgb; float az = abs(vL.z), x = vL.x, y = vL.y, h = ${f(s.L / 2)}, hood = ${f(s.hood)}, boot = ${f(s.boot)}, belt = ${f(s.belt)};
         if (vEx.y >= 0.) { // greenhouse
           float side = 1. - gt(vEx.y, .56), over = vEx.x - y, sillY = belt + .02 + (.6 - x) * .012;
@@ -617,8 +544,8 @@ export function shellMaterial(type, color = 0xffffff) {
           dk = max(dk, sd * step(0., vL.z) * step(rear, 1.) * seam(length(max(abs(vec2(rear - .62, y - belt + .13)) - .045, 0.)), .028) * .7); // fuel flap
           dk = max(dk, seam(az, ${f(s.W / 2)} * .83 - max(0., x - ${f(s.cowl)}) * .13) * gt(x, ${f(s.cowl)}) * gt(y, hood - .04) * .85);
           float bk = 1. - gt(x, -h + .22);
-          dk = max(dk, bk * gt(y, ${f((s.plate ?? 0.7) - 0.08)}) * seam(az, .66) * .85);
-          dk = max(dk, bk * (1. - gt(az, .66)) * seam(y, ${f((s.plate ?? 0.7) - 0.075)}) * .9);
+          dk = max(dk, bk * gt(y, 0.6200) * seam(az, .66) * .85);
+          dk = max(dk, bk * (1. - gt(az, .66)) * seam(y, 0.6250) * .9);
           col = mix(col, vec3(.01), dk); if (dk > .4) carRough = .8;
           float grip = sd * max(1. - gt(length(vec2((x - ${f(s.doors[0] + 0.2)}) * .55, y - belt + .165)), .045), 1. - gt(length(vec2((x - ${f(s.doors[1] + 0.08)}) * .55, y - belt + .165)), .045)); col *= 1. - grip * .55;
           float cowl = gt(x, ${f(s.cowl - 0.06)}) * (1. - gt(x, ${f(s.cowl + 0.07)})) * gt(y, belt - .06) * (1. - gt(az, ${f(s.W * 0.42)})); col = mix(col, vec3(.012), cowl); if (cowl > .5) carRough = .8;
@@ -645,42 +572,14 @@ export function shellMaterial(type, color = 0xffffff) {
             float k = max(tl, bar); col = mix(col, mix(vec3(.09,.004,.006) + fill * vec3(.16,.004,.006), vec3(.5,.012,.014), max(e * .8, bar)), k); carRough = bar > .5 ? .4 : .06; carGlow += k * vec3(1., .03, .02) * ((uTail + vSig.x * 4.) * (.3 + fill * .35 + e * 1.8 + bar) + .02 + e * .1); }
           float ind = abs(vSig.y) * step(0., vL.z * vSig.y) * gt(az, .6) * (step(front, .5) * gt(y, lb) * (1. - gt(y, lb + .04)) + step(rear, .45) * gt(y, ta) * (1. - gt(y, ta + .045))); carGlow += ind * vec3(9., 3.4, .15); // indicators
           // plate recess, black diffuser with fins, reflectors, sill
-          float rec = bk * (1. - gt(az, .3)) * gt(y, ${f((s.plate ?? 0.7) - 0.068)}) * (1. - gt(y, ${f((s.plate ?? 0.7) + 0.068)})); col *= 1. - rec * .6;
-          float dif = (1. - gt(x, -h + .35)) * (1. - gt(y, ${f(0.385 + (s.tuck ?? 0) * 0.9)} - gt(az, .62) * ${f(s.tuck ? 0.03 : 0.1)})); float sk = 1. - gt(y, ${f(0.235 + s.R - 0.33)}); float b2 = max(dif, sk);
+          float rec = bk * (1. - gt(az, .3)) * gt(y, 0.6320) * (1. - gt(y, 0.7680)); col *= 1. - rec * .6;
+          float dif = (1. - gt(x, -h + .35)) * (1. - gt(y, 0.3850 - gt(az, .62) * 0.1000)); float sk = 1. - gt(y, ${f(0.235 + s.R - 0.33)}); float b2 = max(dif, sk);
           col = mix(col, vec3(.014) + dif * .02 * smoothstep(.4, .5, abs(fract(az * 7.) - .5)), b2); if (b2 > .5) carRough = .6;
-          float refl = bk * gt(az, .5) * (1. - gt(az, .68)) * gt(y, ${f(0.44 + (s.tuck ?? 0) * 0.8)}) * (1. - gt(y, ${f(0.465 + (s.tuck ?? 0) * 0.8)})); col = mix(col, vec3(.4, .01, .01), refl); if (refl > .5) carRough = .15;
+          float refl = bk * gt(az, .5) * (1. - gt(az, .68)) * gt(y, 0.4400) * (1. - gt(y, 0.4650)); col = mix(col, vec3(.4, .01, .01), refl); if (refl > .5) carRough = .15;
         }
         if (!gl_FrontFacing) { col = vec3(.008); carRough = .95; carGlow = vec3(0.); } // inside of the panels, seen through the wheel arches
         diffuseColor.rgb = col; }`,
-        )
-        .replace(
-          '#include <roughnessmap_fragment>',
-          '#include <roughnessmap_fragment>\nif (carRough >= 0.) roughnessFactor = carRough;',
-        )
-        .replace(
-          '#include <metalnessmap_fragment>',
-          '#include <metalnessmap_fragment>\nif (carRough >= 0.) metalnessFactor = 0.;',
-        )
-        .replace(
-          '#include <lights_physical_fragment>',
-          '#include <lights_physical_fragment>\nif (carRough >= 0.) material.clearcoat = 0.;',
-        )
-        .replace(
-          '#include <emissivemap_fragment>',
-          '#include <emissivemap_fragment>\ntotalEmissiveRadiance += carGlow;',
-        )
-        .replace(
-          '#include <lights_fragment_maps>',
-          `#include <lights_fragment_maps>
-      #ifdef AROUND
-      if (uAroundOn > 0.) { // the houses around, drawn from where the player is (reflections.js)
-        vec3 rw = inverseTransformDirection(reflect(-geometryViewDir, geometryClearcoatNormal), viewMatrix);
-        float up = saturate(1. - dot(geometryViewDir, geometryClearcoatNormal)); vec3 seen = textureLod(uAround, rw, carRough > .1 ? 3. : 0.).rgb * uAroundOn;
-        seen *= mix(1., mix(.06, .7, smoothstep(.35, 1., vL.y)), smoothstep(.12, -.1, rw.y)); // the car shades the ground it mirrors
-        if (carRough < 0.) clearcoatRadiance = seen * .8; else if (carRough < .3) radiance = seen * (1.1 + up * .4); }
-      #endif`,
-        );
-  };
+    );
   m.customProgramCacheKey = () => 'shell' + type;
   m.userData.lights = u;
   return m;
@@ -729,92 +628,4 @@ export class Fleet {
       if (color && k === 'shell') m.setColorAt(i, color);
     }
   }
-}
-
-function plate(text) {
-  const c = Object.assign(document.createElement('canvas'), { width: 520, height: 110 }),
-    x = c.getContext('2d');
-  x.fillStyle = '#f7f7f5';
-  x.fillRect(0, 0, 520, 110);
-  x.strokeStyle = '#111';
-  x.lineWidth = 6;
-  x.strokeRect(3, 3, 514, 104);
-  x.fillStyle = '#123f9e';
-  x.fillRect(6, 6, 42, 98);
-  x.fillStyle = '#fff';
-  x.font = '700 26px Arial';
-  x.fillText('D', 17, 92);
-  x.fillStyle = '#111';
-  x.font = '700 84px "Arial Narrow", Arial';
-  x.textBaseline = 'middle';
-  x.fillText(text, 66, 60, 430);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 });
-}
-export function playerCar(color = '#7c0a11') {
-  const type = 'fastback',
-    s = SPECS[type],
-    g = carGeometry(type, true),
-    root = new THREE.Group(),
-    body = new THREE.Group();
-  root.add(body);
-  root.userData.moves = true;
-  const shell = shellMaterial(type, color),
-    mats = { ...MATS, shell },
-    lights = shell.userData.lights;
-  for (const k in g) {
-    const m = new THREE.Mesh(g[k], mats[k]);
-    m.castShadow = m.receiveShadow = true;
-    body.add(m);
-  }
-  const pm = plate('TR AG 007');
-  for (const [x, y, r] of [
-    [s.L / 2 + 0.158, 0.44, Math.PI / 2],
-    [-s.L / 2 - 0.092, s.plate, -Math.PI / 2],
-  ]) {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.11), pm);
-    p.position.set(x, y, 0);
-    p.rotation.y = r;
-    body.add(p);
-  }
-  // the make of the car: emblems in front, behind and on the wheels, its name on the tailgate
-  const make = emblem(),
-    h = s.L / 2,
-    sign = (w, mat, x, y, r, geo = new THREE.CircleGeometry(w / 2, 40)) => {
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y, 0);
-      m.rotation.y = r;
-      body.add(m);
-    };
-  sign(0.1, make, h + 0.1035, s.hood - 0.115, Math.PI / 2);
-  sign(0.1, make, -h - 0.1035, s.boot - 0.155, -Math.PI / 2);
-  sign(0, lettering(), -h - 0.0935, s.boot - 0.2235, -Math.PI / 2, new THREE.PlaneGeometry(0.36, 0.034));
-  const cap = new THREE.CircleGeometry(0.036, 28).translate(0, 0, 0.0995);
-  const wg = wheelGeometry(s.R, true),
-    wheels = [];
-  for (const x of axles(s))
-    for (const z of [1, -1]) {
-      const pivot = new THREE.Group(),
-        spin = new THREE.Group();
-      pivot.position.set(x, s.R, z * (s.W / 2 - 0.1)); // flush with the arches
-      for (const [q, m] of [
-        [wg.tyre, MATS.dark],
-        [wg.rim, MATS.chrome],
-      ]) {
-        const k = new THREE.Mesh(q, m);
-        if (z < 0) k.rotation.y = Math.PI;
-        k.castShadow = true;
-        spin.add(k);
-      }
-      const c = new THREE.Mesh(cap, make);
-      if (z < 0) c.rotation.y = Math.PI;
-      spin.add(c);
-      pivot.add(spin);
-      root.add(pivot);
-      wheels.push({ pivot, spin, front: x > 0 });
-    }
-  rigid(root);
-  return { root, body, wheels, lights, spec: s };
 }
