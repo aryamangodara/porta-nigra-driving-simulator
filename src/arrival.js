@@ -1,5 +1,6 @@
 // Has the car been parked? No Three.js in here, so that it can be tested on its own.
 import { DECKS, deckFrame } from './places.js';
+import { browserStore } from './store.js';
 
 /** The parking space at the end of the drive: middle, direction, length and width. */
 export const BAY = { x: -1389.3, z: 829.35, psi: 0, L: 5.6, W: 2.8 };
@@ -81,7 +82,7 @@ export function shareUrl(game, { time, from }, where) {
  * Keeps the best time for each starting place in the browser.
  * Returns { best, before, isNew }: the best time now, the one before this run, and whether this run is the best.
  */
-export function record(from, time, store = globalThis.localStorage) {
+export function record(from, time, store = browserStore()) {
   let all = {};
   try {
     all = JSON.parse(store.getItem('best-times')) ?? {};

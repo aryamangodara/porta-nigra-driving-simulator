@@ -51,6 +51,8 @@ Driving to one of the seven sights earns its stamp and a short fact. After a sta
 
 On phones and tablets the car drives itself forward in easy mode: tap an arrow to set off, steer with the two arrows, hold Brake to stop and keep holding to reverse. It slows for bends, walls and traffic. Menu > Controls switches to manual steering and pedals.
 
+"Settings" on the start and pause screens and in the phone menu keep the volume, camera, motion blur, size of the display, picture, time of day, weather and controls in the browser. M, C and B save too; T and N change only the running drive. With `?perf` all of them are ignored.
+
 PCs get the full graphics, phones a lighter version (`src/quality.js`). `?mobile=1` or `?mobile=0` in the address forces either.
 
 The game speaks English and German. It follows the browser; the list on the start screen or `?lang=de` changes it.
@@ -119,6 +121,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 | `assist.js`, `touch.js` | Easy mode; on-screen controls |
 | `post.js`, `textures.js`, `weather.js`, `quality.js` | Post-processing; generated textures; weather; PC and phone settings |
 | `hud.js`, `panel.js`, `telemetry.js`, `audio.js`, `voices.js` | Dials and map; tuning panel; logging; sound and its raw material |
+| `settings.js`, `settings-window.js`, `store.js` | What the player has chosen; the window for it; the browser's storage |
 | `visits.js`, `progress.js` | Counts visits, starts, finishes and a few steps between them with GoatCounter, without cookies; only on the published site |
 | `parts.js`, `util.js` | Geometry and maths helpers |
 

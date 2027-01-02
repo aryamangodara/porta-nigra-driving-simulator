@@ -10,12 +10,18 @@ export class Sound {
       drops: [dropsLoop(3.7, 420, 3), dropsLoop(3.7, 420, 4)],
     };
     this.last = new Map();
+    this.level = 1;
+  }
+  /** v: 0 (silent) to 1; may be set before anything is heard. */
+  volume(v) {
+    this.level = v;
+    this.master?.gain.setTargetAtTime(0.6 * v, this.ctx.currentTime, 0.03);
   }
   start(ctx) {
     if (this.ctx) return this.ctx.resume();
     const c = (this.ctx = ctx ?? new AudioContext()),
       m = (this.master = c.createGain());
-    m.gain.value = 0.6;
+    m.gain.value = 0.6 * this.level;
     const comp = c.createDynamicsCompressor();
     m.connect(comp).connect(c.destination);
     const buffer = (...sides) => {
@@ -190,10 +196,5 @@ export class Sound {
         o.stop(at + 2.7);
       }
     });
-  }
-  mute() {
-    this.off = !this.off;
-    if (this.master) this.master.gain.value = this.off ? 0 : 0.6;
-    return this.off;
   }
 }

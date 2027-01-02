@@ -65,6 +65,8 @@ import { Telemetry } from './telemetry.js';
 import { Around } from './reflections.js';
 import { Rain, Snow, WEATHERS, trierNow } from './weather.js';
 import { LOW, Q } from './quality.js';
+import { Settings, SKIES } from './settings.js';
+import { bindSettings } from './settings-window.js';
 import { Touch, immersive } from './touch.js';
 import { Panel, loadTuning } from './panel.js';
 import { current, initLanguage, num, say, t, translate } from './lang.js';
@@ -73,6 +75,10 @@ import { clamp, damp, angDiff, inside, lerp } from './util.js';
 once('loading');
 patchShaders();
 const $ = (s) => document.querySelector(s),
+  PERF = new URLSearchParams(location.search).has('perf'), // the speed test always measures the same game
+  settings = PERF
+    ? new Settings({ low: LOW }, null)
+    : new Settings({ low: LOW, calm: matchMedia('(prefers-reduced-motion: reduce)').matches }),
   STEPS = 9, // calls of status() below
   status = async (s, values) => {
     say($('#status'), () => t(s, values));
@@ -108,7 +114,16 @@ composer.addPass(bloom);
 const out = new OutputPass(),
   grade = gradePass(out);
 composer.addPass(out);
-let ratio = Math.min(devicePixelRatio, Q.ratio);
+/** Lowest and highest fineness of the picture; between them the game finds what runs smoothly. */
+const limits = () => {
+  const top = Math.min(devicePixelRatio, Q.ratio);
+  return {
+    auto: [Q.minRatio, top],
+    sharp: [Math.min(1, top), top],
+    smooth: [Q.minRatio, Math.min(top, Q.minRatio * 1.2)],
+  }[settings.get('picture')];
+};
+let ratio = limits()[1];
 const shown = {};
 /** fine: how many pixels a photo gets; nothing for the running game */
 const resize = (fine) => {
@@ -666,11 +681,25 @@ const setWeather = (k, settled) => {
   }
   setTime(time);
 };
-// the sky fits the time in Trier; the speed test always gets the same one
-setTime(new URLSearchParams(location.search).has('perf') ? 0 : skyNow());
+/** The sky and the weather from the settings: fixed ones, or those over Trier right now. */
+let overTrier = 'clear';
+const chosenSky = () => {
+  const k = SKIES.indexOf(settings.get('sky'));
+  setTime(PERF ? 0 : k < 0 ? skyNow() : k);
+};
+const chosenWeather = () => {
+  const k = settings.get('weather');
+  picked = k !== 'trier';
+  setWeather(picked ? k : overTrier, true);
+  rainAmt = W.rain;
+  snowAmt = W.snow;
+};
+chosenSky();
+chosenWeather();
 trierNow().then((n) => {
-  if (!n || picked) return;
-  setWeather(n.key, true);
+  if (!n) return;
+  overTrier = n.key;
+  if (!picked) setWeather(n.key, true);
   say($('#now'), () => {
     const name = t(WEATHERS[n.key].name);
     return t('Trier right now: {weather}, {temp} °C', {
@@ -734,7 +763,7 @@ function skids() {
 
 // ------------------------------------------------------------------ input
 const keys = new Set();
-let camMode = 0,
+let camMode = settings.get('camera'),
   ended = 0, // seconds since the car was parked at the end of the drive
   playing = false,
   paused = false,
@@ -1000,10 +1029,34 @@ addEventListener('keydown', (e) => {
   keys.add(e.code);
   actions[e.code]?.();
 });
-const actions = {
-  KeyC: () => {
-    camMode = (camMode + 1) % 4;
+/** What each setting does, at once and behind the open window. */
+const APPLY = {
+  volume: () => sound.volume(settings.get('muted') ? 0 : settings.get('volume')),
+  muted: () => APPLY.volume(),
+  camera: (v) => {
+    camMode = v;
     snap = true;
+  },
+  blur: (v) => (fx.blur = +v),
+  size: (v) => document.body.classList.toggle('large', v === 'large'),
+  picture: () => {
+    best = ratio = limits()[1];
+    settled = false;
+    tried = slow = retry = 0;
+    resize();
+  },
+  sky: chosenSky,
+  weather: chosenWeather,
+  controls: (v) => touch.mode(v === 'easy'),
+};
+const actions = {
+  settings: () => {
+    pause();
+    $('#settings').showModal();
+  },
+  controls: () => settings.set('controls', touch.easy ? 'manual' : 'easy'),
+  KeyC: () => {
+    settings.set('camera', (camMode + 1) % 4);
     hud.toast(t(CAMS[camMode]));
   },
   KeyT: () => {
@@ -1023,7 +1076,9 @@ const actions = {
     hud.toast(t(W.name));
   },
   KeyB: () => {
-    fx.blur = fx.blur ? 0 : 1;
+    const on = !fx.blur;
+    settings.set('blur', on);
+    fx.blur = +on; // also where a slow phone had switched it off by itself
     hud.toast(t(fx.blur ? 'Motion blur on' : 'Motion blur off'));
   },
   KeyJ: () => {
@@ -1046,13 +1101,20 @@ const actions = {
     arrival.free();
     hud.toast(timed ? t('{place} · free drive, no time', { place: n[0] }) : n[0], timed ? 2600 : undefined);
   },
-  KeyM: () => hud.toast(t(sound.mute() ? 'Muted' : 'Sound on')),
+  KeyM: () => {
+    const silent = settings.get('muted') || !settings.get('volume');
+    if (silent && !settings.get('volume')) settings.set('volume', 1);
+    settings.set('muted', !silent);
+    hud.toast(t(silent ? 'Sound on' : 'Muted'));
+  },
   KeyP: () => pause(),
   KeyF: () => openPhoto(),
   Escape: () => (panel.el.hidden ? pause() : panel.toggle()),
 };
 const touch = new Touch(actions, LOW);
-if (LOW) camMode = 1;
+settings.listen((k, v) => APPLY[k]?.(v));
+for (const k of ['volume', 'blur', 'size', 'controls']) APPLY[k](settings.get(k));
+bindSettings($('#settings'), settings);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     touch.release();
@@ -1448,10 +1510,10 @@ function frame(now) {
         ratio = best;
         settled = true;
         resize();
-      } else if (fps < 54 && ratio > Q.minRatio) {
+      } else if (fps < 54 && ratio > limits()[0]) {
         best = ratio;
         tried = fps;
-        ratio = Math.max(Q.minRatio, ratio * 0.75);
+        ratio = Math.max(limits()[0], ratio * 0.75);
         resize();
       } else settled = true;
       if (settled && LOW && fps < 32) {
@@ -1460,7 +1522,7 @@ function frame(now) {
       }
     }
     // look again later when a busier street turns out slower than the start
-    retry = settled && fps < 52 && ratio > Q.minRatio ? retry + 1 : 0;
+    retry = settled && fps < 52 && ratio > limits()[0] ? retry + 1 : 0;
     if (retry > patience) {
       settled = false;
       tried = retry = slow = 0;
@@ -1670,6 +1732,7 @@ if (import.meta.env.DEV || new URLSearchParams(location.search).has('perf'))
     sights,
     photo,
     sound,
+    settings,
     showCard,
     campus,
     SPOTS: { UNI_SPAWN, MARKET_SPAWN, DOM_SPAWN, STATION_SPAWN, KORN_SPAWN, BRIDGE_SPAWN, WEST_SPAWN },

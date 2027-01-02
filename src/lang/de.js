@@ -66,6 +66,20 @@ export default {
   'Main menu': 'Hauptmenü',
   Close: 'Schließen',
 
+  // settings
+  Settings: 'Einstellungen',
+  Volume: 'Lautstärke',
+  'Size of the display': 'Größe der Anzeigen',
+  normal: 'normal',
+  large: 'groß',
+  Picture: 'Bild',
+  automatic: 'automatisch',
+  sharper: 'schärfer',
+  smoother: 'flüssiger',
+  'as in Trier now': 'wie gerade in Trier',
+  easy: 'einfach',
+  manual: 'manuell',
+
   // photo mode
   'Photo mode': 'Fotomodus',
   'Take picture': 'Bild speichern',

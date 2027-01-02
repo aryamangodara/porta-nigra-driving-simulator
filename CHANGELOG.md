@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.15.0 (2027-01-02)
+
+### Added
+
+- Settings on the start screen, the pause screen and in the phone menu: volume, camera, motion blur, size of the display, fineness of the picture, time of day, weather and, on phones, the controls. They stay in the browser
+
+### Changed
+
+- M, C and B remember what was chosen
+- Motion blur is off for people whose system asks for less movement
+
+### Fixed
+
+- On small phones the start screen was cut off at the top. It can now be scrolled
+- The game did not open in browsers that block all storage
+
 ## 1.14.0 (2027-01-02)
 
 ### Added

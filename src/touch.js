@@ -91,27 +91,8 @@ export class Touch {
         this.arrows.delete(e.pointerId);
         show();
       });
-    const mode = (v) => {
-      this.easy = v;
-      document.body.classList.toggle('easy', v);
-      say($('#b-mode'), () => t(this.easy ? 'Controls: easy' : 'Controls: manual'));
-      try {
-        localStorage.setItem('controls', v ? 'easy' : 'manual');
-      } catch {
-        /* private mode */
-      }
-    };
-    let saved = null;
-    try {
-      saved = localStorage.getItem('controls');
-    } catch {
-      /* private mode */
-    }
-    mode(saved !== 'manual');
-    actions.controls = () => {
-      this.release();
-      mode(!this.easy);
-    };
+    say($('#b-mode'), () => t(this.easy ? 'Controls: easy' : 'Controls: manual'));
+    this.mode(true);
     const sheet = $('#sheet'),
       toggle = (v) => {
         sheet.hidden = !v;
@@ -124,6 +105,13 @@ export class Touch {
         if (b.dataset.close != null) toggle(false);
       };
     root.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+  /** Easy driving, or slider and pedals. */
+  mode(easy) {
+    this.release();
+    this.easy = easy;
+    document.body.classList.toggle('easy', easy);
+    $('#b-mode').textContent = t(easy ? 'Controls: easy' : 'Controls: manual');
   }
   dir() {
     let d = 0;

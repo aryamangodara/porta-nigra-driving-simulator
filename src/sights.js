@@ -1,6 +1,7 @@
 // The seven sights to collect: who drives to one gets its stamp and a short fact. No Three.js in here, so that it can be
 // tested on its own.
 import { DECKS, FOUNTAIN_G } from './places.js';
+import { browserStore } from './store.js';
 
 /**
  * at: a point, or both ends of a line; r: metres around it that count as being there; fact: English text, translated in
@@ -78,7 +79,7 @@ export const sightAt = (x, z) => SIGHTS.find((s) => away(s.at, x, z) < s.r) ?? n
 
 /** Which sights have been collected; remembered in the browser. */
 export class Sights {
-  constructor(store = globalThis.localStorage) {
+  constructor(store = browserStore()) {
     this.store = store;
     this.driven = 0;
     let saved = null;
