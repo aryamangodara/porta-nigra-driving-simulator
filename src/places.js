@@ -52,7 +52,14 @@ export function balconyEdge(n = 14) {
   });
 }
 
+/** The Porta Nigra stands at the origin: how far it is turned, and from its own frame (along the gate, towards the city). */
+export const THETA = (33.1 * Math.PI) / 180;
+const cs = Math.cos(THETA),
+  sn = Math.sin(THETA);
+export const toWorld = (u, v) => [u * cs - v * sn, u * sn + v * cs];
+
 export const FOUNTAIN_G = [-395.6, 501.2], // Georgsbrunnen on the Kornmarkt
+  UNI_AT = [1675, 1245], // the Forum of the university
   ZOLLKRAN = [-1139.6, 640.3],
   KRAHNEN = [-1074.4, 375.2];
 

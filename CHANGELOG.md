@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.16.0 (2027-01-02)
+
+### Added
+
+- A big city map: K, a click or tap on the small map, or "Map" on the pause screen. It shows the sights, street names, roadblocks and the streets already driven, can be zoomed and dragged, and takes a marker that the small map shows too
+
+### Changed
+
+- The pause screen has two columns on phones held sideways
+
 ## 1.15.0 (2027-01-02)
 
 ### Added

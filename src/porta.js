@@ -6,14 +6,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Soup, rng } from './util.js';
 import { uniforms } from './city.js';
 import { LOW } from './quality.js';
+import { THETA, toWorld } from './places.js';
 
-export const THETA = (33.1 * Math.PI) / 180;
+export { THETA, toWorld };
 const Y = [0, 9.2, 16.2, 23.1, 29.3],
   TILE = 5.2;
-const cs = Math.cos(THETA),
-  sn = Math.sin(THETA);
-export const toWorld = (u, v) => [u * cs - v * sn, u * sn + v * cs];
-
 const line = (a, b, bays) => {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]),
     dx = (b[0] - a[0]) / L,

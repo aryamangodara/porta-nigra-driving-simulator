@@ -66,6 +66,12 @@ The Römerbrücke is wider than the map tools would make it from its lanes, so `
 
 The drivable area is a closed outline (`map.outline`), not a rectangle. `area.js` answers how far a point is from its edge and which way leads back in; car, traffic, people, roadblocks and minimap all use it. Beyond it, `landscape.js` draws simplified country and hills.
 
+## Maps
+
+`map-picture.js` paints the town once into `hud.base`; the small map and the big one both use that picture, because phones allow only about 16 million pixels for one. Zoomed in further than the picture is fine, `city-map.js` paints the shapes themselves, only those in view. It draws only after input, as the game stands still behind it. `things()` lists all that lies on top, in the order in which labels may claim their place. The place where the drive ends is in that list only once `signOnMap()` in `main.js` allows it.
+
+`driven.js` cuts the streets for cars into pieces of 25 m. The browser keeps one bit per piece, together with a mark made from the street data: after a map update it starts anew.
+
 ## Rendering
 
 `post.js` holds the custom passes. `patchShaders()` also changes Three.js shader chunks and must run before materials compile.

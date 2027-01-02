@@ -61,6 +61,8 @@ import { Traffic } from './traffic.js';
 import { Sound } from './audio.js';
 import { skyNow } from './trier-time.js';
 import { Hud } from './hud.js';
+import { CityMap } from './city-map.js';
+import { cutStreets, Driven } from './driven.js';
 import { Telemetry } from './telemetry.js';
 import { Around } from './reflections.js';
 import { Rain, Snow, WEATHERS, trierNow } from './weather.js';
@@ -635,6 +637,27 @@ const traffic = new Traffic(scene, map, props.signalState, Q.traffic, surf, (x, 
     map.bounds,
     traffic.edges.map((e) => [...e.a, ...e.b]),
   );
+/** The streets already driven, and the big map that shows them. */
+const driven = new Driven(
+  cutStreets(map, (x, z) => {
+    let wall = false;
+    colliders.query(x, z, 0.5, () => (wall = true));
+    return wall;
+  }),
+  ...(PERF ? [null] : []),
+);
+/** Whether the parking sign may be seen on the maps. */
+const signOnMap = () => bayOnMap(car.x, car.z);
+const cityMap = new CityMap($('#map'), {
+  map,
+  base: hud.base,
+  K: hud.K,
+  shapes: hud.shapes,
+  driven,
+  blocks: border.blocks,
+  state: () => ({ car, found: sights.found, marker: hud.marker, sign: signOnMap() }),
+  mark: (at) => (hud.marker = at),
+});
 const respawn = () => {
   // nearest clear bit of street, facing along it
   let best = [1e9];
@@ -939,15 +962,36 @@ $('#ph-take').onclick = (e) => {
 };
 $('#ph-close').onclick = closePhoto;
 /** The game stands still behind the pause screen until that is closed. */
-const pause = () => {
-  if (paused || ended) return;
+const hold = () => {
   paused = true;
   keys.clear();
   touch.release();
   sound.ctx?.suspend();
   $('#toast').classList.remove('on');
+  driven.save();
+};
+const pause = () => {
+  if (paused || ended) return;
+  hold();
   $('#pause').showModal();
 };
+/** The big map: over the pause screen, or straight from the drive, which then waits. */
+const openMap = () => {
+  if (!playing || ended || photo.on || $('#map').open) return;
+  if (!paused) hold();
+  cityMap.show();
+};
+const closeMap = () => {
+  $('#map').close();
+  if (!$('#pause').open) resume();
+};
+$('#map').oncancel = (e) => {
+  e.preventDefault();
+  closeMap();
+};
+$('#map').onclose = () => paused && !$('#map').open && !$('#pause').open && resume();
+$('#map [data-close]').onclick = closeMap;
+$('#mini').onclick = openMap;
 $('#pause').oncancel = (e) => {
   e.preventDefault(); // Escape goes on driving, like P
   resume();
@@ -983,6 +1027,7 @@ $('#start-hbf').onclick = () => start(STATION_SPAWN, 'station');
 $('#start-uni').onclick = () => start(UNI_SPAWN, 'uni');
 for (const b of document.querySelectorAll('[data-open]'))
   b.onclick = () => {
+    if (b.dataset.open === '#map') return openMap();
     if (b.dataset.open === '#sights') showStamps();
     $(b.dataset.open).showModal();
   };
@@ -1003,6 +1048,7 @@ translate(); // what the panel, the end screen and the credits have added
 addEventListener('keydown', (e) => {
   if ($('dialog[open]')) {
     if (e.code === 'Escape' && e.repeat) e.preventDefault(); // one press, one step
+    if (e.code === 'KeyK' && !e.repeat && $('#map').open) closeMap();
     if (e.code === 'KeyP' && !e.repeat && document.querySelectorAll('dialog[open]').length === 1 && $('#pause').open)
       resume();
     return;
@@ -1107,6 +1153,7 @@ const actions = {
     settings.set('muted', !silent);
     hud.toast(t(silent ? 'Sound on' : 'Muted'));
   },
+  KeyK: openMap,
   KeyP: () => pause(),
   KeyF: () => openPhoto(),
   Escape: () => (panel.el.hidden ? pause() : panel.toggle()),
@@ -1117,6 +1164,7 @@ for (const k of ['volume', 'blur', 'size', 'controls']) APPLY[k](settings.get(k)
 bindSettings($('#settings'), settings);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    driven.save();
     touch.release();
     sound.ctx?.suspend();
   } else if (playing && !paused && !photo.on) sound.ctx?.resume();
@@ -1377,8 +1425,9 @@ function frame(now) {
     if (playing && !ended) {
       const s = sights.update(dt, car);
       if (s) showCard(s);
-      progress.update(dt, { near: bayOnMap(car.x, car.z), stamp: !!s, all: sights.all }).forEach(once);
+      progress.update(dt, { near: signOnMap(), stamp: !!s, all: sights.all }).forEach(once);
     }
+    if (playing && (tick & 3) === 0) driven.update(car);
     if (playing && arrival.update(dt, car)) finish();
   }
   parking.update(now / 1000, Math.hypot(car.x - BAY.x, car.z - BAY.z), uniforms.uNight.value, ended);
@@ -1477,7 +1526,7 @@ function frame(now) {
   nightClouds.position.copy(sky.position);
   if (!W.solid) clouds.update(dt);
   if (playing) {
-    hud.update(dt, car, traffic);
+    hud.update(dt, car, traffic, signOnMap());
     hud.goal(arrival, beat, sights.found.size, SIGHTS.length);
     panel.update();
   }
@@ -1733,6 +1782,9 @@ if (import.meta.env.DEV || new URLSearchParams(location.search).has('perf'))
     photo,
     sound,
     settings,
+    driven,
+    cityMap,
+    hud,
     showCard,
     campus,
     SPOTS: { UNI_SPAWN, MARKET_SPAWN, DOM_SPAWN, STATION_SPAWN, KORN_SPAWN, BRIDGE_SPAWN, WEST_SPAWN },

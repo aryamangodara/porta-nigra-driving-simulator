@@ -66,6 +66,18 @@ export default {
   'Main menu': 'Hauptmenü',
   Close: 'Schließen',
 
+  // the big map
+  Map: 'Karte',
+  'city map': 'Stadtplan',
+  'To the car': 'Zum Auto',
+  'You have driven {n} % of the streets': 'Du bist {n} % der Straßen gefahren',
+  'Marker set': 'Markierung gesetzt',
+  'Marker removed': 'Markierung entfernt',
+  North: 'Norden',
+  Police: 'Polizei',
+  'Zoom in': 'Vergrößern',
+  'Zoom out': 'Verkleinern',
+
   // settings
   Settings: 'Einstellungen',
   Volume: 'Lautstärke',

@@ -40,6 +40,7 @@ Open the address it prints. `npm run build` writes a static site to `dist/`. Eve
 | N | Weather: clear, overcast, rain, thunderstorm, valley fog, light snow |
 | L / H | Headlights / horn |
 | R | Back to the nearest road |
+| K | City map: sights, streets already driven, a marker of your own; a click on the small map opens it too |
 | J | Next sight: Porta Nigra, Hauptmarkt, cathedral, Hauptbahnhof, Kornmarkt, Römerbrücke, Westbahnhof, university |
 | F | Photo mode: drag to turn, scroll to zoom, W A S D to move, Q / E for the height, F again to save the picture |
 | B | Motion blur on / off |
@@ -101,6 +102,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 | `campus.js`, `campus-walls.js`, `campus-plan.js`, `mensa.js` | University: buildings and Forum; storeys and windows; car parks and trees; Mensa and Audimax |
 | `monument.js`, `lookout.js` | On the Römerbrücke: pillars, crucifix and Saint Nicholas; the balcony with the bronze block and the plaque |
 | `arrival.js`, `parking.js`, `finale.js`, `brand.js` | End of the drive: parked or not, the parking space, congratulations, credits and sharing; the Godara emblem |
+| `city-map.js`, `map-picture.js`, `driven.js` | The big map; the town from above, for both maps; which streets have been driven |
 | `sights.js`, `photo.js` | The seven sights with their stamps and facts; photo mode |
 | `river.js`, `landscape.js` | The Mosel with its reflections and the boat; hills, woods and far houses |
 | `places.js`, `area.js` | Fixed points and bridges shared with the map tools; the outline of the drivable area |

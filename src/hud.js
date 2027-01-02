@@ -1,6 +1,6 @@
 import { inside } from './util.js';
-import { THETA, toWorld } from './porta.js';
-import { BAY, bayOnMap, clock } from './arrival.js';
+import { BAY, clock } from './arrival.js';
+import { drawCar, drawParking, drawPin, mapShapes, paintTown } from './map-picture.js';
 import { t } from './lang.js';
 import { LOW } from './quality.js';
 import { FOUNTAIN_G, DECKS, deckFrame } from './places.js';
@@ -17,50 +17,18 @@ export class Hud {
     const x = c.getContext('2d');
     x.scale(this.K, this.K);
     x.translate(-x0, -z0);
-    const poly = (rings, col) => {
-      x.fillStyle = col;
-      x.beginPath();
-      for (const r of rings) {
-        for (let i = 0; i < r.length; i += 2) x[i ? 'lineTo' : 'moveTo'](r[i], r[i + 1]);
-        x.closePath();
-      }
-      x.fill('evenodd');
-    };
-    x.fillStyle = '#2b2f31';
-    x.fillRect(x0, z0, x1 - x0, z1 - z0);
-    map.water.forEach((p) => poly(p, '#2f6f96'));
-    for (const p of [...map.ground.grass, ...map.ground.meadow]) poly(p, '#3f5a3c');
-    map.ground.ped.forEach((p) => poly(p, '#5d5347'));
-    map.ground.ballast.forEach((p) => poly(p, '#4b3d35'));
-    map.buildings.forEach((b) => poly([b.p.flat()], '#434a4e'));
-    map.ground.road.forEach((p) => poly(p, '#b9c0c3'));
-    poly(
-      [
-        [
-          [-19, -11],
-          [17, -10.5],
-          [21, 1],
-          [17, 10],
-          [-19, 10],
-        ].flatMap((p) => toWorld(...p)),
-      ],
-      '#e8a93a',
-    );
-    poly([map.station.flat()], '#e8a93a');
-    map.buildings.forEach((b) => b.own && poly([b.p.flat()], '#e8a93a'));
-    x.fillStyle = '#7cc7e8';
-    x.beginPath();
-    x.arc(-195.6, 344, 3.4, 0, 7);
-    x.arc(...FOUNTAIN_G, 4, 0, 7);
-    x.fill();
+    this.shapes = mapShapes(map);
+    paintTown(x, this.shapes, map.extent);
     this.named = map.roads.filter((r) => r.n);
     this.mm = $('#mini');
     this.mx = this.mm.getContext('2d');
     this.g = $('#gauge').getContext('2d');
     this.t = 0;
     this.shown = '';
+    this.marker = null; // [x, z] chosen on the big map
   }
-  update(dt, car, traffic) {
+  /** sign: the parking sign may be seen on the map */
+  update(dt, car, traffic, sign) {
     const kmh = Math.abs(car.speed) * 3.6;
     $('#speed').textContent = Math.round(kmh);
     $('#gear').textContent = car.reverse ? 'R' : kmh < 0.5 && car.thr < 0.02 ? 'N' : 'D' + car.gear;
@@ -108,10 +76,14 @@ export class Hud {
       m.arc(c.x, c.z, 2.4, 0, 7);
       m.fill();
     }
-    // the parking space at the end of the drive: hidden until the player reaches the Römerbrücke (or Trier-West)
-    if (bayOnMap(car.x, car.z)) {
+    // the parking space at the end of the drive, once it may be seen, and the place the player has marked
+    for (const [at, draw] of [
+      [sign && [BAY.x, BAY.z], () => drawParking(m)],
+      [this.marker, () => (m.translate(0, 14), drawPin(m, 26))],
+    ]) {
+      if (!at) continue;
       const a = -car.psi - Math.PI / 2,
-        [dx, dz] = [(BAY.x - car.x) * z, (BAY.z - car.z) * z],
+        [dx, dz] = [(at[0] - car.x) * z, (at[1] - car.z) * z],
         q = 26,
         px = S / 2 + dx * Math.cos(a) - dz * Math.sin(a),
         pz = S * 0.62 + dx * Math.sin(a) + dz * Math.cos(a),
@@ -121,31 +93,10 @@ export class Hud {
           (pz < S * 0.62 ? S * 0.62 - q : S * 0.38 - q) / Math.max(1e-6, Math.abs(pz - S * 0.62)),
         );
       m.setTransform(1, 0, 0, 1, S / 2 + (px - S / 2) * k, S * 0.62 + (pz - S * 0.62) * k);
-      m.fillStyle = '#0b5cc2';
-      m.strokeStyle = '#fff';
-      m.lineWidth = 3;
-      m.beginPath();
-      m.roundRect(-17, -17, 34, 34, 7);
-      m.fill();
-      m.stroke();
-      m.fillStyle = '#fff';
-      m.font = '700 26px system-ui';
-      m.textAlign = 'center';
-      m.textBaseline = 'middle';
-      m.fillText('P', 0, 2);
+      draw();
     }
     m.setTransform(1, 0, 0, 1, S / 2, S * 0.62);
-    m.fillStyle = '#e33b2e';
-    m.strokeStyle = '#fff';
-    m.lineWidth = 3;
-    m.beginPath();
-    m.moveTo(0, -14);
-    m.lineTo(10, 11);
-    m.lineTo(0, 5);
-    m.lineTo(-10, 11);
-    m.closePath();
-    m.fill();
-    m.stroke();
+    drawCar(m);
     if ((this.t -= dt) < 0) {
       this.t = 0.4;
       let best = 18,
