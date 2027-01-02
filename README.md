@@ -62,6 +62,8 @@ An unfinished drive stays in the browser for a week: the start screen offers to 
 
 `?from=whatsapp` (any short word) tells the visit counter where a link was shared. `?beat=3:42&start=uni` opens the game with a time to beat; `start` is `porta`, `uni` or `station` (`dom` works in older links). The share buttons at the finish make such links themselves.
 
+**Install and play offline:** from the second visit on the game opens without a connection, and browsers offer to install it. New versions wait for a press on "Update" on the start screen.
+
 **Languages:** English and German. French is written (`src/lang/fr.js`) but not offered yet: first somebody who speaks it at home has to play the game once from start to finish. With `npm run dev` it is in the language menu, or open `?lang=fr`. To release it, move its line in `src/lang.js` from `DRAFTS` to `LANGS`.
 
 **Your car:** eight colours and a number plate of your own (`TR`, one or two letters, up to four digits), in the menu and in the pause window. Both stay in the browser. Combinations with a Nazi meaning are refused.
@@ -138,6 +140,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 | `gamepad.js`, `pad-menu.js` | What a gamepad says; moving through windows with it |
 | `hints.js`, `routes.js` | Help after a long search; distances along the streets |
 | `drift.js` | Points for sliding |
+| `offline/` | Keeps the game in the browser, so that it opens without a connection; the button for a new version |
 | `plate.js`, `garage.js` | Colours and number plate of the player's car, and the window to choose them |
 | `ghost.js` | The best drive from each start, written down and driven again by a see-through car |
 | `taxi.js` | Taxi shifts: guests, fares, tips and the states of a ride |

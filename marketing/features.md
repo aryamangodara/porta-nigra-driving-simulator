@@ -1,6 +1,6 @@
 # Features
 
-As of version 1.27.0.
+As of version 1.28.0.
 
 ## The city
 
@@ -63,6 +63,7 @@ As of version 1.27.0.
 - Best on a PC, also works on phones
 - Runs in the browser with no install and no account
 - About 1.3 MB on the first load
+- Can be installed, and opens without a connection from the second visit on
 - German and English
 - Keyboard, gamepad and touch
 - On phones the car drives itself and you steer

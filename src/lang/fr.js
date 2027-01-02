@@ -23,6 +23,9 @@ export default {
   'Tap an arrow and the car sets off. Steer with the arrows, hold Brake to stop, keep holding to reverse. Menu has manual controls. Landscape works best.':
     'Touche une flèche et la voiture démarre. Dirige avec les flèches, maintiens Frein pour t’arrêter, continue d’appuyer pour reculer. Les commandes manuelles sont dans le menu. Le format paysage est le plus pratique.',
   'Trier right now: {weather}, {temp} °C': 'Trèves en ce moment : {weather}, {temp} °C',
+  'New version ready': 'Nouvelle version disponible',
+  Update: 'Mettre à jour',
+  'No connection: the weather in Trier is not available': 'Pas de connexion : la météo de Trèves n’est pas disponible',
   Privacy: 'Confidentialité',
   'Map data ©': 'Données cartographiques ©',
   'OpenStreetMap contributors': 'contributeurs d’OpenStreetMap',
@@ -462,8 +465,8 @@ export default {
     ' : le chargement et l’ouverture du jeu, le début d’un trajet, quelques étapes en chemin (minutes de conduite, curiosités trouvées, une route fermée, le panneau de parking, un saut, une aide pour le chemin, un autre trajet, un trajet repris, un partage) et l’arrivée. À chaque fois, il note le type de navigateur et d’appareil, la largeur de l’écran, le pays ou la région, et le site ou le lien qui t’a fait venir ici. GoatCounter utilise ton adresse IP pendant huit heures au plus pour ne pas te compter deux fois, et ne l’enregistre pas.',
   'The game is hosted by': 'Le jeu est hébergé par',
   'and gets the weather in Trier from': 'et reçoit la météo de Trèves de',
-  '. Both receive your IP address, as any website does. Your own settings stay in your browser.':
-    '. Les deux reçoivent ton adresse IP, comme tout site web. Tes réglages restent dans ton navigateur.',
+  '. Both receive your IP address, as any website does. Your own settings stay in your browser, and so do the files of the game, so that it opens without a connection next time.':
+    '. Les deux reçoivent ton adresse IP, comme tout site web. Tes réglages restent dans ton navigateur, tout comme les fichiers du jeu, pour qu’il s’ouvre la prochaine fois même sans connexion.',
   'Questions:': 'Questions :',
   'Aryaman Godara on GitHub': 'Aryaman Godara sur GitHub',
 };

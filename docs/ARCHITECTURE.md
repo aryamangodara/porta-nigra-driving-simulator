@@ -159,6 +159,32 @@ To use other clips, change `CLIPS` in `tools/build-people.mjs`.
 
 Always rebuild the terrain after the map, because the terrain is levelled under the landmarks. To enlarge the drivable area, change `PLAY` in `tools/build-map.mjs` and the box in the query, and fetch any extra tiles. The police roadblocks follow `PLAY` by themselves.
 
+## Offline and updates
+
+`src/offline/` and the plugin in `vite.config.js`. The build writes `dist/sw.js`, a service worker with the list of all files of the release and a hash of each. `register.js` starts it after loading, only in the built game and never with `?perf`.
+
+- All files of a release go into one cache, or none: `worker.js` compares every file with its hash. Unchanged files are taken from the cache of the release before.
+- The page itself comes from the network if that answers within 2 seconds, otherwise from the cache. The script asks for its data with a hash (`map.json?v=…`), so a new script never gets an old map.
+- A new version waits. If the page on screen already is the new version, the change is silent. Otherwise "New version ready" appears on the start screen, and only its button changes over. Chrome looks for updates only when the game draws less, so this can take a minute or until the next visit.
+- Other hosts, other folders and everything but `GET` are left alone. Caches are named `porta-nigra-drive …`, because other projects share the host.
+
+To try it: `npm run build`, `npm run preview`, open the page twice, then stop the server and load again.
+
+**Emergency exit.** If a broken worker ever reaches players, put this into the site as `sw.js` instead of the built one (replace the source in the plugin) and take out the call of `keepForLater` in `main.js`. Browsers ask for `sw.js` at every visit, past all caches. Leave the file there for some months.
+
+```js
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) =>
+  e.waitUntil(
+    (async () => {
+      for (const name of await caches.keys()) if (name.startsWith('porta-nigra-drive ')) await caches.delete(name);
+      await self.registration.unregister();
+      for (const page of await self.clients.matchAll({ type: 'window' })) page.navigate(page.url);
+    })(),
+  ),
+);
+```
+
 ## Languages
 
 The English text in the code is the key. Fixed texts in `index.html` and in the end screen are found and translated by `translate()`; texts made while the game runs go through `t('…', { name: value })`, and through `say(element, () => t('…'))` when they stay on the screen while the language can change. Names of places stay as they are.

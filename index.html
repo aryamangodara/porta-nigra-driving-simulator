@@ -9,6 +9,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="author" content="Aryaman Godara" />
     <link rel="preload" as="image" href="/loading.webp" fetchpriority="high" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/180.png" />
     <title>Porta Nigra Drive</title>
     <meta
       name="description"
@@ -229,6 +231,19 @@
       #start ~ button:focus-visible {
         outline: 3px solid #fff;
         outline-offset: 3px;
+      }
+      #fresh {
+        color: #f0b44c;
+      }
+      #menu #fresh button {
+        margin-left: 10px;
+        padding: 8px 16px;
+        font: 600 15px system-ui;
+        color: #1a1611;
+        background: #f0b44c;
+        border: 0;
+        border-radius: 6px;
+        cursor: pointer;
       }
       #loading {
         color: #f0b44c;
@@ -1646,6 +1661,7 @@
         bridge. You fit through the gateways. One road leads up the hill to the university.
       </p>
       <p id="beat" hidden></p>
+      <p id="fresh" role="status" hidden><span>New version ready</span> <button>Update</button></p>
       <div id="loading">
         <span id="status" role="status">Loading…</span>
         <div id="bar"><i></i></div>
@@ -1868,7 +1884,8 @@
         >
         and gets the weather in Trier from
         <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener">Open-Meteo</a>. Both receive your IP
-        address, as any website does. Your own settings stay in your browser.
+        address, as any website does. Your own settings stay in your browser, and so do the files of the game, so that
+        it opens without a connection next time.
       </p>
       <p>Questions: <a href="https://github.com/aryamangodara">Aryaman Godara on GitHub</a></p>
       <form method="dialog"><button>Close</button></form>

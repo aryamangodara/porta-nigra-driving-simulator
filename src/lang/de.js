@@ -23,6 +23,9 @@ export default {
   'Tap an arrow and the car sets off. Steer with the arrows, hold Brake to stop, keep holding to reverse. Menu has manual controls. Landscape works best.':
     'Tippe auf einen Pfeil und das Auto fährt los. Lenke mit den Pfeilen, halte Bremse zum Anhalten, halte weiter für rückwärts. Im Menü gibt es die manuelle Steuerung. Am besten im Querformat.',
   'Trier right now: {weather}, {temp} °C': 'Trier gerade: {weather}, {temp} °C',
+  'New version ready': 'Neue Version verfügbar',
+  Update: 'Aktualisieren',
+  'No connection: the weather in Trier is not available': 'Keine Verbindung: Das Wetter in Trier fehlt gerade',
   Privacy: 'Datenschutz',
   'Map data ©': 'Kartendaten ©',
   'OpenStreetMap contributors': 'OpenStreetMap-Mitwirkende',
@@ -461,8 +464,8 @@ export default {
     ' einige Momente: das Laden und Öffnen des Spiels, den Beginn einer Fahrt, ein paar Schritte unterwegs (gefahrene Minuten, gefundene Sehenswürdigkeiten, eine gesperrte Straße, das Parkschild, einen Sprung, Hilfe beim Weg, eine weitere Fahrt, eine fortgesetzte Fahrt, das Teilen) und das Ziel. Dazu hält es jeweils die Art von Browser und Gerät fest, die Bildschirmbreite, das Land oder die Region und die Website oder den Link, über den du gekommen bist. GoatCounter nutzt deine IP-Adresse bis zu acht Stunden lang, um dich nicht doppelt zu zählen, und speichert sie nicht.',
   'The game is hosted by': 'Das Spiel liegt bei',
   'and gets the weather in Trier from': 'und holt das Wetter in Trier von',
-  '. Both receive your IP address, as any website does. Your own settings stay in your browser.':
-    '. Beide erhalten deine IP-Adresse, wie jede Website. Deine Einstellungen bleiben in deinem Browser.',
+  '. Both receive your IP address, as any website does. Your own settings stay in your browser, and so do the files of the game, so that it opens without a connection next time.':
+    '. Beide erhalten deine IP-Adresse, wie jede Website. Deine Einstellungen bleiben in deinem Browser, ebenso die Dateien des Spiels, damit es beim nächsten Mal auch ohne Verbindung startet.',
   'Questions:': 'Fragen:',
   'Aryaman Godara on GitHub': 'Aryaman Godara auf GitHub',
 };

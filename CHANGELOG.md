@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.28.0 (2027-01-02)
+
+### Added
+
+- The game can be installed, and from the second visit on it opens without a connection
+
 ## 1.27.1 (2027-01-02)
 
 ### Changed

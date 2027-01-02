@@ -47,6 +47,7 @@ import { SavedDrive } from './resume.js';
 import { buildParking, buildStop } from './parking.js';
 import { bindGarage } from './garage.js';
 import { paintOf } from './plate.js';
+import { keepForLater } from './offline/register.js';
 import { buildLandscape, cardGeometry, cardMaterial, treePicture } from './landscape.js';
 import { River } from './river.js';
 import { buildBridges } from './bridge.js';
@@ -169,12 +170,11 @@ addEventListener('resize', () => resize());
 resize();
 
 await status('Reading the street map…');
-const map = await (await fetch(`${import.meta.env.BASE_URL}data/map.json`)).json();
+/** Address of a data file; its hash keeps the map of one release away from the script of another, see src/offline. */
+const data = (name) => `${import.meta.env.BASE_URL}data/${name}?v=${__DATA__[`data/${name}`]}`;
+const map = await (await fetch(data('map.json'))).json();
 const sign = mapSign(map);
-await Promise.all([
-  loadTerrain(`${import.meta.env.BASE_URL}data/terrain.bin`),
-  loadPeople(`${import.meta.env.BASE_URL}data/people.bin`),
-]);
+await Promise.all([loadTerrain(data('terrain.bin')), loadPeople(data('people.bin'))]);
 await status('Cutting sandstone…');
 const T = makeTextures();
 uniforms.uNoise.value = T.noise;
@@ -755,7 +755,10 @@ const chosenWeather = () => {
 chosenSky();
 chosenWeather();
 trierNow().then((n) => {
-  if (!n) return;
+  if (!n) {
+    if (!navigator.onLine) say($('#now'), () => t('No connection: the weather in Trier is not available'));
+    return;
+  }
   overTrier = n.key;
   if (!picked) setWeather(n.key, true);
   say($('#now'), () => {
@@ -1256,6 +1259,7 @@ const toMenu = () => {
   $('#card').classList.remove('on');
   setMode(null);
   playing = false;
+  lookForNew();
   resume();
   ended = 0;
   if (finale.on) finale.close();
@@ -2334,6 +2338,16 @@ offerDrive();
 offerDay();
 const firstButton = () => $(!$('#go-on').hidden ? '#go-on' : linkedDay ? '#start-day' : '#start');
 firstButton().focus();
+// the game is kept for the next visit; a new version waits until somebody presses the button on the start screen
+let lookForNew = () => {};
+if (import.meta.env.PROD && !PERF)
+  keepForLater((update) => {
+    $('#fresh').hidden = false;
+    $('#fresh button').onclick = (e) => {
+      e.target.disabled = true;
+      update();
+    };
+  }).then((look) => (lookForNew = look));
 // 60 pictures a second are plenty: a 120 Hz screen would only make the computer hot
 let due = 0;
 const loop = (now) => {
