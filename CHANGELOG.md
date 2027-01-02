@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.13.3 (2027-01-02)
+
+### Fixed
+
+- The goal, the time, the sights counter and the street name could not be read in front of a bright sky. They now stand on dark plates
+- On phones, messages and the sight card no longer cover the map, the dial or the buttons, and the text of the start screen is readable sideways
+
 ## 1.13.2 (2027-01-02)
 
 ### Changed

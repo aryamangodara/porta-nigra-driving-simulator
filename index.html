@@ -350,6 +350,10 @@
         margin-top: 10px;
       }
       @media (max-height: 460px) {
+        /* the text fills the whole height here */
+        #menu {
+          background: linear-gradient(to top, rgba(14, 12, 9, 0.9), rgba(14, 12, 9, 0.74) 75%, rgba(14, 12, 9, 0.5));
+        }
         #menu h1 {
           font-size: 38px;
           margin: auto 0 8px; /* at the bottom, but never cut off at the top */
@@ -444,18 +448,28 @@
         display: block;
         border: 2px solid rgba(255, 255, 255, 0.3);
       }
+      /* dark plates: 0.78 keeps the amber time readable even in front of pure white */
+      #street,
+      #goal {
+        background: rgba(18, 17, 15, 0.78);
+        border-radius: 10px;
+      }
       #street {
+        width: fit-content;
         margin-bottom: 9px;
+        padding: 5px 10px;
         font-size: 17px;
         font-weight: 600;
-        text-shadow: 0 1px 5px #000;
+      }
+      #street:empty {
+        display: none;
       }
       #goal {
         position: fixed;
-        top: 20px;
+        top: 12px;
         left: 28px;
+        padding: 8px 12px;
         font-size: 14px;
-        text-shadow: 0 1px 5px #000;
       }
       #goal b {
         margin-left: 10px;
@@ -490,7 +504,7 @@
       /* below the messages, where there is no room beside them */
       @media (max-width: 1150px) {
         #card {
-          top: calc(9% + 52px);
+          top: calc(max(9%, 76px) + 52px);
         }
       }
       #card.on {
@@ -618,7 +632,7 @@
       }
       #toast {
         position: fixed;
-        top: 9%;
+        top: max(9%, 76px);
         left: 50%;
         transform: translateX(-50%);
         background: rgba(12, 12, 12, 0.7);
@@ -731,7 +745,8 @@
         #dash {
           right: 14px;
         }
-        #nav {
+        #nav,
+        #goal {
           left: 14px;
         }
       }
@@ -960,15 +975,18 @@
       }
       .touch #street {
         position: absolute;
-        top: 110px;
+        top: 109px;
         white-space: nowrap;
+        padding: 2px 9px;
+        border-radius: 8px;
         font-size: 14px;
         margin: 0;
       }
       .touch #goal {
-        top: calc(var(--t) + 132px);
+        top: calc(var(--t) + 136px);
         left: var(--l);
         max-width: 172px;
+        padding: 6px 9px;
         font-size: 12px;
         line-height: 1.35;
       }
@@ -979,13 +997,17 @@
       /* between the arrows and the brake when sideways, above them when upright */
       .touch #card {
         top: auto;
-        right: auto;
-        left: 50%;
-        margin-left: calc(min(330px, 100vw - 400px) / -2);
-        width: min(330px, calc(100vw - 400px));
+        left: calc(var(--l) + 232px);
+        right: calc(var(--r) + 192px);
+        margin: 0 auto;
+        width: auto;
+        max-width: 330px;
         bottom: var(--b);
         gap: 10px;
         padding: 10px 12px;
+      }
+      .touch.easy #card {
+        right: calc(var(--r) + 136px);
       }
       .touch #card .stamp {
         width: 48px;
@@ -1012,22 +1034,23 @@
         font-size: 13px;
       }
       .touch #toast {
-        top: calc(var(--t) + 58px);
-        white-space: nowrap;
+        top: calc(var(--t) + 54px);
+        box-sizing: border-box;
+        width: max-content;
+        max-width: calc(100vw - var(--l) - var(--r) - 228px); /* between the map and the dial */
+        padding: 7px 16px;
+        text-align: center;
       }
       /* upright, there is no room between the map and the dial */
       @media (orientation: portrait) {
         .touch #toast {
-          top: calc(var(--t) + 222px);
-          width: max-content;
+          top: calc(var(--t) + 224px);
           max-width: calc(100vw - 32px);
-          text-align: center;
-          white-space: normal;
         }
         .touch #card {
-          left: 16px;
-          margin: 0;
-          width: calc(100vw - 32px);
+          left: 16px !important;
+          right: 16px !important;
+          max-width: none;
           bottom: calc(var(--b) + 206px);
         }
       }
