@@ -1,5 +1,5 @@
 // The town as seen from above: for the small map in the corner and the big one in its window.
-import { FOUNTAIN_G, toWorld } from './places.js';
+import { FOUNTAIN_G, toWorld, ZOLLKRAN } from './places.js';
 
 const box = (rings) => {
   const b = [1e9, 1e9, -1e9, -1e9];
@@ -31,7 +31,7 @@ export function mapShapes(map) {
   ];
   add([gate.flatMap((p) => toWorld(...p))], '#e8a93a');
   add([map.station.flat()], '#e8a93a');
-  map.buildings.forEach((b) => b.own && add([b.p.flat()], '#e8a93a'));
+  map.buildings.forEach((b) => (b.own || b.n === 'Karl-Marx-Haus') && add([b.p.flat()], '#e8a93a'));
   return all;
 }
 /** Paints the shapes that reach into the view [x0, z0, x1, z1]; the canvas is already set to world metres. */
@@ -52,6 +52,10 @@ export function paintTown(x, shapes, [x0, z0, x1, z1]) {
   x.beginPath();
   x.arc(-195.6, 344, 3.4, 0, 7);
   x.arc(...FOUNTAIN_G, 4, 0, 7);
+  x.fill();
+  x.fillStyle = '#e8a93a';
+  x.beginPath();
+  x.arc(...ZOLLKRAN, 4.5, 0, 7);
   x.fill();
 }
 /** A pin that marks the place the player has chosen: round and turquoise, never to be taken for the blue P. */

@@ -48,7 +48,7 @@ Open the address it prints. `npm run build` writes a static site to `dist/`. Eve
 | M | Mute |
 | Mouse drag | Look around |
 
-Driving to one of the seven sights earns its stamp and a short fact. After a start or a jump with J, a stamp needs 40 m of driving. The stamps are behind "Seven sights" on the start and pause screens and stay in the browser.
+Driving to one of the sights earns its stamp and a short fact. After a start or a jump with J, a stamp needs 40 m of driving. The stamps are behind "Sights" on the start and pause screens and stay in the browser.
 
 On phones and tablets the car drives itself forward in easy mode: tap an arrow to set off, steer with the two arrows, hold Brake to stop and keep holding to reverse. It slows for bends, walls and traffic. Menu > Controls switches to manual steering and pedals.
 
@@ -124,7 +124,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 | `gamepad.js`, `pad-menu.js` | What a gamepad says; moving through windows with it |
 | `hints.js`, `routes.js` | Help after a long search; distances along the streets |
 | `resume.js` | The unfinished drive, kept in the browser |
-| `sights.js`, `photo.js` | The seven sights with their stamps and facts; photo mode |
+| `sights.js`, `photo.js` | The sights with their stamps and facts; photo mode |
 | `river.js`, `landscape.js` | The Mosel with its reflections and the boat; hills, woods and far houses |
 | `places.js`, `area.js` | Fixed points and bridges shared with the map tools; the outline of the drivable area |
 | `signs.js` | Which wall carries which shop sign |

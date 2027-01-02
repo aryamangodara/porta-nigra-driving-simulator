@@ -15,6 +15,8 @@ import { buildCampus } from './campus.js';
 import { planCampus, UNI_SPAWN } from './campus-plan.js';
 import {
   BRIDGE_SPAWN,
+  CRANE_SPAWN,
+  MARX_SPAWN,
   DECKS,
   balconyEdge,
   deckFrame,
@@ -926,7 +928,7 @@ const restart = () => {
   keys.clear();
   start(...begun);
 };
-// ---- the seven sights: a stamp and a fact for each
+// ---- the sights: a stamp and a fact for each
 const sights = new Sights(),
   progress = new Progress();
 let cardGone = 0;
@@ -937,7 +939,7 @@ const showCard = (s) => {
   el.querySelector('b').textContent = s.name;
   el.querySelector('p').textContent = t(s.fact);
   el.querySelector('small').textContent = sights.all
-    ? t('All seven sights found!')
+    ? t('All sights found!')
     : t('Sight {n} of {all}', { n: sights.found.size, all: SIGHTS.length });
   el.classList.add('on');
   clearTimeout(cardGone);
@@ -1231,6 +1233,8 @@ const actions = {
         ['Trierer Dom', DOM_SPAWN],
         ['Hauptbahnhof', STATION_SPAWN],
         ['Georgsbrunnen', KORN_SPAWN],
+        ['Karl-Marx-Haus', MARX_SPAWN],
+        ['Zollkran', CRANE_SPAWN],
         ['Römerbrücke', BRIDGE_SPAWN],
         ['Westbahnhof', WEST_SPAWN],
         ['Universität Trier', UNI_SPAWN],
@@ -2007,7 +2011,17 @@ if (import.meta.env.DEV || new URLSearchParams(location.search).has('perf'))
     hud,
     showCard,
     campus,
-    SPOTS: { UNI_SPAWN, MARKET_SPAWN, DOM_SPAWN, STATION_SPAWN, KORN_SPAWN, BRIDGE_SPAWN, WEST_SPAWN },
+    SPOTS: {
+      UNI_SPAWN,
+      MARKET_SPAWN,
+      DOM_SPAWN,
+      STATION_SPAWN,
+      KORN_SPAWN,
+      BRIDGE_SPAWN,
+      WEST_SPAWN,
+      MARX_SPAWN,
+      CRANE_SPAWN,
+    },
     touch,
     input,
     Q,

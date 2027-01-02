@@ -60,10 +60,13 @@ export const toWorld = (u, v) => [u * cs - v * sn, u * sn + v * cs];
 
 export const FOUNTAIN_G = [-395.6, 501.2], // Georgsbrunnen on the Kornmarkt
   UNI_AT = [1675, 1245], // the Forum of the university
+  MARX = [-598, 639],
   ZOLLKRAN = [-1139.6, 640.3],
   KRAHNEN = [-1074.4, 375.2];
 
 /** Ways to begin a drive: x, z, heading. */
 export const KORN_SPAWN = [-417.5, 497.2, 0.2],
   BRIDGE_SPAWN = [-1108, 868.5, 2.98],
-  WEST_SPAWN = [-1428.5, 861, -2.34];
+  WEST_SPAWN = [-1428.5, 861, -2.34],
+  MARX_SPAWN = [-563, 622.5, 2.36],
+  CRANE_SPAWN = [-1115, 607, 1.82];

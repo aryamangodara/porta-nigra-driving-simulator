@@ -3,7 +3,7 @@ import { BAY, clock } from './arrival.js';
 import { drawCar, drawParking, drawPin, mapShapes, paintTown } from './map-picture.js';
 import { t } from './lang.js';
 import { LOW } from './quality.js';
-import { FOUNTAIN_G, DECKS, deckFrame } from './places.js';
+import { FOUNTAIN_G, MARX, ZOLLKRAN, DECKS, deckFrame } from './places.js';
 const $ = (s) => document.querySelector(s),
   bridge = deckFrame(DECKS.roman);
 export class Hud {
@@ -121,6 +121,8 @@ export class Hud {
       else if (Math.hypot(car.x - FOUNTAIN_G[0], car.z - FOUNTAIN_G[1]) < 42) n = 'Kornmarkt';
       else if (Math.hypot(car.x + 1438, car.z - 852) < 26) n = 'Westbahnhof';
       else if (Math.hypot(car.x - 1675, car.z - 1245) < 30) n = 'Forum Universität';
+      else if (Math.hypot(car.x - MARX[0], car.z - MARX[1]) < 20) n = 'Karl-Marx-Haus';
+      else if (Math.hypot(car.x - ZOLLKRAN[0], car.z - ZOLLKRAN[1]) < 22) n = 'Zollkran';
       else {
         const [s, t] = bridge.from(car.x, car.z);
         if (s > 0 && s < bridge.len && Math.abs(t) < 9) n = 'Römerbrücke';

@@ -7,7 +7,7 @@ Porta Nigra Drive is a free driving game set in the real centre of Trier, German
 - Runs in the browser with no install and no account, best on a PC, also on phones
 - Streets, 2,192 buildings and shop names from OpenStreetMap, ground heights from the state's laser scan
 - Weather and daylight as they are in Trier at that moment
-- Seven sights from the Hauptbahnhof to the Westbahnhof
+- Ten sights, from the Westbahnhof to the university
 - German and English, free, no ads
 - Made by Aryaman Godara, M.Sc. Data Science student at the University of Trier
 

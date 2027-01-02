@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.20.0 (2027-01-02)
+
+### Added
+
+- Three more sights to collect: Karl-Marx-Haus, Zollkran and the University of Trier. Stamps already earned stay, and J stops at the new places too
+
 ## 1.19.0 (2027-01-02)
 
 ### Added

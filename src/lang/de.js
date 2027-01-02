@@ -131,11 +131,17 @@ export default {
   'Drag to turn, scroll to zoom, W A S D to move, Q and E for the height':
     'Ziehen zum Drehen, Mausrad zum Zoomen, W A S D zum Bewegen, Q und E für die Höhe',
 
-  // the seven sights
-  'Seven sights': 'Sieben Sehenswürdigkeiten',
+  // the sights
+  Sights: 'Sehenswürdigkeiten',
   'Sights {n}/{all}': 'Sehenswürdigkeiten {n}/{all}',
   'Sight {n} of {all}': 'Sehenswürdigkeit {n} von {all}',
-  'All seven sights found!': 'Alle sieben Sehenswürdigkeiten gefunden!',
+  'All sights found!': 'Alle Sehenswürdigkeiten gefunden!',
+  'Karl Marx was born in this house on 5 May 1818. Built in 1727, it is a museum today.':
+    'In diesem Haus wurde am 5. Mai 1818 Karl Marx geboren. Es stammt von 1727 und ist heute ein Museum.',
+  'This crane of 1774 loaded ships on the Mosel. It was built to help the older crane downstream, which dates from 1413.':
+    'Dieser Kran von 1774 belud Schiffe auf der Mosel. Er half dem älteren Kran flussabwärts, der von 1413 stammt.',
+  "Trier had a university from 1473 to 1798. Today's began in 1970, after a break of 172 years.":
+    'Trier hatte von 1473 bis 1798 eine Universität. Die heutige begann 1970, nach 172 Jahren Pause.',
   '{n} of {all} found. Drive to a sight to get its stamp.':
     '{n} von {all} gefunden. Fahre zu einer Sehenswürdigkeit und du bekommst ihren Stempel.',
   'Not visited yet': 'Noch nicht besucht',

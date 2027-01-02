@@ -7,7 +7,7 @@ Porta Nigra Drive ist ein kostenloses Fahrspiel, das in der echten Trierer Innen
 - Läuft im Browser ohne Installation und Anmeldung, am besten am PC, aber auch am Handy
 - Straßen, 2.192 Gebäude und Geschäftsnamen aus OpenStreetMap, Geländehöhen aus dem Laserscan des Landes
 - Wetter und Tageslicht wie gerade in Trier
-- Sieben Sehenswürdigkeiten vom Hauptbahnhof bis zum Westbahnhof
+- Zehn Sehenswürdigkeiten, vom Westbahnhof bis zur Universität
 - Deutsch und Englisch, kostenlos, keine Werbung
 - Entwickelt von Aryaman Godara, Masterstudent (Data Science) an der Universität Trier
 

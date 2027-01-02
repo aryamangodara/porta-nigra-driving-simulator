@@ -8,7 +8,7 @@ As of version 1.10.1.
 - 2,192 buildings on their real footprints
 - Real streets, one-way rules, traffic lights and shop names
 - Real ground heights from the state's laser scan
-- Seven sights: Porta Nigra, Hauptmarkt, cathedral, Hauptbahnhof, Georgsbrunnen, Römerbrücke, Westbahnhof
+- Ten sights: Porta Nigra, Hauptmarkt, cathedral, Hauptbahnhof, Georgsbrunnen, Karl-Marx-Haus, Zollkran, Römerbrücke, Westbahnhof, University of Trier
 - You can drive through the Porta Nigra
 
 ## The goal

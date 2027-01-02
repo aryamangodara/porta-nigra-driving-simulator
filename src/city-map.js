@@ -3,7 +3,6 @@ import { Area } from './area.js';
 import { BAY } from './arrival.js';
 import { num, say, t } from './lang.js';
 import { drawCar, drawParking, drawPin, paintTown } from './map-picture.js';
-import { UNI_AT } from './places.js';
 import { SIGHTS } from './sights.js';
 import { clamp } from './util.js';
 
@@ -24,7 +23,6 @@ export function things({ car, found, marker, sign, blocks = [], streets = [] }) 
       icon: s.icon,
       found: found.has(s.id),
     })),
-    { what: 'place', at: UNI_AT, name: 'Universität Trier' },
     { what: 'water', at: [-1228, 560], turn: -1.42, name: 'Mosel' },
     { what: 'water', at: [-1265, 1000], turn: -1.5, name: 'Mosel' },
     ...streets.map((s) => ({ what: 'street', ...s })),

@@ -1,6 +1,6 @@
-// The seven sights to collect: who drives to one gets its stamp and a short fact. No Three.js in here, so that it can be
+// The sights to collect: who drives to one gets its stamp and a short fact. No Three.js in here, so that it can be
 // tested on its own.
-import { DECKS, FOUNTAIN_G } from './places.js';
+import { DECKS, FOUNTAIN_G, MARX, UNI_AT, ZOLLKRAN } from './places.js';
 import { browserStore } from './store.js';
 
 /**
@@ -63,6 +63,30 @@ export const SIGHTS = [
     r: 40,
     fact: "Trier's first station was on this side of the Mosel. After more than 40 years, passenger trains came back in 2025.",
     icon: 'M6 22l18-12 18 12M10 20v18M38 20v18M16 38V28h6v10M27 28h6v5h-6zM4 38h40M8 43h32M24 15v2',
+  },
+  {
+    id: 'marx',
+    name: 'Karl-Marx-Haus',
+    at: [MARX],
+    r: 22,
+    fact: 'Karl Marx was born in this house on 5 May 1818. Built in 1727, it is a museum today.',
+    icon: 'M10 41V19l4-9h20l4 9v22M10 19h28M15 24h5v6h-5zM28 24h5v6h-5zM20 41v-8a4 4 0 0 1 8 0v8M31 34h4v4h-4zM5 41h38M19 14h3M26 14h3',
+  },
+  {
+    id: 'zollkran',
+    name: 'Zollkran',
+    at: [ZOLLKRAN],
+    r: 25,
+    fact: 'This crane of 1774 loaded ships on the Mosel. It was built to help the older crane downstream, which dates from 1413.',
+    icon: 'M15 38V22h18v16M12 22l12-11 12 11zM28 15l15-6v13M20 15L5 9v9M22 38v-7h4v7M5 42q5-3 9 0t10 0 10 0 9 0',
+  },
+  {
+    id: 'uni',
+    name: 'Universität Trier',
+    at: [UNI_AT],
+    r: 40,
+    fact: "Trier had a university from 1473 to 1798. Today's began in 1970, after a break of 172 years.",
+    icon: 'M24 16c-4-4-10-5-17-4v24c7-1 13 0 17 4 4-4 10-5 17-4V12c-7-1-13 0-17 4zM24 16v24M12 19c3 0 5 0 7 2M12 26c3 0 5 0 7 2M36 19c-3 0-5 0-7 2M36 26c-3 0-5 0-7 2',
   },
 ];
 const KEY = 'sights',
