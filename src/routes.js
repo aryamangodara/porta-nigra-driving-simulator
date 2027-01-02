@@ -3,7 +3,7 @@
 import { Area } from './area.js';
 
 /**
- * All ways a car fits through, pedestrian squares included, as edges { a, b, na, nb, L }. Streets that meet share a point
+ * All ways a car fits through, pedestrian squares included, as edges { a, b, na, nb, L, one }; one: only from a to b. Streets that meet share a point
  * in the map data. blocked(x, z): a wall or a post stands there.
  */
 export function openWays(map, blocked = () => false) {
@@ -27,7 +27,7 @@ export function openWays(map, blocked = () => false) {
       let p = a;
       for (let k = 1; k <= parts; k++) {
         const q = k === parts ? b : [a[0] + ((b[0] - a[0]) * k) / parts, a[1] + ((b[1] - a[1]) * k) / parts];
-        edges.push({ a: p, b: q, na: id(p), nb: id(q), L: L / parts });
+        edges.push({ a: p, b: q, na: id(p), nb: id(q), L: L / parts, one: !!r.o });
         p = q;
       }
     }
@@ -35,11 +35,14 @@ export function openWays(map, blocked = () => false) {
 }
 
 export class Routes {
-  /** edges: see openWays(). Every street counts in both directions: players ignore one-way signs. */
-  constructor(edges) {
+  /**
+   * edges: see openWays(). Every street counts in both directions, because players ignore one-way signs; signs: for those
+   * who do not.
+   */
+  constructor(edges, signs = false) {
     const ids = new Map();
     this.at = []; // [x, z] of every node
-    this.next = []; // [node, metres] pairs
+    this.next = []; // [node, metres] pairs: from where one can get here
     const node = (id, p) => {
       if (!ids.has(id)) {
         ids.set(id, this.at.length);
@@ -50,7 +53,7 @@ export class Routes {
     };
     for (const e of edges) {
       const [i, j] = [node(e.na, e.a), node(e.nb, e.b)];
-      this.next[i].push([j, e.L]);
+      if (!signs || !e.one) this.next[i].push([j, e.L]);
       this.next[j].push([i, e.L]);
     }
   }

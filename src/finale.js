@@ -3,7 +3,7 @@ import './finale.css';
 import { version } from '../package.json';
 import { clock, shareUrl, STARTS } from './arrival.js';
 import { G, logo } from './brand.js';
-import { num, t } from './lang.js';
+import { money, num, t } from './lang.js';
 import { once } from './visits.js';
 
 export const GAME = 'https://aryamangodara.github.io/porta-nigra-driving-simulator/';
@@ -233,45 +233,65 @@ export class Finale {
       if (!own) focusTarget = this.el.querySelector('.nets button');
     }
     focusTarget?.focus({ preventScroll: true });
-    if (step === 'won') this.timers.push(setTimeout(() => this.show(this.day ? 'share' : 'roll'), 9000));
+    if (step === 'won') this.timers.push(setTimeout(() => this.show(this.credits ? 'roll' : 'share'), 9000));
     if (step === 'roll') this.startScroll();
-    if (step === 'share')
-      this.note.textContent = t(
-        this.day
-          ? 'Challenge your friends to be faster than you.'
-          : "Challenge your friends to find the developer's home faster than you.",
-      );
+    if (step === 'share') this.note.textContent = t(this.shareNote);
+  }
+  /** The page after a taxi shift. bill: see bill() in taxi.js */
+  openShift({ fares, tips, sum, dist, before, best, isNew }) {
+    const km = `${num(dist / 1000, 1)} km`;
+    this.url = (where) => `${GAME}?from=${where}`;
+    this.text = t('I earned {sum} with five taxi rides through Trier on Porta Nigra Drive.', { sum: money(sum) });
+    this.fill({
+      eyebrow: t('Taxi'),
+      title: t('Shift finished'),
+      text: t('Five guests, and all of them arrived.'),
+      best: !isNew
+        ? t('Best shift: {sum}', { sum: money(best) })
+        : before === null
+          ? t('Your first shift: {sum}', { sum: money(sum) })
+          : t('New best shift! Before: {sum}', { sum: money(before) }),
+      rows: [
+        ['Fares', money(fares)],
+        ['Tips', money(tips)],
+        ['Distance', km],
+      ],
+      picture: [t('Taxi'), money(sum), km],
+      place: t('Taxi'),
+      share: 'Show your friends how well you drive a taxi.',
+      credits: false,
+    });
+  }
+  /** Puts the texts of this drive on the pages and shows the first one. rows: [label, value]; credits: show them by itself */
+  fill({ eyebrow, title, text, best, next = '', rows, picture, place, share, credits }) {
+    const put = (q, s) => (this.el.querySelector(q).textContent = s);
+    this.on = true;
+    this.shot = false;
+    this.credits = credits;
+    this.shareNote = share;
+    put('.won .eyebrow', eyebrow);
+    put('.won h2', title);
+    put('.won > p', text);
+    put('.best', best);
+    put('.next', next);
+    put('.share .eyebrow', place);
+    this.el.querySelectorAll('.won dl > div').forEach((el, i) => {
+      el.hidden = !rows[i][1];
+      el.querySelector('dt').textContent = t(rows[i][0]);
+      el.querySelector('dd').textContent = rows[i][1];
+    });
+    this.result = picture.join('  ·  ');
+    this.el.hidden = false;
+    this.show('won');
   }
   /** best: what record() says about a timed run; a free drive has no time */
   /** day: a drive of the day: { goal, date, streak, next, url() } */
   open({ time, dist, top, from }, best, beat, day = null) {
     const km = `${num(dist / 1000, 1)} km`,
       speed = `${Math.round(top * 3.6)} km/h`,
-      place = from && t(STARTS[from]);
-    this.on = true;
-    this.shot = false;
-    this.day = day;
+      place = from && t(STARTS[from]),
+      own = day && { date: day.date, goal: day.goal.name, time: clock(time) };
     this.url = day ? day.url : (where) => shareUrl(GAME, { time, from }, where);
-    const own = day && { date: day.date, goal: day.goal.name, time: clock(time) };
-    this.el.querySelector('.won > p').textContent = day
-      ? t('Destination found, car parked: {goal}.', own)
-      : t("You explored Trier, found the developer's home and parked there.");
-    this.el.querySelector('.won .eyebrow').textContent = day
-      ? `${t('Drive of the day')} · ${day.date}`
-      : t('Journey complete');
-    this.el.querySelector('.share .eyebrow').textContent = day
-      ? `${day.goal.name} · ${day.date}`
-      : t('Trier-West · Finish');
-    this.el.querySelector('.next').textContent = day
-      ? [
-          day.streak && (day.streak > 1 ? t('{n} days in a row', { n: day.streak }) : t('First day')),
-          t('New destination in {time}', {
-            time: `${Math.floor(day.next / 3600)} h ${Math.floor(day.next / 60) % 60} min`,
-          }),
-        ]
-          .filter(Boolean)
-          .join(' · ')
-      : '';
     this.text = day
       ? t(
           place
@@ -285,37 +305,56 @@ export class Finale {
             { time: clock(time), place },
           )
         : t("I found the developer's home in Trier on Porta Nigra Drive. Can you find it?");
-    const dd = this.el.querySelectorAll('.won dd');
-    dd[0].parentElement.hidden = !place;
-    dd[0].textContent = clock(time);
-    dd[1].textContent = km;
-    dd[2].textContent = speed;
-    const note = this.el.querySelector('.best');
-    if (!place) note.textContent = t('This was a free drive without a time. "Drive again" starts a timed run.');
-    else if (beat?.from === from) {
-      const late = Math.floor(time) - beat.time,
-        values = { gap: clock(Math.abs(late)), time: clock(beat.time) };
-      note.textContent =
-        late < 0
+    const verdict = () => {
+      if (!place) return t('This was a free drive without a time. "Drive again" starts a timed run.');
+      if (beat?.from === from) {
+        const late = Math.floor(time) - beat.time,
+          values = { gap: clock(Math.abs(late)), time: clock(beat.time) };
+        return late < 0
           ? t('Challenge won! You were {gap} faster than the {time} to beat.', values)
           : late
             ? t('{gap} too slow for the {time} to beat. Try again!', values)
             : t('Exactly the {time} to beat. One second faster and you win!', values);
-    } else if (day)
-      note.textContent = !best.isNew
-        ? t('Your best time on this drive is {time}.', { time: clock(best.best) })
+      }
+      const values = { place, time: clock(best.isNew ? (best.before ?? 0) : best.best) };
+      if (day)
+        return !best.isNew
+          ? t('Your best time on this drive is {time}.', values)
+          : best.before === null
+            ? t('Your first time on this drive.')
+            : t('New best time on this drive! Before: {time}.', values);
+      return !best.isNew
+        ? t('Your best time from {place} is {time}.', values)
         : best.before === null
-          ? t('Your first time on this drive.')
-          : t('New best time on this drive! Before: {time}.', { time: clock(best.before) });
-    else
-      note.textContent = !best.isNew
-        ? t('Your best time from {place} is {time}.', { place, time: clock(best.best) })
-        : best.before === null
-          ? t('Your first time from {place}. Can you beat it?', { place })
-          : t('New best time from {place}! Before: {time}.', { place, time: clock(best.before) });
-    this.result = [...(day ? [day.goal.name] : []), km, place ? clock(time) : t('Free drive'), speed].join('  ·  ');
-    this.el.hidden = false;
-    this.show('won');
+          ? t('Your first time from {place}. Can you beat it?', values)
+          : t('New best time from {place}! Before: {time}.', values);
+    };
+    const next = day && [
+      day.streak && (day.streak > 1 ? t('{n} days in a row', { n: day.streak }) : t('First day')),
+      t('New destination in {time}', {
+        time: `${Math.floor(day.next / 3600)} h ${Math.floor(day.next / 60) % 60} min`,
+      }),
+    ];
+    this.fill({
+      eyebrow: day ? `${t('Drive of the day')} · ${day.date}` : t('Journey complete'),
+      title: t('Congratulations!'),
+      text: day
+        ? t('Destination found, car parked: {goal}.', own)
+        : t("You explored Trier, found the developer's home and parked there."),
+      best: verdict(),
+      next: next ? next.filter(Boolean).join(' · ') : '',
+      rows: [
+        ['Time', place && clock(time)],
+        ['Distance', km],
+        ['Top speed', speed],
+      ],
+      picture: [...(day ? [day.goal.name] : []), km, place ? clock(time) : t('Free drive'), speed],
+      place: day ? `${day.goal.name} · ${day.date}` : t('Trier-West · Finish'),
+      share: day
+        ? 'Challenge your friends to be faster than you.'
+        : "Challenge your friends to find the developer's home faster than you.",
+      credits: !day,
+    });
   }
   close() {
     this.on = false;

@@ -66,6 +66,59 @@ export default {
   'Main menu': 'Hauptmenü',
   Close: 'Schließen',
 
+  // taxi
+  Taxi: 'Taxi',
+  'To the theatre, please. The show starts in three minutes and I am in it.':
+    'Zum Theater, bitte. Die Vorstellung beginnt in drei Minuten, und ich spiele mit.',
+  'To the university. The lecture started ten minutes ago, so no stress.':
+    'Zur Uni. Die Vorlesung läuft seit zehn Minuten, also ganz entspannt.',
+  'To the Hauptbahnhof. My train is late, but this time I want to be there first.':
+    'Zum Hauptbahnhof. Mein Zug hat Verspätung, aber diesmal will ich vor ihm da sein.',
+  'To the Porta Nigra. They have been building since 170 AD, maybe it is finished now.':
+    'Zur Porta Nigra. Da wird seit 170 n. Chr. gebaut, vielleicht ist sie ja jetzt fertig.',
+  'To the Kornmarkt. Slowly please, I am carrying a cake.': 'Zum Kornmarkt. Langsam bitte, ich habe eine Torte dabei.',
+  'To the town hall. I have an appointment from last year.': 'Zum Rathaus. Ich habe einen Termin von letztem Jahr.',
+  'To the cathedral, please. I want to hear the bells from close up, but not too close.':
+    'Zum Dom, bitte. Ich möchte die Glocken aus der Nähe hören, aber nicht zu nah.',
+  'To the Hauptmarkt. I said five minutes, and that was ten minutes ago.':
+    'Zum Hauptmarkt. Ich habe gesagt, fünf Minuten, und das war vor zehn Minuten.',
+  'To the Zollkran. Grandpa says it still works, I say it does not. We have bet a cake.':
+    'Zum Zollkran. Opa sagt, er funktioniert noch, ich sage nein. Wir haben um einen Kuchen gewettet.',
+  'To the Karl-Marx-Haus. And after that, let us talk about the fare.':
+    'Zum Karl-Marx-Haus. Und danach reden wir noch mal über den Fahrpreis.',
+  'To the Museum am Dom. My umbrella has been there since spring.':
+    'Zum Museum am Dom. Da steht seit dem Frühling mein Regenschirm.',
+  'To the Alleencenter. I only need milk. Last time that took two hours.':
+    'Zum Alleencenter. Ich brauche nur Milch. Letztes Mal hat das zwei Stunden gedauert.',
+  'To the university library. My book was due in 2019.': 'Zur Universitätsbibliothek. Mein Buch war 2019 fällig.',
+  'To the Max-Planck-Gymnasium. I am the teacher, so let us pretend we are not in a hurry.':
+    'Zum Max-Planck-Gymnasium. Ich unterrichte da, also tun wir so, als hätten wir es nicht eilig.',
+  'To the Simeonstiftplatz. I have the only key, and everyone has been waiting since nine.':
+    'Zum Simeonstiftplatz. Ich habe den einzigen Schlüssel, und alle warten seit neun.',
+  'To the Dreikönigenhaus. I am one of the three, the others took the bus.':
+    'Zum Dreikönigenhaus. Ich gehöre zu den dreien, die anderen haben den Bus genommen.',
+  'To the Liebfrauenkirche. It is right next to the cathedral, but it was here for me first.':
+    'Zur Liebfrauenkirche. Die steht direkt neben dem Dom, aber für mich war sie zuerst da.',
+  'Ride {n} of {all}': 'Fahrt {n} von {all}',
+  'Ride {n} of {all} · fare {fare}': 'Fahrt {n} von {all} · Fahrpreis {fare}',
+  Fares: 'Fahrpreise',
+  Tips: 'Trinkgelder',
+  'Tip {sum}': 'Trinkgeld {sum}',
+  'Fare {fare}, tip {tip}.': 'Fahrpreis {fare}, Trinkgeld {tip}.',
+  'The next guest is waiting nearby.': 'Der nächste Fahrgast wartet in der Nähe.',
+  'Pick up the next guest': 'Hol den nächsten Fahrgast ab',
+  'Stop here': 'Hier anhalten',
+  'Shift finished': 'Schicht beendet',
+  'Five guests, and all of them arrived.': 'Fünf Fahrgäste, und alle sind angekommen.',
+  'Best shift: {sum}': 'Beste Schicht: {sum}',
+  'New best shift! Before: {sum}': 'Neue beste Schicht! Vorher: {sum}',
+  'Your first shift: {sum}': 'Deine erste Schicht: {sum}',
+  'I earned {sum} with five taxi rides through Trier on Porta Nigra Drive.':
+    'Ich habe mit fünf Taxifahrten durch Trier {sum} verdient, auf Porta Nigra Drive.',
+  'Show your friends how well you drive a taxi.': 'Zeig deinen Freunden, wie gut du Taxi fährst.',
+  'Not during a taxi shift': 'Nicht während einer Taxischicht',
+  'Continue your taxi shift · {n} of {all}': 'Taxischicht fortsetzen · {n} von {all}',
+
   // drive of the day
   'Drive of the day': 'Fahrt des Tages',
   '{date}: {from} {to}': '{date}: {from} {to}',

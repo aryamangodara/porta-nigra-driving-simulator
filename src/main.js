@@ -38,9 +38,10 @@ import { BUTTON, Gamepads, Repeat, rumble } from './gamepad.js';
 import * as padMenu from './pad-menu.js';
 import { Daily, dayLink, dayUrl, driveOf, faults, find, fromText, GOALS, to, today, untilTomorrow } from './goals.js';
 import { Hints, TEXTS } from './hints.js';
+import { plan as planShift, RIDES, Taxi } from './taxi.js';
 import { openWays, Routes } from './routes.js';
 import { SavedDrive } from './resume.js';
-import { buildParking } from './parking.js';
+import { buildParking, buildStop } from './parking.js';
 import { buildLandscape, cardGeometry, cardMaterial, treePicture } from './landscape.js';
 import { River } from './river.js';
 import { buildBridges } from './bridge.js';
@@ -80,7 +81,7 @@ import { Settings, SKIES } from './settings.js';
 import { bindSettings } from './settings-window.js';
 import { Touch, immersive } from './touch.js';
 import { Panel, loadTuning } from './panel.js';
-import { current, initLanguage, num, say, t, translate } from './lang.js';
+import { current, initLanguage, money, num, say, t, translate } from './lang.js';
 import { clamp, damp, angDiff, inside, lerp } from './util.js';
 
 once('loading');
@@ -276,7 +277,8 @@ const tree = treeGeometry(5),
   props = buildProps(scene, map, T, surf, [...station.taxis, ...plan.cars], cards, country.river),
   details = buildDetails(scene, map, T, surf),
   parking = buildParking(scene, BAY, { lamp: [0, -1.6] }),
-  daySpace = buildParking(scene, GOALS[0].bay, { like: parking });
+  daySpace = buildParking(scene, GOALS[0].bay, { like: parking }),
+  taxiStop = buildStop(scene);
 parking.move(BAY);
 daySpace.root.visible = false;
 daySpace.root.userData.moves = true;
@@ -557,6 +559,7 @@ const setLights = (on) => {
   lightsOn = on;
   beam.forEach((b) => (b.intensity = on ? 260 : 0));
   player.lights.uHead.value = +on;
+  player.taxi.glow(on ? 1.1 : 0);
 };
 const blob = new THREE.Mesh(
   new THREE.PlaneGeometry(5.6, 2.9).rotateX(-Math.PI / 2),
@@ -670,6 +673,7 @@ console.info(`routes: ${(performance.now() - _r0).toFixed(0)}ms`);
 const hints = new Hints();
 /** Whether the parking sign may be seen on the maps: close to it, or because the player asked for the way. */
 const signOnMap = () => {
+  if (shift) return taxi.stop && [taxi.stop.x, taxi.stop.z, true];
   const { x, z } = arrival.bay;
   return hints.shown || (day ? Math.hypot(car.x - x, car.z - z) < 250 : bayOnMap(car.x, car.z)) ? [x, z] : null;
 };
@@ -821,6 +825,9 @@ const CAMS = ['Chase camera', 'Far camera', 'Bonnet camera', 'Bumper camera'];
 const linked = challenge(location.search), // a friend's time to beat, from the link
   linkedDay = dayLink(location.search), // or the drive of a day, with a time to beat
   daily = new Daily(...(PERF ? [null] : []));
+/** A taxi shift, while there is one. */
+const taxi = new Taxi(...(PERF ? [null] : []));
+let shift = false;
 let day = null; // the drive of the day, while it is being driven: { day, from, goal, counts }
 let beat = linked, // the one that counts for this drive
   waiting = false; // a saved drive goes on with the first touch of the controls
@@ -829,14 +836,15 @@ const savedDrive = new SavedDrive(...(PERF ? [null] : []));
 let kept = 0,
   quiet = 0;
 const keepDrive = () => {
-  if (!playing || ended || arrival.done) return;
+  if (!playing || ended || arrival.done || (shift && taxi.state === 'done')) return;
   kept = sim;
+  const run = shift ? taxi : arrival;
   savedDrive.save({
     begun: begun[1],
     from: arrival.from,
-    time: arrival.time,
-    dist: arrival.dist,
-    top: arrival.top,
+    time: run.time,
+    dist: run.dist,
+    top: run.top,
     x: car.x,
     z: car.z,
     psi: car.psi,
@@ -846,11 +854,16 @@ const keepDrive = () => {
     beat,
     shown: hints.shown,
     day: day?.day ?? null,
+    taxi: shift ? taxi.pack() : null,
   });
 };
 const arrival = new Arrival(),
   finale = new Finale({
     drive: () => {
+      if (shift) {
+        setMode(null);
+        arrival.start(null, BAY);
+      }
       ended = 0;
       snap = true;
       $('#hud').classList.add('on');
@@ -871,7 +884,8 @@ const finish = () => {
   $('#card').classList.remove('on');
   sound.cheer();
   const timed = arrival.from;
-  if (day)
+  if (shift) finale.openShift(taxi.bill());
+  else if (day)
     finale.open(arrival, timed && daily.finish(day.day, arrival.time, day.counts), beat, {
       ...day,
       date: dateText(day.day),
@@ -904,31 +918,85 @@ const setDay = (iso) => {
   const { x, z } = day?.goal.bay ?? BAY;
   toGoal = routes.to(x, z);
 };
-/** at: where the drive begins, from: the name of that place in STARTS, iso: the date of a drive of the day */
+/** mode: null for the normal drive, 'taxi', or the date of a drive of the day */
+const setMode = (mode) => {
+  shift = mode === 'taxi';
+  player.taxi.visible = shift;
+  setDay(shift ? null : mode);
+};
+/** Somebody has been put back on the road; a guest does not like that. */
+const rescue = () => {
+  respawn();
+  if (shift) taxi.fell();
+};
+let lawful = null; // the streets for those who respect the signs, for the fare
+const newShift = () => {
+  lawful ??= new Routes(openWays(map, narrow), true).bridge(15, narrow);
+  const far = new Map(); // one search for each place
+  taxi.start(
+    planShift((a, b) => {
+      if (!far.has(b)) far.set(b, lawful.to(b.x, b.z));
+      return lawful.distance(far.get(b), a.x, a.z) ?? Infinity;
+    }),
+  );
+};
+/** What happens during a ride: 'picked', 'paid', 'near' or 'finished'. */
+const ride = (event) => {
+  const values = { n: taxi.n + 1, all: RIDES };
+  if (event === 'finished') return finish();
+  if (event === 'near') return hud.toast(t('Stop here'), 1400);
+  sound.door();
+  if (event === 'picked')
+    showNote(
+      t('Ride {n} of {all} · fare {fare}', { ...values, fare: money(taxi.fare) }),
+      GOALS.find((g) => g.id === taxi.ride.guest.id).name,
+      t(taxi.ride.guest.wish),
+      7000,
+    );
+  else {
+    const { fare, tip } = taxi.paid,
+      more = taxi.n < RIDES - 1 ? ` ${t('The next guest is waiting nearby.')}` : '';
+    showNote(
+      t('Ride {n} of {all}', values),
+      money(fare + tip),
+      t('Fare {fare}, tip {tip}.', { fare: money(fare), tip: money(tip) }) + more,
+      6000,
+    );
+  }
+};
+/** "To the theatre": where the guest wants to go. */
+const taxiTo = () => {
+  const text = t(to(GOALS.find((g) => g.id === taxi.ride.guest.id)));
+  return text[0].toUpperCase() + text.slice(1);
+};
+/** at: where the drive begins, from: the name of that place in STARTS, mode: see setMode() */
 let begun = [SPAWN, 'porta'];
 const STARTING = { porta: SPAWN, station: STATION_SPAWN, uni: UNI_SPAWN, dom: DOM_SPAWN };
-const start = (at = SPAWN, from = 'porta', iso = null) => {
+const start = (at = SPAWN, from = 'porta', mode = null) => {
   if (playing) return;
   savedDrive.forget();
-  begun = [at, from, iso];
-  beat = iso ? linkedDay?.day === iso && linkedDay.beat && { time: linkedDay.beat, from } : linked;
-  setDay(iso);
+  begun = [at, from, mode];
+  const asked = linkedDay?.day === mode ? linkedDay?.beat : null;
+  beat = !mode ? linked : asked ? { time: asked, from } : null;
+  setMode(mode);
+  if (shift) newShift();
   goTo(at);
   arrival.start(from, day?.goal.bay ?? BAY);
   hints.start();
   count('start');
-  once(day ? 'start-day' : `start-${from}`);
+  once(shift ? 'start-taxi' : day ? 'start-day' : `start-${from}`);
   progress.begin();
-  setTimeout(() => playing && !photo.on && hud.toast(t(day ? find(day.goal) : TASK), 4200), 1200);
+  if (!shift) setTimeout(() => playing && !photo.on && hud.toast(t(day ? find(day.goal) : TASK), 4200), 1200);
   play();
 };
 /** Goes on with the saved drive: same place, time, sky and weather. */
 const goOn = () => {
   const d = savedDrive.load();
   if (playing || !d) return;
-  begun = [STARTING[d.begun], d.begun, d.day];
+  begun = [STARTING[d.begun], d.begun, d.taxi ? 'taxi' : d.day];
   beat = d.beat;
-  setDay(d.day);
+  setMode(begun[2]);
+  if (shift) taxi.resume(d.taxi, d);
   goTo([d.x, d.z, d.psi]);
   // a new version of the town may have a house there
   if (![1, 2].includes(surf(d.x, d.z)) || !car.area.has(d.x, d.z, 10) || wallAt(d.x, d.z, 1.5)) {
@@ -948,7 +1016,7 @@ const goOn = () => {
   play();
 };
 const play = () => {
-  waiting &&= !!arrival.time;
+  waiting &&= !!(shift ? taxi : arrival).time;
   kept = sim;
   quiet = sim + 4; // the first message is about the goal
   playing = true;
@@ -979,18 +1047,25 @@ const restart = () => {
 const sights = new Sights(),
   progress = new Progress();
 let cardGone = 0;
-/** The stamp just collected, with its fact, for as long as it takes to read. */
-const showCard = (s) => {
+/** A card with a small line, a strong one and a sentence; picture: HTML, if there is one. */
+const showNote = (small, strong, text, ms, picture = '') => {
   const el = $('#card');
-  el.querySelector('i').innerHTML = stamp(s);
-  el.querySelector('b').textContent = s.name;
-  el.querySelector('p').textContent = t(s.fact);
-  el.querySelector('small').textContent = sights.all
-    ? t('All sights found!')
-    : t('Sight {n} of {all}', { n: sights.found.size, all: SIGHTS.length });
+  el.querySelector('i').innerHTML = picture;
+  el.querySelector('small').textContent = small;
+  el.querySelector('b').textContent = strong;
+  el.querySelector('p').textContent = text;
   el.classList.add('on');
   clearTimeout(cardGone);
-  cardGone = setTimeout(() => el.classList.remove('on'), 11000);
+  cardGone = setTimeout(() => el.classList.remove('on'), ms);
+};
+/** The stamp just collected, with its fact, for as long as it takes to read. */
+const showCard = (s) => {
+  const count = sights.all
+    ? t('All sights found!')
+    : t('Sight {n} of {all}', { n: sights.found.size, all: SIGHTS.length });
+  // the card belongs to the guest during a taxi ride
+  if (shift) hud.toast(`${s.name} · ${count}`, 2600);
+  else showNote(count, s.name, t(s.fact), 11000, stamp(s));
 };
 /** Every sight in the window with the stamps; the fact only once it has been visited. */
 const showStamps = () => {
@@ -1132,7 +1207,7 @@ const toMenu = () => {
   keepDrive();
   closePhoto();
   $('#card').classList.remove('on');
-  setDay(null);
+  setMode(null);
   playing = false;
   resume();
   ended = 0;
@@ -1156,7 +1231,11 @@ const offerDrive = () => {
   b.hidden = !d;
   if (!d) return;
   say(b.querySelector('span'), () =>
-    d.from ? t('Continue · {time}', { time: clock(d.time) }) : t('Continue your free drive'),
+    d.taxi
+      ? t('Continue your taxi shift · {n} of {all}', { n: d.taxi.n + 1, all: RIDES })
+      : d.from
+        ? t('Continue · {time}', { time: clock(d.time) })
+        : t('Continue your free drive'),
   );
   say(b.querySelector('small'), () => (d.street ? t('Last seen: {street}', { street: d.street }) : ''));
 };
@@ -1185,6 +1264,7 @@ const old = linked?.from === 'dom';
 if (old) $('#start').textContent = 'Start at the Cathedral';
 $('#start').onclick = () => (old ? start(DOM_SPAWN, 'dom') : start());
 $('#start-hbf').onclick = () => start(STATION_SPAWN, 'station');
+$('#start-taxi').onclick = () => start(STATION_SPAWN, 'station', 'taxi');
 $('#start-uni').onclick = () => start(UNI_SPAWN, 'uni');
 for (const b of document.querySelectorAll('[data-open]'))
   b.onclick = () => {
@@ -1282,7 +1362,7 @@ const actions = {
     setLights(!lightsOn);
     hud.toast(t(lightsOn ? 'Headlights on' : 'Headlights off'));
   },
-  KeyR: respawn,
+  KeyR: rescue,
   KeyG: () => panel.toggle(),
   KeyN: () => {
     const k = Object.keys(WEATHERS);
@@ -1297,6 +1377,7 @@ const actions = {
     hud.toast(t(fx.blur ? 'Motion blur on' : 'Motion blur off'));
   },
   KeyJ: () => {
+    if (shift) return hud.toast(t('Not during a taxi shift'));
     const L = [
         ['Porta Nigra', SPAWN],
         ['Hauptmarkt', MARKET_SPAWN],
@@ -1459,7 +1540,7 @@ for (const type of ['keydown', 'pointerdown'])
   });
 let inDt = 1 / 60;
 function input() {
-  if (ended) return { throttle: 0, brake: 0, steer: 0, handbrake: 1 };
+  if (ended || (shift && taxi.held)) return { throttle: 0, brake: 0, steer: 0, handbrake: 1 };
   const k = (...c) => +c.some((q) => keys.has(q)),
     i = {
       throttle: k('KeyW', 'ArrowUp'),
@@ -1480,7 +1561,7 @@ function input() {
   if (touch.on && touch.easy && !pad && ![...keys].some((q) => /^(Key[WASD]|Arrow|Space)/.test(q))) {
     // easy driving also leads the car into the parking space, unless the player steers or brakes
     const t = touch.state(),
-      help = arrival.done || t.left || t.right || t.brake || t.fast ? null : guide(car, arrival.bay);
+      help = shift || arrival.done || t.left || t.right || t.brake || t.fast ? null : guide(car, arrival.bay);
     if (help) {
       const [c, s] = car.fwd;
       if (traffic.cars.some((o) => Math.hypot(o.x - car.x - c * 4.5, o.z - car.z - s * 4.5) < 2.6))
@@ -1692,7 +1773,7 @@ function advance(dt, inp) {
     car.vx *= 0.94;
     car.vz *= 0.94;
     if ((sunk += dt) > 1.1) {
-      respawn();
+      rescue();
       hud.toast(t('Fished out of the Mosel'));
     }
   } else sunk = 0;
@@ -1742,12 +1823,17 @@ function frame(now) {
     }
     if (playing && (tick & 3) === 0) driven.update(car);
     if (waiting && (inp.throttle || inp.brake || Math.abs(inp.steer) > 0.05)) waiting = false;
-    if (playing && !waiting && arrival.update(dt, car)) finish();
+    if (playing && !waiting && !ended) {
+      if (shift) {
+        const event = taxi.update(dt, car);
+        if (event) ride(event);
+      } else if (arrival.update(dt, car)) finish();
+    }
     if (playing && !ended) {
       if ((hintIn -= dt) < 0) {
         hintIn = 0.5;
         const busy = ['#toast', '#card'].some((q) => $(q).classList.contains('on')),
-          what = busy ? null : hints.update(arrival.time, routes.distance(toGoal, car.x, car.z));
+          what = busy || shift ? null : hints.update(arrival.time, routes.distance(toGoal, car.x, car.z));
         if (what) hud.toast(t(TEXTS[what]), 4200);
       }
       if (sim - kept > 5 && !waiting) keepDrive();
@@ -1758,6 +1844,7 @@ function frame(now) {
     const { x, z } = day.goal.bay;
     daySpace.update(now / 1000, Math.hypot(car.x - x, car.z - z), uniforms.uNight.value, ended);
   }
+  taxiStop.update(now / 1000, shift && !ended ? taxi.stop : null, car, uniforms.uNight.value);
   listen(dt, inp.horn);
   if (!paused) {
     rainAmt = damp(rainAmt, W.rain, 1.2, dt);
@@ -1855,7 +1942,13 @@ function frame(now) {
   if (!W.solid) clouds.update(dt);
   if (playing) {
     hud.update(dt, car, traffic, signOnMap());
-    hud.goal(day ? find(day.goal) : TASK, arrival, beat, sights.found.size, SIGHTS.length);
+    if (shift)
+      hud.task(
+        taxi.state === 'driving' ? taxiTo() : t('Pick up the next guest'),
+        taxi.state === 'driving' ? t('Tip {sum}', { sum: money(taxi.tip) }) : money(taxi.fares + taxi.tips),
+        t('Ride {n} of {all}', { n: taxi.n + 1, all: RIDES }),
+      );
+    else hud.goal(day ? find(day.goal) : TASK, arrival, beat, sights.found.size, SIGHTS.length);
     panel.update();
   }
   river.update(paused ? 0 : dt, {
@@ -2129,6 +2222,8 @@ if (import.meta.env.DEV || new URLSearchParams(location.search).has('perf'))
     driven,
     hints,
     routes,
+    taxi,
+    taxiStop,
     get toGoal() {
       return toGoal;
     },

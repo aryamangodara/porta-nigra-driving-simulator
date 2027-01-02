@@ -18,6 +18,7 @@ const NOW = 1.8e12,
     beat: { time: 300, from: 'porta' },
     shown: false,
     day: null,
+    taxi: null,
   },
   text = (change = {}, at = NOW) => pack({ ...drive, ...change }, at),
   broken = (change) => JSON.stringify({ ...JSON.parse(text()), ...change });
@@ -32,6 +33,9 @@ test('saved drive: comes back as it was', () => {
 test('saved drive: one without a time stays without, and a heading after many turns is fine', () => {
   assert.equal(unpack(text({ from: null, beat: null }), NOW).from, null);
   assert.ok(Math.abs(unpack(text({ psi: 1.25 + 20 * Math.PI }), NOW).psi - 1.25) < 1e-3);
+});
+test('saved drive: no time to beat is no harm', () => {
+  for (const beat of [null, undefined, false]) assert.equal(unpack(text({ beat }), NOW).beat, null);
 });
 test('saved drive: old, short, broken and future ones are none', () => {
   assert.equal(unpack(text(), NOW + 8 * 864e5), null);
@@ -53,6 +57,7 @@ test('saved drive: old, short, broken and future ones are none', () => {
     { beat: 5 },
     { day: '2999-01-01' },
     { day: 7 },
+    { taxi: { n: 1 } },
     { time: -5 },
   ])
     assert.equal(unpack(broken(change), NOW), null, JSON.stringify(change));

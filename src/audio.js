@@ -325,6 +325,29 @@ export class Sound {
     s.start(t, Math.random());
     s.stop(t + 0.45);
   }
+  /** A car door falls shut. */
+  door() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + 0.35,
+      s = this.ctx.createBufferSource(),
+      b = this.ctx.createBiquadFilter(),
+      g = this.ctx.createGain(),
+      o = this.ctx.createOscillator();
+    s.buffer = this.buf;
+    b.frequency.setValueAtTime(900, t);
+    b.frequency.exponentialRampToValueAtTime(160, t + 0.09);
+    o.frequency.setValueAtTime(105, t);
+    o.frequency.exponentialRampToValueAtTime(58, t + 0.12);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.42, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+    s.connect(b).connect(g);
+    o.connect(g).connect(this.master);
+    for (const q of [s, o]) {
+      q.start(t);
+      q.stop(t + 0.26);
+    }
+  }
   thunder() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime,

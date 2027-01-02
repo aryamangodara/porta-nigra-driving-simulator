@@ -102,11 +102,11 @@ test('parking on map: hidden in central Trier, visible from Römerbrücke and Tr
   for (const p of [[-1165, 871], [-1257, 863], [-1350, 855], [BAY.x, BAY.z], WEST_SPAWN])
     assert.equal(bayOnMap(p[0], p[1]), true, `visible at ${p[0]}, ${p[1]}`);
 });
-test('start screen: Porta Nigra, university, Hauptbahnhof and the drive of the day', () => {
+test('start screen: Porta Nigra, university, Hauptbahnhof, taxi and the drive of the day', () => {
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.deepEqual(
     [...page.matchAll(/<button id="(start[a-z-]*)"/g)].map((m) => m[1]),
-    ['start', 'start-uni', 'start-hbf', 'start-day'],
+    ['start', 'start-uni', 'start-hbf', 'start-taxi', 'start-day'],
   );
   // times from the cathedral that were shared before keep their place
   assert.deepEqual(challenge('?beat=3:42&start=dom'), { time: 222, from: 'dom' });

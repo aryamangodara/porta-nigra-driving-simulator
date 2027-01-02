@@ -27,6 +27,9 @@ export const t = (text, values = {}) =>
 export const num = (x, digits = 0) =>
   x.toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
+/** cents: 1250 is €12.50 or 12,50 € */
+export const money = (cents) => new Intl.NumberFormat(lang, { style: 'currency', currency: 'EUR' }).format(cents / 100);
+
 const live = new Map(), // element → function that gives its text
   english = new WeakMap(), // text node or element → what it said in English, and what it was given instead
   ATTRIBUTES = ['aria-label', 'alt'];

@@ -368,6 +368,44 @@ function numberPlate(text) {
   return new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 });
 }
 
+/** The yellow sign of a taxi; it glows at night, but is no light of its own. */
+function taxiSign() {
+  const c = Object.assign(document.createElement('canvas'), { width: 256, height: 96 }),
+    x = c.getContext('2d');
+  x.fillStyle = '#f7c325';
+  x.fillRect(0, 0, 256, 96);
+  x.fillStyle = '#111';
+  x.font = '700 74px Arial';
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.fillText('TAXI', 128, 53);
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  const face = new THREE.MeshStandardMaterial({
+      map,
+      emissiveMap: map,
+      emissive: 0xffffff,
+      emissiveIntensity: 0,
+      roughness: 0.4,
+    }),
+    g = new THREE.BoxGeometry(0.13, 0.15, 0.42).translate(0, 0.1, 0),
+    p = g.attributes.position,
+    uv = g.attributes.uv,
+    sign = new THREE.Group(),
+    box = new THREE.Mesh(g, face),
+    foot = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.3).translate(0, 0.012, 0), MATS.dark);
+  for (let i = 0; i < p.count; i++) {
+    if (p.getY(i) > 0.1) p.setX(i, p.getX(i) * 0.55); // slimmer at the top
+    if (i >= 8) uv.setXY(i, 0.01, 0.02); // plain yellow on the other sides
+  }
+  g.computeVertexNormals();
+  box.castShadow = foot.castShadow = true;
+  sign.add(box, foot);
+  sign.glow = (v) => (face.emissiveIntensity = v);
+  return sign;
+}
+
 function finish(color) {
   const { colour, finish: f } = paintwork(),
     lights = { uHead: { value: 0 }, uTail: { value: 0 } },
@@ -450,6 +488,13 @@ export function playerCar(color = '#8a0810') {
       root.add(pivot);
       wheels.push({ pivot, spin, front: x > 0 });
     }
+  const taxi = taxiSign();
+  // on the roof, wherever that is
+  body.updateMatrixWorld(true);
+  const [roof] = new THREE.Raycaster(new THREE.Vector3(-0.15, 3, 0), new THREE.Vector3(0, -1, 0)).intersectObject(body);
+  taxi.position.set(-0.15, roof.point.y, 0);
+  taxi.visible = false;
+  body.add(taxi);
   rigid(root);
-  return { root, body, wheels, lights, spec: SPEC };
+  return { root, body, wheels, lights, taxi, spec: SPEC };
 }

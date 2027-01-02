@@ -4,6 +4,7 @@ import { STARTS } from './arrival.js';
 import { playable } from './goals.js';
 import { SKIES, SKY_WEATHERS } from './settings.js';
 import { browserStore } from './store.js';
+import { sound } from './taxi.js';
 
 const KEY = 'drive',
   VERSION = 1,
@@ -17,10 +18,11 @@ const start = (v) => v === null || (typeof v === 'string' && Object.hasOwn(START
 /**
  * begun: where the drive began, from: the same for a timed run, null for a free one; time, dist, top: see Arrival;
  * x, z, psi: the car; sky, weather: names; street: the last one; beat: { time, from } of a challenge, or null;
- * shown: the way has been shown; day: the date of a drive of the day, or null.
+ * shown: the way has been shown; day: the date of a drive of the day, or null; taxi: a taxi shift
+ * (see pack() there), or null.
  */
 export const pack = (
-  { begun, from, time, dist, top, x, z, psi, sky, weather, street, beat, shown, day = null },
+  { begun, from, time, dist, top, x, z, psi, sky, weather, street, beat, shown, day = null, taxi = null },
   now = Date.now(),
 ) =>
   JSON.stringify({
@@ -37,9 +39,10 @@ export const pack = (
     sky,
     weather,
     street: String(street ?? '').slice(0, 60),
-    beat: beat && { time: beat.time, from: beat.from },
+    beat: beat ? { time: beat.time, from: beat.from } : null,
     shown: !!shown,
     day,
+    taxi,
   });
 /** The drive in this text, or null if it is broken, too old or too short. */
 export function unpack(text, now = Date.now()) {
@@ -64,6 +67,7 @@ export function unpack(text, now = Date.now()) {
     SKY_WEATHERS.includes(d.weather) &&
     typeof d.street === 'string' &&
     (d.day == null || playable(d.day, new Date(now))) &&
+    (d.taxi == null || sound(d.taxi)) &&
     (d.beat === null || (number(d.beat?.time) && d.beat.time > 0 && d.beat.from !== null && start(d.beat.from)));
   return ok ? d : null;
 }

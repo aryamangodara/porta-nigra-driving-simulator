@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.23.0 (2027-01-02)
+
+### Added
+
+- Taxi shifts: five guests want to get somewhere in Trier. The fare follows the streets, the tip shrinks with bumps and delays, and the best shift is remembered
+
 ## 1.22.0 (2027-01-02)
 
 ### Added

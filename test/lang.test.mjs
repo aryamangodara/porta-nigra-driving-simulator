@@ -5,6 +5,7 @@ import { STARTS } from '../src/arrival.js';
 import { FLAGS } from '../src/flags.js';
 import { find, fromText, GOALS, to } from '../src/goals.js';
 import { TEXTS } from '../src/hints.js';
+import { GUESTS } from '../src/taxi.js';
 import { choose, LANGS } from '../src/lang.js';
 import { SIGHTS } from '../src/sights.js';
 import { SPEC } from '../src/tuning.js';
@@ -45,6 +46,7 @@ const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'),
       ...Object.values(STARTS),
       ...Object.values(TEXTS),
       ...Object.values(fromText),
+      ...GUESTS.map((g) => g.wish),
       ...GOALS.flatMap((g) => [to(g), find(g)]),
       ...SIGHTS.map((s) => s.fact),
       ...Object.values(SPEC).map((s) => s[4]),

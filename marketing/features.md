@@ -1,10 +1,10 @@
 # Features
 
-As of version 1.10.1.
+As of version 1.23.0.
 
 ## The city
 
-- Trier from the Hauptbahnhof to the Westbahnhof, about 0.85 km²
+- Trier from the Hauptbahnhof to the Westbahnhof, about 0.85 km², and a road up to the university
 - 2,192 buildings on their real footprints
 - Real streets, one-way rules, traffic lights and shop names
 - Real ground heights from the state's laser scan
@@ -16,8 +16,10 @@ As of version 1.10.1.
 - Find the developer's home and park there
 - The game keeps the place secret, so you explore
 - A parking sign appears on the small map when you are close
-- Three starting places: Porta Nigra, cathedral, Hauptbahnhof
+- Three starting places: Porta Nigra, University, Hauptbahnhof
 - The goal and your time stay in view
+- Drive of the day: a new destination every day, the same for everyone, with days in a row
+- Taxi shifts: five guests with their own wishes, fares by the street distance, tips for gentle and quick driving
 
 ## Playing against friends
 

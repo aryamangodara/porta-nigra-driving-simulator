@@ -49,6 +49,45 @@ function emblem(onTop) {
   mark.anisotropy = 8;
   return new THREE.MeshStandardMaterial({ map: mark, alphaTest: 0.5, roughness: 0.75, ...onTop });
 }
+const glowing = () =>
+  new THREE.MeshBasicMaterial({
+    color: 0xf0b44c,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    fog: false,
+  });
+/** How bright the light is at a distance d of the car. */
+const strength = (t, d, night, near) =>
+  Math.min(1, Math.max(0, (d - near) / 5)) *
+  Math.min(1, Math.max(0, (150 - d) / 40)) *
+  (0.42 + 0.18 * Math.sin(t * 2.6)) *
+  (1 - night * 0.45);
+/** A ring of the same light on the ground, where a taxi has to stop. */
+export function buildStop(scene, r = 6) {
+  const g = new THREE.CylinderGeometry(r, r, 1.15, 48, 1, true).translate(0, KERB + 1.15 / 2, 0),
+    y = g.attributes.position,
+    fade = [];
+  for (let i = 0; i < y.count; i++) fade.push(...Array(3).fill(y.getY(i) > KERB + 0.5 ? 0 : 1));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(fade, 3));
+  const light = glowing(),
+    ring = new THREE.Mesh(g, light);
+  ring.frustumCulled = false; // it is lifted to the height of the ground wherever it goes
+  ring.userData.moves = true;
+  ring.visible = false;
+  scene.add(ring);
+  return {
+    /** at: { x, z } of the next stop, or null */
+    update(t, at, car, night) {
+      light.opacity = at ? strength(t, Math.hypot(at.x - car.x, at.z - car.z), night, -6) : 0;
+      ring.visible = light.opacity > 0.01;
+      if (at) ring.position.set(at.x, 0, at.z);
+    },
+  };
+}
 /**
  * like: another parking space, from which pictures and materials are taken; lamp: [x, z] of one on the wall behind, beside the
  * space. The space lies around its own origin; move() puts it somewhere.
@@ -149,16 +188,7 @@ export function buildParking(scene, { L, W }, { like, lamp } = {}) {
   const curtain = new THREE.BufferGeometry();
   curtain.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   curtain.setAttribute('color', new THREE.Float32BufferAttribute(fade, 3));
-  const light = new THREE.MeshBasicMaterial({
-    color: 0xf0b44c,
-    vertexColors: true,
-    transparent: true,
-    opacity: 0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    fog: false,
-  });
+  const light = glowing();
   const glow = add(ground(curtain), light, false);
   glow.receiveShadow = false;
   scene.add(root);
@@ -175,8 +205,7 @@ export function buildParking(scene, { L, W }, { like, lamp } = {}) {
     post: sx,
     /** d: distance of the car, night: 0 to 1, over: the drive has ended here. */
     update(t, d, night, over) {
-      const k = over ? 0 : Math.min(1, Math.max(0, (d - 2.5) / 5)) * Math.min(1, Math.max(0, (150 - d) / 40));
-      light.opacity = k * (0.42 + 0.18 * Math.sin(t * 2.6)) * (1 - night * 0.45);
+      light.opacity = over ? 0 : strength(t, d, night, 2.5);
       glow.visible = light.opacity > 0.01;
       face.emissiveIntensity = night * 0.35;
       if (bulb) bulb.emissiveIntensity = night * 5;

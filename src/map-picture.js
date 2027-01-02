@@ -76,19 +76,20 @@ export function drawPin(x, size) {
   x.fill();
 }
 /** The blue sign with the white P, 34 wide. */
-export function drawParking(x) {
-  x.fillStyle = '#0b5cc2';
-  x.strokeStyle = '#fff';
+/** The blue parking sign, or the yellow one of a taxi stop. */
+export function drawParking(x, taxi = false) {
+  x.fillStyle = taxi ? '#f0b44c' : '#0b5cc2';
+  x.strokeStyle = taxi ? '#1a1611' : '#fff';
   x.lineWidth = 3;
   x.beginPath();
   x.roundRect(-17, -17, 34, 34, 7);
   x.fill();
   x.stroke();
-  x.fillStyle = '#fff';
+  x.fillStyle = x.strokeStyle;
   x.font = '700 26px system-ui';
   x.textAlign = 'center';
   x.textBaseline = 'middle';
-  x.fillText('P', 0, 2);
+  x.fillText(taxi ? 'T' : 'P', 0, 2);
 }
 /** The red arrow that stands for the car, pointing up. */
 export function drawCar(x) {
