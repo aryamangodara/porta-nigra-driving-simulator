@@ -1,7 +1,7 @@
 import { inside } from './util.js';
 import { clock } from './arrival.js';
 import { drawCar, drawParking, drawPin, mapShapes, paintTown } from './map-picture.js';
-import { t } from './lang.js';
+import { num, t } from './lang.js';
 import { LOW } from './quality.js';
 import { FOUNTAIN_G, MARX, ZOLLKRAN, DECKS, deckFrame } from './places.js';
 const $ = (s) => document.querySelector(s),
@@ -133,13 +133,18 @@ export class Hud {
       }
     }
   }
-  /** The goal and the time, always in view; never where the finish is. task: what the player has to find */
-  goal(task, arrival, beat, sights, all) {
+  /** The goal and the time, always in view; never where the finish is. task: what the player has to find; gap: seconds behind
+   * the best drive, or null */
+  goal(task, arrival, beat, sights, all, gap = null) {
     const text = t(arrival.done ? 'You found it!' : task),
       run = arrival.from ? clock(arrival.time) : t('Free drive'),
       time =
         beat && beat.from === arrival.from ? t('{time} · beat {best}', { time: run, best: clock(beat.time) }) : run;
-    this.task(text, time, t('Sights {n}/{all}', { n: sights, all }));
+    this.task(
+      text,
+      gap === null ? time : t('{time} · {gap} s', { time, gap: (gap < 0 ? '−' : '+') + num(Math.abs(gap), 1) }),
+      t('Sights {n}/{all}', { n: sights, all }),
+    );
   }
   /** Three short texts: what to do, the one that counts, and a small one. */
   task(text, strong, small) {

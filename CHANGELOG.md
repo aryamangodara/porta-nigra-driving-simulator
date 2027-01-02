@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.24.0 (2027-01-02)
+
+### Added
+
+- Race against your own best drive: a blue see-through car shows the best timed run from the same start, and the seconds gained or lost stand beside the time. A switch in the settings hides it
+
 ## 1.23.0 (2027-01-02)
 
 ### Added

@@ -406,6 +406,49 @@ function taxiSign() {
   return sign;
 }
 
+/**
+ * A blue copy of the car that one can see through: dots instead of glass, because the alpha channel is taken, see post.js.
+ * there: 0 (gone) to 1.
+ */
+export function ghostCar({ root, body, wheels }) {
+  const there = { value: 0 },
+    look = new THREE.MeshStandardMaterial({
+      color: 0x3d8fe0,
+      emissive: 0x2f7fd6,
+      emissiveIntensity: 0.3,
+      roughness: 0.35,
+    }),
+    ghost = new THREE.Group();
+  look.onBeforeCompile = (s) => {
+    s.uniforms.uThere = there;
+    s.fragmentShader =
+      'uniform float uThere;\n' +
+      s.fragmentShader.replace(
+        'void main() {',
+        'void main() { if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) >= uThere) discard;',
+      );
+  };
+  look.customProgramCacheKey = () => 'ghost';
+  const add = (from, to) => {
+    const m = new THREE.Mesh(from.geometry, look);
+    m.frustumCulled = false;
+    to.add(m);
+    return m;
+  };
+  add(body.children[0], ghost);
+  for (const w of wheels) {
+    const g = new THREE.Group();
+    g.position.copy(w.pivot.position);
+    for (const c of w.spin.children.slice(0, 2)) add(c, g).rotation.y = c.rotation.y;
+    ghost.add(g);
+  }
+  ghost.userData.moves = true;
+  ghost.visible = false;
+  rigid(ghost);
+  root.parent?.add(ghost);
+  return { root: ghost, there };
+}
+
 function finish(color) {
   const { colour, finish: f } = paintwork(),
     lights = { uHead: { value: 0 }, uTail: { value: 0 } },

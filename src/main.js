@@ -37,6 +37,7 @@ import { Progress } from './progress.js';
 import { BUTTON, Gamepads, Repeat, rumble } from './gamepad.js';
 import * as padMenu from './pad-menu.js';
 import { Daily, dayLink, dayUrl, driveOf, faults, find, fromText, GOALS, to, today, untilTomorrow } from './goals.js';
+import { Ghosts, mapSign, Recorder } from './ghost.js';
 import { Hints, TEXTS } from './hints.js';
 import { plan as planShift, RIDES, Taxi } from './taxi.js';
 import { openWays, Routes } from './routes.js';
@@ -64,7 +65,7 @@ import { buildProps, treeGeometry } from './props.js';
 import { buildStation, STATION_SPAWN } from './station.js';
 import { buildDetails } from './details.js';
 import { stance, SHELLS } from './cars.js';
-import { playerCar } from './player-car.js';
+import { ghostCar, playerCar } from './player-car.js';
 import { Car, Colliders } from './physics.js';
 import { Traffic } from './traffic.js';
 import { Sound } from './audio.js';
@@ -164,6 +165,7 @@ resize();
 
 await status('Reading the street map…');
 const map = await (await fetch(`${import.meta.env.BASE_URL}data/map.json`)).json();
+const sign = mapSign(map);
 await Promise.all([
   loadTerrain(`${import.meta.env.BASE_URL}data/terrain.bin`),
   loadPeople(`${import.meta.env.BASE_URL}data/people.bin`),
@@ -515,6 +517,7 @@ const WATER = [
 // floodlights on the gate, headlights, moving street-lamp pool lights
 const player = playerCar();
 scene.add(player.root);
+const ghost = ghostCar(player);
 fx.setCar(player.root);
 const flood = [
   [-6, -26, -2, -8],
@@ -825,6 +828,12 @@ const CAMS = ['Chase camera', 'Far camera', 'Bonnet camera', 'Bumper camera'];
 const linked = challenge(location.search), // a friend's time to beat, from the link
   linkedDay = dayLink(location.search), // or the drive of a day, with a time to beat
   daily = new Daily(...(PERF ? [null] : []));
+/** The best drive from this start, and the one that is being written down. */
+const ghosts = new Ghosts(sign, ...(PERF ? [null] : [])),
+  recorder = new Recorder();
+let rival = null,
+  gap = null, // seconds behind it
+  greeting = 0;
 /** A taxi shift, while there is one. */
 const taxi = new Taxi(...(PERF ? [null] : []));
 let shift = false;
@@ -893,7 +902,12 @@ const finish = () => {
       next: untilTomorrow(),
       url: (where) => dayUrl(GAME, day.day, timed ? arrival.time : 0, where),
     });
-  else finale.open(arrival, timed && record(timed, arrival.time), beat);
+  else {
+    const result = timed && record(timed, arrival.time);
+    if (result?.isNew) ghosts.save(timed, recorder.text(sign));
+    finale.open(arrival, result, beat);
+  }
+  recorder.stop();
   count('finish');
 };
 const dateText = (iso) =>
@@ -983,6 +997,17 @@ const start = (at = SPAWN, from = 'porta', mode = null) => {
   goTo(at);
   arrival.start(from, day?.goal.bay ?? BAY);
   hints.start();
+  const alone = shift || !!day;
+  rival = alone || PERF ? null : ghosts.load(from);
+  gap = null;
+  if (alone) recorder.stop();
+  else recorder.start();
+  clearTimeout(greeting);
+  if (rival && settings.get('ghost'))
+    greeting = setTimeout(
+      () => playing && rival && !photo.on && hud.toast(t('Your best drive is on the road too'), 3600),
+      6000,
+    );
   count('start');
   once(shift ? 'start-taxi' : day ? 'start-day' : `start-${from}`);
   progress.begin();
@@ -1004,6 +1029,9 @@ const goOn = () => {
     traffic.clear(car);
   }
   arrival.resume(d, day?.goal.bay ?? BAY);
+  // the first part of this drive is not written down
+  recorder.stop();
+  rival = gap = null;
   hints.start(d.time);
   if (d.shown) hints.reveal();
   setTime(SKIES.indexOf(d.sky));
@@ -1256,6 +1284,8 @@ $('#start-day').onclick = () => {
 $('#p-show').onclick = () => {
   once('hint-way');
   arrival.free();
+  recorder.stop();
+  rival = gap = null;
   hints.reveal();
   resume();
 };
@@ -1397,6 +1427,8 @@ const actions = {
     sights.jumped();
     const timed = arrival.from && !arrival.done;
     arrival.free();
+    recorder.stop();
+    rival = gap = null;
     hints.moved();
     hud.toast(timed ? t('{place} · free drive, no time', { place: n[0] }) : n[0], timed ? 2600 : undefined);
   },
@@ -1827,7 +1859,12 @@ function frame(now) {
       if (shift) {
         const event = taxi.update(dt, car);
         if (event) ride(event);
-      } else if (arrival.update(dt, car)) finish();
+      } else {
+        const there = arrival.update(dt, car);
+        recorder.add(arrival.time, car);
+        if (rival && (tick & 7) === 0) gap = rival.gap(arrival.time, car.x, car.z);
+        if (there) finish();
+      }
     }
     if (playing && !ended) {
       if ((hintIn -= dt) < 0) {
@@ -1844,6 +1881,7 @@ function frame(now) {
     const { x, z } = day.goal.bay;
     daySpace.update(now / 1000, Math.hypot(car.x - x, car.z - z), uniforms.uNight.value, ended);
   }
+  showGhost();
   taxiStop.update(now / 1000, shift && !ended ? taxi.stop : null, car, uniforms.uNight.value);
   listen(dt, inp.horn);
   if (!paused) {
@@ -1948,7 +1986,15 @@ function frame(now) {
         taxi.state === 'driving' ? t('Tip {sum}', { sum: money(taxi.tip) }) : money(taxi.fares + taxi.tips),
         t('Ride {n} of {all}', { n: taxi.n + 1, all: RIDES }),
       );
-    else hud.goal(day ? find(day.goal) : TASK, arrival, beat, sights.found.size, SIGHTS.length);
+    else
+      hud.goal(
+        day ? find(day.goal) : TASK,
+        arrival,
+        beat,
+        sights.found.size,
+        SIGHTS.length,
+        settings.get('ghost') ? gap : null,
+      );
     panel.update();
   }
   river.update(paused ? 0 : dt, {
@@ -2000,6 +2046,22 @@ function frame(now) {
     }
     frames = ft = 0;
   }
+}
+/** The best drive goes along as a see-through car: it touches nothing and fades out before it is in the way. */
+function showGhost() {
+  const on = !!rival && playing && !ended && settings.get('ghost') && !arrival.done;
+  ghost.root.visible = on;
+  if (!on) return;
+  const at = rival.at(arrival.time),
+    near = Math.min(
+      Math.hypot(at.x - car.x, at.z - car.z),
+      Math.hypot(at.x - camera.position.x, at.z - camera.position.z),
+    ),
+    { y, roll, pitch } = stance(player.spec, at.x, at.z, at.psi);
+  ghost.there.value = 0.68 * THREE.MathUtils.smoothstep(near, 6, 10);
+  ghost.root.visible = near > 6;
+  ghost.root.position.set(at.x, y, at.z);
+  ghost.root.rotation.set(roll, -at.psi, pitch, 'YZX');
 }
 // what the air does with light: sun shafts, lamp halos and headlight beams
 function haze(nt) {
@@ -2224,6 +2286,11 @@ if (import.meta.env.DEV || new URLSearchParams(location.search).has('perf'))
     routes,
     taxi,
     taxiStop,
+    ghost,
+    recorder,
+    get rival() {
+      return rival;
+    },
     get toGoal() {
       return toGoal;
     },

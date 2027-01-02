@@ -78,6 +78,8 @@ The drivable area is a closed outline (`map.outline`), not a rectangle. `area.js
 
 `goals.js` holds the destinations of the drive of the day. The date, hashed, seeds the random numbers that pick one; the last ten are left out, and the start is at least 600 m away. Changing the order of the list changes past and future days, so add new places only at the end, with the date from which they count (`since`). After a change of the map or the list, `__game.checkGoals()` in the browser console must return `{}`: each space is free, level, off the traffic and reachable. There is one parking space for the normal drive and a second one that moves to the destination (`buildParking(...).move(bay)`); `arrival.bay` is the one that counts.
 
+`ghost.js` writes down ten points per second (6 bytes each) and keeps the best drive of each start under `ghost-<start>`, with a sign of the map: after a change of streets or houses old ghosts are dropped. A new best time without a recording also removes the ghost, so that it is always the best drive. The difference in time is measured at the nearest point of the old way, searched only forward. The ghost car is the player's body with a dotted material (`ghostCar()`); it is no collider and no shadow caster.
+
 `taxi.js` runs a shift: `waiting → in → driving → out`, five times, then `done`. `plan()` draws all five rides at the start, with a second street graph that respects one-way signs, so the fare is that of a law-abiding driver. Stops are the destinations of `goals.js`. During a shift `arrival` stands still and there are no hints; `main.js` asks `shift` which of the two is running.
 
 `resume.js` keeps the drive every five seconds, on pause and when the page is hidden. `unpack()` trusts nothing in the browser's storage.
