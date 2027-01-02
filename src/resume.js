@@ -1,6 +1,7 @@
 // Keeps an unfinished drive in the browser, so that it can go on after the tab was closed. No Three.js in here, so that it
 // can be tested on its own.
 import { STARTS } from './arrival.js';
+import { playable } from './goals.js';
 import { SKIES, SKY_WEATHERS } from './settings.js';
 import { browserStore } from './store.js';
 
@@ -16,10 +17,10 @@ const start = (v) => v === null || (typeof v === 'string' && Object.hasOwn(START
 /**
  * begun: where the drive began, from: the same for a timed run, null for a free one; time, dist, top: see Arrival;
  * x, z, psi: the car; sky, weather: names; street: the last one; beat: { time, from } of a challenge, or null;
- * shown: the way has been shown.
+ * shown: the way has been shown; day: the date of a drive of the day, or null.
  */
 export const pack = (
-  { begun, from, time, dist, top, x, z, psi, sky, weather, street, beat, shown },
+  { begun, from, time, dist, top, x, z, psi, sky, weather, street, beat, shown, day = null },
   now = Date.now(),
 ) =>
   JSON.stringify({
@@ -38,6 +39,7 @@ export const pack = (
     street: String(street ?? '').slice(0, 60),
     beat: beat && { time: beat.time, from: beat.from },
     shown: !!shown,
+    day,
   });
 /** The drive in this text, or null if it is broken, too old or too short. */
 export function unpack(text, now = Date.now()) {
@@ -61,6 +63,7 @@ export function unpack(text, now = Date.now()) {
     SKIES.includes(d.sky) &&
     SKY_WEATHERS.includes(d.weather) &&
     typeof d.street === 'string' &&
+    (d.day == null || playable(d.day, new Date(now))) &&
     (d.beat === null || (number(d.beat?.time) && d.beat.time > 0 && d.beat.from !== null && start(d.beat.from)));
   return ok ? d : null;
 }

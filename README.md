@@ -62,6 +62,8 @@ An unfinished drive stays in the browser for a week: the start screen offers to 
 
 `?from=whatsapp` (any short word) tells the visit counter where a link was shared. `?beat=3:42&start=uni` opens the game with a time to beat; `start` is `porta`, `uni` or `station` (`dom` works in older links). The share buttons at the finish make such links themselves.
 
+**Drive of the day:** every day has one destination and one start, the same for everyone and worked out from the date in Trier, without a server. `?day=2027-01-03&beat=2:41` opens the drive of that day; past days can be driven, but do not count for the days in a row.
+
 The whole game can be played with a gamepad. Names as on an Xbox controller:
 
 | Button | While driving | In menus and windows |
@@ -123,6 +125,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 | `city-map.js`, `map-picture.js`, `driven.js` | The big map; the town from above, for both maps; which streets have been driven |
 | `gamepad.js`, `pad-menu.js` | What a gamepad says; moving through windows with it |
 | `hints.js`, `routes.js` | Help after a long search; distances along the streets |
+| `goals.js` | The drive of the day: destinations, the rule that picks one, days in a row |
 | `resume.js` | The unfinished drive, kept in the browser |
 | `sights.js`, `photo.js` | The sights with their stamps and facts; photo mode |
 | `river.js`, `landscape.js` | The Mosel with its reflections and the boat; hills, woods and far houses |

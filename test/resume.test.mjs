@@ -17,6 +17,7 @@ const NOW = 1.8e12,
     street: 'Nordallee',
     beat: { time: 300, from: 'porta' },
     shown: false,
+    day: null,
   },
   text = (change = {}, at = NOW) => pack({ ...drive, ...change }, at),
   broken = (change) => JSON.stringify({ ...JSON.parse(text()), ...change });
@@ -50,6 +51,8 @@ test('saved drive: old, short, broken and future ones are none', () => {
     { street: {} },
     { beat: {} },
     { beat: 5 },
+    { day: '2999-01-01' },
+    { day: 7 },
     { time: -5 },
   ])
     assert.equal(unpack(broken(change), NOW), null, JSON.stringify(change));

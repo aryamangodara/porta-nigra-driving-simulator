@@ -6,11 +6,12 @@ import { BRIDGE_SPAWN, KORN_SPAWN, KRAHNEN, WEST_SPAWN, ZOLLKRAN } from '../src/
 const at = (dx, dz, psi = BAY.psi, speed = 0) => ({ x: BAY.x + dx, z: BAY.z + dz, psi, speed });
 
 test('parking: forwards, backwards and a little askew all count', () => {
-  for (const c of [at(0, 0), at(0, 0, BAY.psi + Math.PI), at(0.4, 0.3), at(0, 0, BAY.psi + 0.12)]) assert.ok(inBay(c));
+  for (const c of [at(0, 0), at(0, 0, BAY.psi + Math.PI), at(0.4, 0.3), at(0, 0, BAY.psi + 0.12)])
+    assert.ok(inBay(c, BAY));
 });
 test('parking: across, half out or beside the space does not count', () => {
   for (const c of [at(0, 0, BAY.psi + Math.PI / 2), at(-2, 0), at(0, 1.6), at(0, 0, BAY.psi + 0.6)])
-    assert.ok(!inBay(c));
+    assert.ok(!inBay(c, BAY));
 });
 test('parking: the drive ends once, and only when the car stands still', () => {
   const a = new Arrival();
@@ -80,7 +81,7 @@ test('parking help: leads the car in from wherever it was turned towards the spa
           a = new Arrival();
         let done = false;
         for (let i = 0; i < 60 * 30 && !done; i++) {
-          const h = guide(c);
+          const h = guide(c, BAY);
           assert.ok(h, `help stays on (${dx} ${dz} ${psi}) at ${(c.x - BAY.x).toFixed(1)} ${(c.z - BAY.z).toFixed(1)}`);
           c.speed = Math.max(0, c.speed + (h.throttle * 4 - h.brake * 7 - h.handbrake * 5 - 0.1) / 60);
           c.psi += ((c.speed * Math.tan(h.steer * 0.5)) / 2.69) * (1 / 60);
@@ -92,8 +93,8 @@ test('parking help: leads the car in from wherever it was turned towards the spa
       }
 });
 test('parking help: leaves everybody alone who only drives past', () => {
-  for (const psi of [Math.PI / 2, -Math.PI / 2, Math.PI]) assert.equal(guide(at(-10, 0, BAY.psi + psi, 10)), null);
-  assert.equal(guide(at(-60, 0)), null);
+  for (const psi of [Math.PI / 2, -Math.PI / 2, Math.PI]) assert.equal(guide(at(-10, 0, BAY.psi + psi, 10), BAY), null);
+  assert.equal(guide(at(-60, 0), BAY), null);
 });
 test('parking on map: hidden in central Trier, visible from Römerbrücke and Trier-West', () => {
   for (const p of [[0, 0], [-200, 326], [552, 285], KORN_SPAWN, BRIDGE_SPAWN, ZOLLKRAN, KRAHNEN])
@@ -101,11 +102,11 @@ test('parking on map: hidden in central Trier, visible from Römerbrücke and Tr
   for (const p of [[-1165, 871], [-1257, 863], [-1350, 855], [BAY.x, BAY.z], WEST_SPAWN])
     assert.equal(bayOnMap(p[0], p[1]), true, `visible at ${p[0]}, ${p[1]}`);
 });
-test('start screen: Porta Nigra, university and Hauptbahnhof', () => {
+test('start screen: Porta Nigra, university, Hauptbahnhof and the drive of the day', () => {
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.deepEqual(
     [...page.matchAll(/<button id="(start[a-z-]*)"/g)].map((m) => m[1]),
-    ['start', 'start-uni', 'start-hbf'],
+    ['start', 'start-uni', 'start-hbf', 'start-day'],
   );
   // times from the cathedral that were shared before keep their place
   assert.deepEqual(challenge('?beat=3:42&start=dom'), { time: 222, from: 'dom' });

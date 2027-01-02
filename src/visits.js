@@ -13,6 +13,7 @@ export const EVENTS = {
         'start-porta': 'Started at the Porta Nigra',
         'start-uni': 'Started at the university',
         'start-station': 'Started at the Hauptbahnhof',
+        'start-day': 'Started the drive of the day',
         'drove-1': 'Drove for 1 minute',
         'drove-3': 'Drove for 3 minutes',
         'drove-10': 'Drove for 10 minutes',

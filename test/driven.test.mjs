@@ -81,11 +81,11 @@ test('city map: nothing on it says where the drive ends until the parking sign m
     [1900, 1252],
   ]) /* prettier-ignore */ {
     const what = (sign) => things({ car: { x, z, psi: 0 }, found: new Set(), marker: [5, 5], sign, streets: names }),
-      hidden = what(bayOnMap(x, z));
+      hidden = what(bayOnMap(x, z) ? [1, 2] : null);
     assert.equal(bayOnMap(x, z), false);
     assert.equal(hidden.filter((q) => q.what === 'finish').length, 0);
     assert.deepEqual(
-      what(true).filter((q) => q.what !== 'finish'),
+      what([1, 2]).filter((q) => q.what !== 'finish'),
       hidden,
       'the sign is the only difference',
     );

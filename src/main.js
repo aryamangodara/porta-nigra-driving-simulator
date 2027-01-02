@@ -29,13 +29,14 @@ import {
 } from './places.js';
 import { cutUp, Reach } from './cull.js';
 import { Arrival, BAY, bayOnMap, challenge, clock, guide, record, STARTS } from './arrival.js';
-import { Finale, THANKS } from './finale.js';
+import { Finale, GAME, THANKS } from './finale.js';
 import { Photo } from './photo.js';
 import { SIGHTS, Sights, stamp } from './sights.js';
 import { count, once } from './visits.js';
 import { Progress } from './progress.js';
 import { BUTTON, Gamepads, Repeat, rumble } from './gamepad.js';
 import * as padMenu from './pad-menu.js';
+import { Daily, dayLink, dayUrl, driveOf, faults, find, fromText, GOALS, to, today, untilTomorrow } from './goals.js';
 import { Hints, TEXTS } from './hints.js';
 import { openWays, Routes } from './routes.js';
 import { SavedDrive } from './resume.js';
@@ -274,10 +275,15 @@ const tree = treeGeometry(5),
   station = buildStation(scene, map, T),
   props = buildProps(scene, map, T, surf, [...station.taxis, ...plan.cars], cards, country.river),
   details = buildDetails(scene, map, T, surf),
-  parking = buildParking(scene);
+  parking = buildParking(scene, BAY, { lamp: [0, -1.6] }),
+  daySpace = buildParking(scene, GOALS[0].bay, { like: parking });
+parking.move(BAY);
+daySpace.root.visible = false;
+daySpace.root.userData.moves = true;
+daySpace.root.traverse((m) => (m.frustumCulled = false)); // it is lifted to the height of the ground wherever it goes
 await status('Building the university…');
 const campus = buildCampus(scene, map, T, surf, plan);
-props.heads.push(...station.heads, ...parking.heads, ...campus.heads);
+props.heads.push(...station.heads, [BAY.x, BAY.z - 1.6], ...campus.heads);
 const bollards = buildBollards(scene, details.bollards);
 const firstCol = new Colliders(
     [
@@ -599,7 +605,7 @@ const colliders = new Colliders(
     ...bollards.poles,
     ...west.poles,
     ...cranes.poles,
-    ...parking.poles,
+    [BAY.x + parking.post, BAY.z, 0.06],
     ...campus.poles,
   ],
 );
@@ -658,12 +664,15 @@ const driven = new Driven(
 /** How far it is to the goal along the streets, from everywhere. */
 const _r0 = performance.now(),
   narrow = (x, z) => wallAt(x, z, 0.8),
-  routes = new Routes(openWays(map, narrow)).bridge(15, narrow),
-  toGoal = routes.to(BAY.x, BAY.z);
+  routes = new Routes(openWays(map, narrow)).bridge(15, narrow);
+let toGoal = routes.to(BAY.x, BAY.z);
 console.info(`routes: ${(performance.now() - _r0).toFixed(0)}ms`);
 const hints = new Hints();
 /** Whether the parking sign may be seen on the maps: close to it, or because the player asked for the way. */
-const signOnMap = () => hints.shown || bayOnMap(car.x, car.z);
+const signOnMap = () => {
+  const { x, z } = arrival.bay;
+  return hints.shown || (day ? Math.hypot(car.x - x, car.z - z) < 250 : bayOnMap(car.x, car.z)) ? [x, z] : null;
+};
 const cityMap = new CityMap($('#map'), {
   map,
   base: hud.base,
@@ -809,7 +818,10 @@ let camMode = settings.get('camera'),
   orbit = [0, 0],
   idle = 9;
 const CAMS = ['Chase camera', 'Far camera', 'Bonnet camera', 'Bumper camera'];
-const linked = challenge(location.search); // a friend's time to beat, from the link
+const linked = challenge(location.search), // a friend's time to beat, from the link
+  linkedDay = dayLink(location.search), // or the drive of a day, with a time to beat
+  daily = new Daily(...(PERF ? [null] : []));
+let day = null; // the drive of the day, while it is being driven: { day, from, goal, counts }
 let beat = linked, // the one that counts for this drive
   waiting = false; // a saved drive goes on with the first touch of the controls
 /** An unfinished drive, kept for the next visit. */
@@ -833,6 +845,7 @@ const keepDrive = () => {
     street: hud.shown,
     beat,
     shown: hints.shown,
+    day: day?.day ?? null,
   });
 };
 const arrival = new Arrival(),
@@ -857,39 +870,72 @@ const finish = () => {
   $('#toast').classList.remove('on');
   $('#card').classList.remove('on');
   sound.cheer();
-  finale.open(arrival, arrival.from && record(arrival.from, arrival.time), beat);
+  const timed = arrival.from;
+  if (day)
+    finale.open(arrival, timed && daily.finish(day.day, arrival.time, day.counts), beat, {
+      ...day,
+      date: dateText(day.day),
+      streak: timed && day.counts ? daily.inRow() : 0,
+      next: untilTomorrow(),
+      url: (where) => dayUrl(GAME, day.day, timed ? arrival.time : 0, where),
+    });
+  else finale.open(arrival, timed && record(timed, arrival.time), beat);
   count('finish');
 };
-/** at: where the drive begins, from: the name of that place in STARTS */
+const dateText = (iso) =>
+  new Intl.DateTimeFormat(current(), { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(iso));
+const TASK = "Find the developer's home and park there";
+/** The normal drive, or that of a day: where it ends, and under which sky. iso: the date, or null */
+const setDay = (iso) => {
+  if (iso) {
+    day = { ...driveOf(iso), counts: iso === today() };
+    daySpace.move(day.goal.bay, surf(day.goal.bay.x, day.goal.bay.z) !== 1);
+    // the same for everyone, until the player wants it otherwise
+    setTime(0);
+    setWeather('clear', true);
+    rainAmt = snowAmt = uniforms.uWet.value = uniforms.uSnow.value = 0;
+    picked = true;
+  } else if (day) {
+    day = null;
+    chosenSky();
+    chosenWeather();
+  }
+  daySpace.root.visible = !!day;
+  const { x, z } = day?.goal.bay ?? BAY;
+  toGoal = routes.to(x, z);
+};
+/** at: where the drive begins, from: the name of that place in STARTS, iso: the date of a drive of the day */
 let begun = [SPAWN, 'porta'];
 const STARTING = { porta: SPAWN, station: STATION_SPAWN, uni: UNI_SPAWN, dom: DOM_SPAWN };
-const start = (at = SPAWN, from = 'porta') => {
+const start = (at = SPAWN, from = 'porta', iso = null) => {
   if (playing) return;
   savedDrive.forget();
-  begun = [at, from];
-  beat = linked;
+  begun = [at, from, iso];
+  beat = iso ? linkedDay?.day === iso && linkedDay.beat && { time: linkedDay.beat, from } : linked;
+  setDay(iso);
   goTo(at);
-  arrival.start(from);
+  arrival.start(from, day?.goal.bay ?? BAY);
   hints.start();
   count('start');
-  once(`start-${from}`);
+  once(day ? 'start-day' : `start-${from}`);
   progress.begin();
-  setTimeout(() => playing && !photo.on && hud.toast(t("Find the developer's home and park there"), 4200), 1200);
+  setTimeout(() => playing && !photo.on && hud.toast(t(day ? find(day.goal) : TASK), 4200), 1200);
   play();
 };
 /** Goes on with the saved drive: same place, time, sky and weather. */
 const goOn = () => {
   const d = savedDrive.load();
   if (playing || !d) return;
-  begun = [STARTING[d.begun], d.begun];
+  begun = [STARTING[d.begun], d.begun, d.day];
   beat = d.beat;
+  setDay(d.day);
   goTo([d.x, d.z, d.psi]);
   // a new version of the town may have a house there
   if (![1, 2].includes(surf(d.x, d.z)) || !car.area.has(d.x, d.z, 10) || wallAt(d.x, d.z, 1.5)) {
     respawn();
     traffic.clear(car);
   }
-  arrival.resume(d);
+  arrival.resume(d, day?.goal.bay ?? BAY);
   hints.start(d.time);
   if (d.shown) hints.reveal();
   setTime(SKIES.indexOf(d.sky));
@@ -1086,6 +1132,7 @@ const toMenu = () => {
   keepDrive();
   closePhoto();
   $('#card').classList.remove('on');
+  setDay(null);
   playing = false;
   resume();
   ended = 0;
@@ -1096,6 +1143,7 @@ const toMenu = () => {
   if (!panel.el.hidden) panel.toggle();
   document.activeElement?.blur(); // or Enter would press the button of the last start again
   offerDrive();
+  offerDay();
   $('#menu').classList.remove('off');
   $('#hud').classList.remove('on');
   sound.ctx?.suspend();
@@ -1113,6 +1161,19 @@ const offerDrive = () => {
   say(b.querySelector('small'), () => (d.street ? t('Last seen: {street}', { street: d.street }) : ''));
 };
 $('#go-on').onclick = goOn;
+/** The button for the drive of the day, or of the day in the link. */
+const dayOffered = () => linkedDay?.day ?? today();
+const offerDay = () =>
+  say($('#start-day small'), () => {
+    const { day, from, goal } = driveOf(dayOffered());
+    return t('{date}: {from} {to}', { date: dateText(day), from: t(fromText[from]), to: t(to(goal)) });
+  });
+$('#start-day').classList.toggle('asked', !!linkedDay);
+$('.go').classList.toggle('day', !!linkedDay);
+$('#start-day').onclick = () => {
+  const d = driveOf(dayOffered());
+  start(STARTING[d.from], d.from, d.day);
+};
 $('#p-show').onclick = () => {
   once('hint-way');
   arrival.free();
@@ -1139,6 +1200,14 @@ if (linked) {
     }),
   );
   $('#beat').hidden = false;
+} else if (linkedDay?.beat) {
+  say($('#beat'), () =>
+    t('A friend needed {time} for the drive of {date}. Can you beat that?', {
+      time: clock(linkedDay.beat),
+      date: dateText(linkedDay.day),
+    }),
+  );
+  $('#beat').hidden = false;
 }
 $('#credits dl').innerHTML = THANKS.map(
   ([role, url, name]) =>
@@ -1162,7 +1231,7 @@ addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   if (!playing) {
-    if (e.code === 'Enter' || e.code === 'Space') ($('#go-on').hidden ? $('#start') : $('#go-on')).click();
+    if (e.code === 'Enter' || e.code === 'Space') firstButton().click();
     return;
   }
   if (photo.on) {
@@ -1325,7 +1394,7 @@ function padFrame(dt) {
     root = padRoot();
   if (root) {
     pads.take(pad);
-    const first = $('#go-on').hidden ? $('#start') : $('#go-on'),
+    const first = firstButton(),
       step = repeat.update(dt, pad.way),
       onMap = root.id === 'map';
     if (step && !(onMap && document.activeElement === cityMap.c && pad.stick.some(Boolean)))
@@ -1411,7 +1480,7 @@ function input() {
   if (touch.on && touch.easy && !pad && ![...keys].some((q) => /^(Key[WASD]|Arrow|Space)/.test(q))) {
     // easy driving also leads the car into the parking space, unless the player steers or brakes
     const t = touch.state(),
-      help = arrival.done || t.left || t.right || t.brake || t.fast ? null : guide(car);
+      help = arrival.done || t.left || t.right || t.brake || t.fast ? null : guide(car, arrival.bay);
     if (help) {
       const [c, s] = car.fwd;
       if (traffic.cars.some((o) => Math.hypot(o.x - car.x - c * 4.5, o.z - car.z - s * 4.5) < 2.6))
@@ -1669,7 +1738,7 @@ function frame(now) {
     if (playing && !ended) {
       const s = sights.update(dt, car);
       if (s) showCard(s);
-      progress.update(dt, { near: signOnMap(), stamp: !!s, all: sights.all }).forEach(once);
+      progress.update(dt, { near: !!signOnMap(), stamp: !!s, all: sights.all }).forEach(once);
     }
     if (playing && (tick & 3) === 0) driven.update(car);
     if (waiting && (inp.throttle || inp.brake || Math.abs(inp.steer) > 0.05)) waiting = false;
@@ -1684,7 +1753,11 @@ function frame(now) {
       if (sim - kept > 5 && !waiting) keepDrive();
     }
   }
-  parking.update(now / 1000, Math.hypot(car.x - BAY.x, car.z - BAY.z), uniforms.uNight.value, ended);
+  parking.update(now / 1000, Math.hypot(car.x - BAY.x, car.z - BAY.z), uniforms.uNight.value, ended || day);
+  if (day) {
+    const { x, z } = day.goal.bay;
+    daySpace.update(now / 1000, Math.hypot(car.x - x, car.z - z), uniforms.uNight.value, ended);
+  }
   listen(dt, inp.horn);
   if (!paused) {
     rainAmt = damp(rainAmt, W.rain, 1.2, dt);
@@ -1782,7 +1855,7 @@ function frame(now) {
   if (!W.solid) clouds.update(dt);
   if (playing) {
     hud.update(dt, car, traffic, signOnMap());
-    hud.goal(arrival, beat, sights.found.size, SIGHTS.length);
+    hud.goal(day ? find(day.goal) : TASK, arrival, beat, sights.found.size, SIGHTS.length);
     panel.update();
   }
   river.update(paused ? 0 : dt, {
@@ -2002,7 +2075,9 @@ setTimeout(() => $('#cover')?.remove(), 1500);
 count('visit');
 for (const b of document.querySelectorAll('.go button')) b.hidden = false;
 offerDrive();
-($('#go-on').hidden ? $('#start') : $('#go-on')).focus();
+offerDay();
+const firstButton = () => $(!$('#go-on').hidden ? '#go-on' : linkedDay ? '#start-day' : '#start');
+firstButton().focus();
 // 60 pictures a second are plenty: a 120 Hz screen would only make the computer hot
 let due = 0;
 const loop = (now) => {
@@ -2012,6 +2087,19 @@ const loop = (now) => {
 };
 renderer.setAnimationLoop(loop);
 // for development and the speed test (npm run perf)
+/** What is wrong with a parking space, as a list; empty if nothing is. */
+const checkSpace = (bay) => {
+  const lane = (x, z) =>
+      Math.min(
+        ...traffic.edges.map(({ a, d, L, off }) => {
+          const u = clamp((x - a[0]) * d[0] + (z - a[1]) * d[1], 0, L);
+          return Math.hypot(a[0] + d[0] * u - x, a[1] + d[1] * u - z) - Math.max(...off.map(Math.abs));
+        }),
+      ),
+    list = faults(bay, { surf, height, wall: wallAt, lane, inside: (...p) => car.area.has(...p) }),
+    way = routes.distance(toGoal, bay.x - Math.cos(bay.psi) * 11, bay.z - Math.sin(bay.psi) * 11);
+  return way === null || way > 1e5 ? [...list, 'no way there'] : list;
+};
 if (import.meta.env.DEV || new URLSearchParams(location.search).has('perf'))
   window.__game = {
     clouds,
@@ -2041,7 +2129,12 @@ if (import.meta.env.DEV || new URLSearchParams(location.search).has('perf'))
     driven,
     hints,
     routes,
-    toGoal,
+    get toGoal() {
+      return toGoal;
+    },
+    checkSpace,
+    /** What is wrong with the destinations of the drives of the day: { id: [...] }, empty if nothing is. */
+    checkGoals: () => Object.fromEntries(GOALS.map((g) => [g.id, checkSpace(g.bay)]).filter((q) => q[1].length)),
     savedDrive,
     cityMap,
     hud,

@@ -1,5 +1,5 @@
 import { inside } from './util.js';
-import { BAY, clock } from './arrival.js';
+import { clock } from './arrival.js';
 import { drawCar, drawParking, drawPin, mapShapes, paintTown } from './map-picture.js';
 import { t } from './lang.js';
 import { LOW } from './quality.js';
@@ -27,7 +27,7 @@ export class Hud {
     this.shown = '';
     this.marker = null; // [x, z] chosen on the big map
   }
-  /** sign: the parking sign may be seen on the map */
+  /** sign: [x, z] of the parking sign if it may be seen on the map */
   update(dt, car, traffic, sign) {
     const kmh = Math.abs(car.speed) * 3.6;
     $('#speed').textContent = Math.round(kmh);
@@ -78,7 +78,7 @@ export class Hud {
     }
     // the parking space at the end of the drive, once it may be seen, and the place the player has marked
     for (const [at, draw] of [
-      [sign && [BAY.x, BAY.z], () => drawParking(m)],
+      [sign, () => drawParking(m)],
       [this.marker, () => (m.translate(0, 14), drawPin(m, 26))],
     ]) {
       if (!at) continue;
@@ -134,8 +134,9 @@ export class Hud {
     }
   }
   /** The goal and the time, always in view; never where the finish is. */
-  goal(arrival, beat, sights, all) {
-    const text = t(arrival.done ? 'You found it!' : "Find the developer's home and park there"),
+  /** task: what the player has to find */
+  goal(task, arrival, beat, sights, all) {
+    const text = t(arrival.done ? 'You found it!' : task),
       run = arrival.from ? clock(arrival.time) : t('Free drive'),
       time =
         beat && beat.from === arrival.from ? t('{time} · beat {best}', { time: run, best: clock(beat.time) }) : run;

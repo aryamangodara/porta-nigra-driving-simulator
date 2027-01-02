@@ -1,6 +1,6 @@
-// The parking space in the yard beside the roundabout in Trier-West, where the drive ends.
+// A marked parking space with its sign and a curtain of light: the one where the drive ends, and a second one that moves to
+// the destination of the day.
 import * as THREE from 'three';
-import { BAY } from './arrival.js';
 import { G } from './brand.js';
 import { KERB } from './city.js';
 import { Parts } from './parts.js';
@@ -38,10 +38,24 @@ function board() {
   t.anisotropy = 8;
   return t;
 }
-export function buildParking(scene) {
-  const { x, z, psi, L, W } = BAY,
-    root = new THREE.Group(),
-    turn = new THREE.Matrix4().makeRotationY(-psi).setPosition(x, 0, z),
+function emblem(onTop) {
+  const art = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }),
+    a = art.getContext('2d');
+  a.scale(2.56, 2.56);
+  a.fillStyle = '#e9e8e2';
+  a.fill(new Path2D(G), 'evenodd');
+  const mark = new THREE.CanvasTexture(art);
+  mark.colorSpace = THREE.SRGBColorSpace;
+  mark.anisotropy = 8;
+  return new THREE.MeshStandardMaterial({ map: mark, alphaTest: 0.5, roughness: 0.75, ...onTop });
+}
+/**
+ * like: another parking space, from which pictures and materials are taken; lamp: [x, z] of one on the wall behind, beside the
+ * space. The space lies around its own origin; move() puts it somewhere.
+ */
+export function buildParking(scene, { L, W }, { like, lamp } = {}) {
+  const root = new THREE.Group(),
+    stuff = like?.stuff ?? {},
     add = (geo, mat, shadow = true) => {
       const m = new THREE.Mesh(geo, mat);
       m.castShadow = shadow;
@@ -75,41 +89,39 @@ export function buildParking(scene) {
   flat.push(lay(new THREE.ShapeGeometry(P, 14).translate(-0.33, -0.5, 0), 1.05, -1.25, 0));
   const paint = new Parts();
   for (const g of flat) paint.add(g, '#e9e8e2');
-  const ground = (g) => g.applyMatrix4(turn).translate(0, KERB + 0.012, 0),
+  const ground = (g) => g.translate(0, KERB + 0.012, 0),
     onTop = { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 };
   add(
     ground(paint.geometry()),
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, ...onTop }),
+    (stuff.paint ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, ...onTop })),
     false,
   );
   // the emblem further in, as a picture
-  const art = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }),
-    a = art.getContext('2d');
-  a.scale(2.56, 2.56);
-  a.fillStyle = '#e9e8e2';
-  a.fill(new Path2D(G), 'evenodd');
-  const mark = new THREE.CanvasTexture(art);
-  mark.colorSpace = THREE.SRGBColorSpace;
-  mark.anisotropy = 8;
-  add(
-    ground(lay(new THREE.PlaneGeometry(1, 1), 1.1, 1.05, 0)),
-    new THREE.MeshStandardMaterial({ map: mark, alphaTest: 0.5, roughness: 0.75, ...onTop }),
-    false,
-  );
+  stuff.emblem ??= emblem(onTop);
+  add(ground(lay(new THREE.PlaneGeometry(1, 1), 1.1, 1.05, 0)), stuff.emblem, false);
   // ---- sign at the head of the space, lamp on the wall of the house
   const metal = new Parts(),
-    sx = x + L / 2 + 0.45,
-    face = new THREE.MeshStandardMaterial({ map: board(), roughness: 0.45, emissive: 0xffffff, emissiveIntensity: 0 });
+    sx = L / 2 + 0.45,
+    face = (stuff.face ??= new THREE.MeshStandardMaterial({
+      map: board(),
+      roughness: 0.45,
+      emissive: 0xffffff,
+      emissiveIntensity: 0,
+    }));
   face.emissiveMap = face.map;
-  metal.cyl(0.035, 0.035, 2.75, sx, KERB + 1.37, z, '#9da2a4');
-  metal.box(0.02, 0.96, 0.64, sx - 0.045, KERB + 2.2, z, '#8d9193');
-  add(new THREE.PlaneGeometry(0.62, 0.93).rotateY(-Math.PI / 2).translate(sx - 0.058, KERB + 2.2, z), face, false);
-  const lamp = [x, 827.75];
-  metal.rod([lamp[0], 5.7, 826.2], [lamp[0], 6.15, lamp[1]], 0.03, '#23262a');
-  metal.cyl(0.05, 0.26, 0.2, lamp[0], 6.12, lamp[1], '#23262a');
-  add(metal.geometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.4 }));
-  const bulb = new THREE.MeshStandardMaterial({ color: 0xfff1d8, emissive: 0xffc27a, emissiveIntensity: 0 });
-  add(new THREE.SphereGeometry(0.17, 14, 8).scale(1, 0.55, 1).translate(lamp[0], 6.02, lamp[1]), bulb, false);
+  metal.cyl(0.035, 0.035, 2.75, sx, KERB + 1.37, 0, '#9da2a4');
+  metal.box(0.02, 0.96, 0.64, sx - 0.045, KERB + 2.2, 0, '#8d9193');
+  add(new THREE.PlaneGeometry(0.62, 0.93).rotateY(-Math.PI / 2).translate(sx - 0.058, KERB + 2.2, 0), face, false);
+  let bulb = null;
+  if (lamp) {
+    const [x, z] = lamp;
+    metal.rod([x, 5.7, z - 1.55], [x, 6.15, z], 0.03, '#23262a');
+    metal.cyl(0.05, 0.26, 0.2, x, 6.12, z, '#23262a');
+    bulb = new THREE.MeshStandardMaterial({ color: 0xfff1d8, emissive: 0xffc27a, emissiveIntensity: 0 });
+    add(new THREE.SphereGeometry(0.17, 14, 8).scale(1, 0.55, 1).translate(x, 6.02, z), bulb, false);
+  }
+  stuff.metal ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.4 });
+  add(metal.geometry(), stuff.metal);
   // ---- a soft curtain of light round the space, which shows the way from afar
   const pos = [],
     fade = [],
@@ -150,17 +162,24 @@ export function buildParking(scene) {
   const glow = add(ground(curtain), light, false);
   glow.receiveShadow = false;
   scene.add(root);
+  const move = ({ x, z, psi }, kerb = true) => {
+    root.position.set(x, kerb ? 0 : -KERB, z);
+    root.rotation.y = -psi;
+    root.updateMatrixWorld(true);
+  };
   return {
     root,
-    poles: [[sx, z, 0.06]],
-    heads: [lamp],
+    stuff,
+    move,
+    /** Where the post of the sign stands, and the lamp, in the space's own metres. */
+    post: sx,
     /** d: distance of the car, night: 0 to 1, over: the drive has ended here. */
     update(t, d, night, over) {
       const k = over ? 0 : Math.min(1, Math.max(0, (d - 2.5) / 5)) * Math.min(1, Math.max(0, (150 - d) / 40));
       light.opacity = k * (0.42 + 0.18 * Math.sin(t * 2.6)) * (1 - night * 0.45);
       glow.visible = light.opacity > 0.01;
       face.emissiveIntensity = night * 0.35;
-      bulb.emissiveIntensity = night * 5;
+      if (bulb) bulb.emissiveIntensity = night * 5;
     },
   };
 }

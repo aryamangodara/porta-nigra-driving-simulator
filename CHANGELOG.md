@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.22.0 (2027-01-02)
+
+### Added
+
+- Drive of the day: a new destination in Trier every day, the same for everyone, with its own best time, days in a row and a link to challenge friends. It starts under a clear afternoon sky
+
 ## 1.21.0 (2027-01-02)
 
 ### Added

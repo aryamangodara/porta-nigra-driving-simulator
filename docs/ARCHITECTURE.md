@@ -76,6 +76,8 @@ The drivable area is a closed outline (`map.outline`), not a rectangle. `area.js
 
 `routes.js` makes a graph of all ways a car fits through and runs Dijkstra once while loading (about 30 ms on a PC; the console says how long). `hints.js` gets the distance along the streets twice a second and decides what to say. It says "warmer" or "colder", never more. Texts, tests and comments must not name the place where the drive ends.
 
+`goals.js` holds the destinations of the drive of the day. The date, hashed, seeds the random numbers that pick one; the last ten are left out, and the start is at least 600 m away. Changing the order of the list changes past and future days, so add new places only at the end, with the date from which they count (`since`). After a change of the map or the list, `__game.checkGoals()` in the browser console must return `{}`: each space is free, level, off the traffic and reachable. There is one parking space for the normal drive and a second one that moves to the destination (`buildParking(...).move(bay)`); `arrival.bay` is the one that counts.
+
 `resume.js` keeps the drive every five seconds, on pause and when the page is hidden. `unpack()` trusts nothing in the browser's storage.
 
 ## Sound

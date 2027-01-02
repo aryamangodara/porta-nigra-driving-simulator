@@ -1,6 +1,5 @@
 // The big map in its own window. The game stands still behind it, so it is drawn only when something changes.
 import { Area } from './area.js';
-import { BAY } from './arrival.js';
 import { num, say, t } from './lang.js';
 import { drawCar, drawParking, drawPin, paintTown } from './map-picture.js';
 import { SIGHTS } from './sights.js';
@@ -8,14 +7,14 @@ import { clamp } from './util.js';
 
 const FONT = 'system-ui, sans-serif';
 /**
- * Everything that is drawn above the town, in the order in which it may claim its place. sign: the parking sign may be seen.
+ * Everything that is drawn above the town, in the order in which it may claim its place. sign: [x, z] of the parking sign if it may be seen.
  * While it may not, nothing in this list says so either.
  */
 export function things({ car, found, marker, sign, blocks = [], streets = [] }) {
   return [
     { what: 'car', at: [car.x, car.z], psi: car.psi },
     ...(marker ? [{ what: 'marker', at: marker }] : []),
-    ...(sign ? [{ what: 'finish', at: [BAY.x, BAY.z] }] : []),
+    ...(sign ? [{ what: 'finish', at: sign }] : []),
     ...SIGHTS.map((s) => ({
       what: 'sight',
       at: s.at.length > 1 ? [(s.at[0][0] + s.at[1][0]) / 2, (s.at[0][1] + s.at[1][1]) / 2] : s.at[0],

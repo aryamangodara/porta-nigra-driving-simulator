@@ -15,7 +15,7 @@ const SLACK = 0.4; // so far may a wheel stand over the line
 const HOLD = 0.9; // seconds the car has to stand still
 
 /** How far the outermost corner of the car lies outside the space; negative or zero when it is in. */
-export function overhang(car, bay = BAY) {
+export function overhang(car, bay) {
   const [c, s] = [Math.cos(bay.psi), Math.sin(bay.psi)],
     [a, b] = [Math.cos(car.psi), Math.sin(car.psi)];
   let worst = -Infinity;
@@ -27,13 +27,13 @@ export function overhang(car, bay = BAY) {
     }
   return worst;
 }
-export const inBay = (car, bay = BAY) => overhang(car, bay) <= SLACK;
+export const inBay = (car, bay) => overhang(car, bay) <= SLACK;
 
 /**
  * Parking help for easy driving. Once the car has been turned towards the space from its open side it is led in;
  * null as long as it is elsewhere, passes by, or has missed the space.
  */
-export function guide(car, bay = BAY) {
+export function guide(car, bay) {
   const [c, s] = [Math.cos(bay.psi), Math.sin(bay.psi)],
     dx = car.x - bay.x,
     dz = car.z - bay.z,
@@ -69,7 +69,7 @@ export function challenge(search) {
     m = /^(\d{1,3}):([0-5]\d)$/.exec(q.get('beat') ?? ''),
     time = m ? m[1] * 60 + +m[2] : 0,
     from = q.get('start');
-  return time ? { time, from: Object.hasOwn(STARTS, from) ? from : 'porta' } : null;
+  return time && !q.has('day') ? { time, from: Object.hasOwn(STARTS, from) ? from : 'porta' } : null;
 }
 /** Address of the game for sharing: with the time to beat after a timed run, and with the place where it is shared. */
 export function shareUrl(game, { time, from }, where) {
@@ -106,15 +106,16 @@ export class Arrival {
     this.bay = bay;
     this.start();
   }
-  /** from: one of STARTS for a timed run, nothing for a free drive */
-  start(from = null) {
+  /** from: one of STARTS for a timed run, nothing for a free drive; bay: the space to end in */
+  start(from = null, bay = this.bay) {
+    this.bay = bay;
     this.from = from;
     this.time = this.dist = this.top = this.still = 0;
     this.done = false;
   }
   /** Goes on with a drive that was saved: { from, time, dist, top }. */
-  resume({ from, time, dist, top }) {
-    this.start(from);
+  resume({ from, time, dist, top }, bay = this.bay) {
+    this.start(from, bay);
     Object.assign(this, { time, dist, top });
   }
   /** Whoever jumps to a sight drives freely from then on: that time could not be compared. */
