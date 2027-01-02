@@ -46,7 +46,9 @@ export function bindGarage(root, settings, changed) {
     if (r.plate) field.value = plate();
     judge(r.wrong);
   };
-  field.onkeydown = (e) => e.key === 'Enter' && field.blur(); // puts the keyboard of a phone away
+  field.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') field.blur(); // puts the keyboard of a phone away
+  });
   settings.listen((k) => k === 'paint' && show());
   // the keyboard of a phone covers the lower part of the page: the window stays above it
   const seen = window.visualViewport,

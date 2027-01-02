@@ -20,7 +20,7 @@ export async function route(from, to, speed = 15) {
         const x = i * CELL,
           z = j * CELL;
         v = g.border.closed(x, z) ? 0 : (PRICE[g.surf(x, z)] ?? 0);
-        if (v && touches(x, z, 1.3)) v = 0;
+        if (v && touches(x, z, 1.1)) v = 0; // the car itself needs 0.9 on each side
         if (v && touches(x, z, 2.6)) v += 2.5;
         known.set(k, v);
       }
