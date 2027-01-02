@@ -45,6 +45,8 @@ import { plan as planShift, RIDES, Taxi } from './taxi.js';
 import { openWays, Routes } from './routes.js';
 import { SavedDrive } from './resume.js';
 import { buildParking, buildStop } from './parking.js';
+import { bindGarage } from './garage.js';
+import { paintOf } from './plate.js';
 import { buildLandscape, cardGeometry, cardMaterial, treePicture } from './landscape.js';
 import { River } from './river.js';
 import { buildBridges } from './bridge.js';
@@ -1312,10 +1314,18 @@ $('#start').onclick = () => (old ? start(DOM_SPAWN, 'dom') : start());
 $('#start-hbf').onclick = () => start(STATION_SPAWN, 'station');
 $('#start-taxi').onclick = () => start(STATION_SPAWN, 'station', 'taxi');
 $('#start-uni').onclick = () => start(UNI_SPAWN, 'uni');
+/** Where the camera stands round the car while the window "Your car" is open; null: it is closed. */
+let garage = null;
+const openGarage = bindGarage($('#garage'), settings, (open) => {
+  document.body.classList.toggle('garage', open);
+  garage = open ? { ...openSide(), t: 0, aside: $('#garage').getBoundingClientRect().right } : null;
+  snap = true;
+});
 for (const b of document.querySelectorAll('[data-open]'))
   b.onclick = () => {
     if (b.dataset.open === '#map') return openMap();
     if (b.dataset.open === '#sights') showStamps();
+    if (b.dataset.open === '#garage') return openGarage();
     $(b.dataset.open).showModal();
   };
 if (linked) {
@@ -1385,6 +1395,11 @@ const APPLY = {
     settled = false;
     tried = slow = retry = 0;
     resize();
+  },
+  paint: (v) => player.setColor(paintOf(v)),
+  plate: (v) => {
+    player.setPlate(v);
+    parking.reserve(v);
   },
   sky: chosenSky,
   weather: chosenWeather,
@@ -1461,7 +1476,7 @@ const actions = {
 };
 const touch = new Touch(actions, LOW);
 settings.listen((k, v) => APPLY[k]?.(v));
-for (const k of ['volume', 'blur', 'size', 'controls']) APPLY[k](settings.get(k));
+for (const k of ['volume', 'blur', 'size', 'controls', 'paint', 'plate']) APPLY[k](settings.get(k));
 bindSettings($('#settings'), settings, { grip: () => gripOn(settings, LOW) });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
@@ -1627,6 +1642,29 @@ const cp = new THREE.Vector3(),
 let camPsi = 0,
   camY = 0;
 const tall = () => clamp(1 - camera.aspect, 0, 0.6) * 38; // widen the view when the phone is upright
+/** How much of the car is seen from r metres away in this direction: 1 if nothing stands in front of it. */
+const seen = (a, r) => {
+  const [c, s] = car.fwd,
+    x = car.x + Math.cos(a) * r,
+    z = car.z + Math.sin(a) * r;
+  return Math.min(
+    ...[-2, -1, 0, 1, 2].map((d) => colliders.rayBlocked(car.x + c * d, car.z + s * d, x, z)),
+    wallAt(x, z, 0.5) ? 0 : 1,
+  );
+};
+/** From where the car is best seen, with its plate: the front if there is room, otherwise the back. */
+const openSide = () => {
+  const far = innerHeight < 460 ? 6.6 : 5.8;
+  let best = null;
+  for (const r of [far, 4.6])
+    for (const d of [0.5, -0.5, 0.3, -0.3, 0.75, -0.75, 2.6, -2.6, 2.85, -2.85, 1, -1]) {
+      const a = car.psi + d,
+        free = Math.min(seen(a - 0.1, r), seen(a, r), seen(a + 0.1, r));
+      if (free === 1) return { a, r };
+      if (!best || free > best.free) best = { a, r, free };
+    }
+  return best;
+};
 function moveCamera(dt) {
   if (import.meta.env.DEV && window.__cam) {
     const v = window.__cam;
@@ -1655,6 +1693,21 @@ function moveCamera(dt) {
   if (idle > 2.5) {
     orbit[0] = damp(orbit[0], 0, 3, dt);
     orbit[1] = damp(orbit[1], 0, 3, dt);
+  }
+  if (garage) {
+    garage.t += dt;
+    const a = garage.a + Math.sin(garage.t * 0.4) * 0.1,
+      r = garage.r,
+      wide = camera.aspect > 1,
+      // the window is on the left, or below: the car goes into the middle of what is left
+      aside = wide ? (garage.aside / innerWidth) * r * 0.445 * camera.aspect : 0;
+    camera.position.set(car.x + Math.cos(a) * r, y0 + 1.45, car.z + Math.sin(a) * r);
+    camera.position.y = Math.max(camera.position.y, height(camera.position.x, camera.position.z) + 0.6);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(car.x - Math.sin(a) * aside, y0 + (wide ? 0.7 : -0.9), car.z + Math.cos(a) * aside);
+    camera.fov = 48 + tall();
+    camera.updateProjectionMatrix();
+    return;
   }
   if (!playing) {
     const a = Math.sin(performance.now() * 0.00005) * 0.45 - 0.95,
@@ -2275,7 +2328,7 @@ $('#loading').remove();
 $('#cover')?.classList.add('off');
 setTimeout(() => $('#cover')?.remove(), 1500);
 count('visit');
-for (const b of document.querySelectorAll('.go button')) b.hidden = false;
+for (const b of document.querySelectorAll('.go button, #my-car')) b.hidden = false;
 offerDrive();
 offerDay();
 const firstButton = () => $(!$('#go-on').hidden ? '#go-on' : linkedDay ? '#start-day' : '#start');

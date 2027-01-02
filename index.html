@@ -432,6 +432,122 @@
           grid-template-columns: 1fr 170px;
         }
       }
+      /* "Your car": beside the car, or below it on an upright screen; nothing else is in the way */
+      #garage {
+        width: min(340px, calc(100vw - 24px));
+        max-height: calc(100dvh - var(--covered, 0px) - 24px);
+        margin: auto auto auto clamp(12px, 5vw, 64px);
+        bottom: var(--covered, 0);
+        padding: 20px 22px;
+      }
+      #garage::backdrop {
+        background: none;
+      }
+      body.garage :is(#menu, #hud, #touch, #toast, #card, #panel, #pause) {
+        opacity: 0 !important;
+      }
+      body.garage #pause::backdrop {
+        opacity: 0;
+      }
+      #garage p {
+        margin: 0;
+      }
+      #garage output {
+        color: #fff;
+        font-weight: 600;
+      }
+      #garage .colours {
+        display: grid;
+        grid-template-columns: repeat(8, minmax(0, 40px));
+        gap: 8px;
+        margin: 8px 0 16px;
+      }
+      #garage .colours input {
+        appearance: none;
+        width: 100%;
+        aspect-ratio: 1;
+        margin: 0;
+        border: 2px solid rgba(255, 255, 255, 0.35);
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.5), transparent 45%), var(--paint);
+        cursor: pointer;
+      }
+      #garage .colours input:checked {
+        border-color: #1a1611;
+        box-shadow: 0 0 0 3px #f0b44c;
+      }
+      #garage .colours input:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 4px;
+      }
+      #garage .plate {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 48px;
+        margin: 8px 0 6px;
+        padding-right: 8px;
+        overflow: hidden;
+        border: 2px solid #111;
+        border-radius: 6px;
+        background: #f7f7f5;
+        color: #111;
+        font:
+          700 28px 'Arial Narrow',
+          Arial,
+          sans-serif;
+      }
+      #garage .plate:focus-within {
+        outline: 2px solid #f0b44c;
+        outline-offset: 2px;
+      }
+      #garage .plate i {
+        align-self: stretch;
+        padding: 20px 8px 0;
+        background: #123f9e;
+        color: #fff;
+        font: 700 15px Arial;
+      }
+      #garage .plate input {
+        flex: 1;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        outline: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-transform: uppercase;
+      }
+      #plate-hint {
+        font-size: 13px;
+      }
+      #plate-hint.wrong {
+        color: #ff9d8a;
+      }
+      #garage form {
+        margin-top: 14px;
+      }
+      @media (orientation: portrait) {
+        #garage {
+          margin: auto auto 12px;
+        }
+      }
+      @media (max-height: 460px) {
+        #garage {
+          width: min(300px, 46vw);
+          padding: 12px 16px;
+        }
+        #garage .colours {
+          margin-bottom: 8px;
+        }
+        #garage form {
+          margin-top: 8px;
+        }
+        #garage form button {
+          padding: 8px 20px;
+        }
+      }
       #pause {
         width: min(320px, calc(100vw - 32px));
         text-align: center;
@@ -1543,6 +1659,7 @@
       <div class="keys">
         <span><kbd>W A S D</kbd>or arrows to drive</span><span><kbd>Space</kbd>handbrake</span
         ><span><kbd>Shift</kbd>boost</span><span><kbd>J</kbd>next sight</span
+        ><button id="my-car" data-open="#garage" hidden>Your car</button
         ><button data-open="#controls">All controls</button><button data-open="#sights">Sights</button
         ><button data-open="#settings">Settings</button>
       </div>
@@ -1564,7 +1681,8 @@
       <p id="p-note" role="status"></p>
       <button id="p-resume" autofocus>Resume</button><button id="p-restart">Restart</button
       ><button data-open="#sights">Sights</button><button data-open="#map">Map</button
-      ><button data-open="#settings">Settings</button><button data-open="#controls">Controls</button
+      ><button data-open="#garage">Your car</button><button data-open="#settings">Settings</button
+      ><button data-open="#controls">Controls</button
       ><button id="p-show" hidden>Show me the way (ends the timed run)</button><button id="p-menu">Main menu</button>
     </dialog>
     <dialog id="controls" aria-labelledby="controls-title">
@@ -1691,6 +1809,27 @@
       <form method="dialog">
         <button>Close</button><button type="button" data-reset class="plain">Reset to defaults</button>
       </form>
+    </dialog>
+    <dialog id="garage" aria-labelledby="garage-title">
+      <h2 id="garage-title">Your car</h2>
+      <p id="paint-title"><span>Colour</span> <output></output></p>
+      <div class="colours" role="radiogroup" aria-labelledby="paint-title"></div>
+      <label for="plate">Number plate</label>
+      <div class="plate">
+        <i aria-hidden="true">D</i><span>TR</span
+        ><input
+          id="plate"
+          maxlength="10"
+          autocomplete="off"
+          autocapitalize="characters"
+          autocorrect="off"
+          spellcheck="false"
+          enterkeyhint="done"
+          aria-describedby="plate-hint"
+        />
+      </div>
+      <p id="plate-hint" role="status"></p>
+      <form method="dialog"><button>Close</button></form>
     </dialog>
     <dialog id="sights" aria-labelledby="sights-title">
       <h2 id="sights-title">Sights</h2>

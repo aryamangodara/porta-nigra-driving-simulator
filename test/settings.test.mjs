@@ -74,7 +74,7 @@ test('settings: the window offers every value there is', () => {
     weathers = readFileSync(new URL('../src/weather.js', import.meta.url), 'utf8');
   for (const w of SKY_WEATHERS) assert.match(weathers, new RegExp(`^  ${w}: \\{`, 'm'));
   for (const [k, rule] of Object.entries(spec())) {
-    if (k === 'muted') continue; // the M key, or the slider at 0
+    if (k === 'muted' || rule.keep) continue; // the M key, or the slider at 0; the car has its own window
     const field = new RegExp(`<(input|select)[^>]*data-set="${k}"[^>]*>([\\s\\S]*?</select>)?`).exec(page);
     assert.ok(field, `${k} is missing in index.html`);
     if (field[1] === 'select')

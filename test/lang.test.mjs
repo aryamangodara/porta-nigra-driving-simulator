@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { COLOURS } from '../src/plate.js';
 import { readdirSync, readFileSync } from 'node:fs';
 import { STARTS } from '../src/arrival.js';
 import { FLAGS } from '../src/flags.js';
@@ -37,7 +38,7 @@ const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'),
   }),
   // names, units and marks that are the same everywhere
   SAME =
-    /^(en|Porta Nigra Drive|Hauptbahnhof|Aryaman Godara|Godara|GoatCounter|GitHub|Open-Meteo|TR AG 007|Export CSV|\W|© 2026 ?(·|Aryaman Godara)?|km\/h|asphalt|N|D|J|K|R|A|Y|LB|RT LT|X RB|C|T|L|H|B|F|G|M|P|\W*\d*°?|[◀▶])$/,
+    /^(en|Porta Nigra Drive|Hauptbahnhof|Aryaman Godara|Godara|GoatCounter|GitHub|Open-Meteo|TR AG 007|Export CSV|\W|© 2026 ?(·|Aryaman Godara)?|km\/h|asphalt|N|D|TR|J|K|R|A|Y|LB|RT LT|X RB|C|T|L|H|B|F|G|M|P|\W*\d*°?|[◀▶])$/,
   used = new Set(
     [
       ...shown(read('index.html').split('<body>')[1]),
@@ -47,6 +48,7 @@ const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'),
       ...Object.values(TEXTS),
       ...Object.values(fromText),
       ...GUESTS.map((g) => g.wish),
+      ...COLOURS.map((c) => c.name),
       ...GOALS.flatMap((g) => [to(g), find(g)]),
       ...SIGHTS.map((s) => s.fact),
       ...Object.values(SPEC).map((s) => s[4]),

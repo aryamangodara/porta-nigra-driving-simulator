@@ -1,5 +1,6 @@
 // A marked parking space with its sign and a curtain of light: the one where the drive ends, and a second one that moves to
 // the destination of the day.
+import { STANDARD } from './plate.js';
 import * as THREE from 'three';
 import { G } from './brand.js';
 import { KERB } from './city.js';
@@ -7,9 +8,11 @@ import { Parts } from './parts.js';
 
 const V2 = (x, y) => new THREE.Vector2(x, y);
 /** Sign: white P on blue, below it a plate that keeps the space for this one car. */
+/** The sign; write(text) puts another number plate on it. */
 function board() {
   const c = Object.assign(document.createElement('canvas'), { width: 512, height: 768 }),
     x = c.getContext('2d'),
+    t = new THREE.CanvasTexture(c),
     plate = (y, h, bg, rim) => {
       x.fillStyle = rim;
       x.beginPath();
@@ -20,20 +23,23 @@ function board() {
       x.roundRect(18, y + 18, 476, h - 36, 24);
       x.fill();
     };
-  x.fillStyle = '#8d9193';
-  x.fillRect(0, 0, 512, 768);
-  plate(0, 512, '#0b4ea2', '#f4f5f3');
-  x.fillStyle = '#f8f9f7';
-  x.textAlign = 'center';
-  x.font = '700 400px "DIN Alternate", Arial, sans-serif';
-  x.fillText('P', 256, 400);
-  plate(520, 244, '#f4f5f3', '#15171a');
-  x.fillStyle = '#15171a';
-  x.font = '600 58px "DIN Alternate", Arial, sans-serif';
-  x.fillText('Reserviert für', 256, 618);
-  x.font = '700 74px "DIN Alternate", Arial, sans-serif';
-  x.fillText('TR AG 007', 256, 710);
-  const t = new THREE.CanvasTexture(c);
+  t.write = (text) => {
+    x.fillStyle = '#8d9193';
+    x.fillRect(0, 0, 512, 768);
+    plate(0, 512, '#0b4ea2', '#f4f5f3');
+    x.fillStyle = '#f8f9f7';
+    x.textAlign = 'center';
+    x.font = '700 400px "DIN Alternate", Arial, sans-serif';
+    x.fillText('P', 256, 400);
+    plate(520, 244, '#f4f5f3', '#15171a');
+    x.fillStyle = '#15171a';
+    x.font = '600 58px "DIN Alternate", Arial, sans-serif';
+    x.fillText('Reserviert für', 256, 618);
+    x.font = '700 74px "DIN Alternate", Arial, sans-serif';
+    x.fillText(text, 256, 710, 440);
+    t.needsUpdate = true;
+  };
+  t.write(STANDARD);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   return t;
@@ -201,6 +207,8 @@ export function buildParking(scene, { L, W }, { like, lamp } = {}) {
     root,
     stuff,
     move,
+    /** Whom the space is kept for; the same sign stands at every space. */
+    reserve: (plate) => face.map.write(plate),
     /** Where the post of the sign stands, and the lamp, in the space's own metres. */
     post: sx,
     /** d: distance of the car, night: 0 to 1, over: the drive has ended here. */

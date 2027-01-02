@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.27.0 (2027-01-02)
+
+### Added
+
+- Your car: choose one of eight colours and your own number plate, in the menu or during a break. The parking sign shows your plate as well
+
 ## 1.26.0 (2027-01-02)
 
 ### Added

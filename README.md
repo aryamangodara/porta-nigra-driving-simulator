@@ -62,6 +62,8 @@ An unfinished drive stays in the browser for a week: the start screen offers to 
 
 `?from=whatsapp` (any short word) tells the visit counter where a link was shared. `?beat=3:42&start=uni` opens the game with a time to beat; `start` is `porta`, `uni` or `station` (`dom` works in older links). The share buttons at the finish make such links themselves.
 
+**Your car:** eight colours and a number plate of your own (`TR`, one or two letters, up to four digits), in the menu and in the pause window. Both stay in the browser. Combinations with a Nazi meaning are refused.
+
 **Weather and grip:** wet streets leave 86 % of the grip, snow 66 %, cobbles a little less. The grip changes as slowly as the streets get wet, dry or white. Clear weather is the fastest for a best time. It can be switched off in the settings, and is off by default in easy driving on phones. The drive of the day is always dry.
 
 **Drift points:** angle (10 to 60 degrees) × speed (m/s) × 0.5 per second of sliding. A new slide within 2 seconds counts double, then three times, up to five. A hit or a spin loses the slide. Circles on one spot are worth half after 15 s and nothing after 30 s. With changed handling no best drift is kept.
@@ -134,6 +136,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 | `gamepad.js`, `pad-menu.js` | What a gamepad says; moving through windows with it |
 | `hints.js`, `routes.js` | Help after a long search; distances along the streets |
 | `drift.js` | Points for sliding |
+| `plate.js`, `garage.js` | Colours and number plate of the player's car, and the window to choose them |
 | `ghost.js` | The best drive from each start, written down and driven again by a see-through car |
 | `taxi.js` | Taxi shifts: guests, fares, tips and the states of a ride |
 | `goals.js` | The drive of the day: destinations, the rule that picks one, days in a row |

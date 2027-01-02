@@ -1,5 +1,6 @@
 // The player's own car, a red fastback saloon made by "Godara". Its shape is in player-body.js, its windows, lamps and
 // shut lines in player-paint.js; here they become meshes, with the parts that stand out from the body and the wheels.
+import { COLOURS, STANDARD } from './plate.js';
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { emblem } from './brand.js';
@@ -341,10 +342,22 @@ function parts() {
   return { gloss, matt, chrome };
 }
 
+/** The plate, and what paints another text on it. */
 function numberPlate(text) {
   const c = Object.assign(document.createElement('canvas'), { width: 1040, height: 220 }),
-    x = c.getContext('2d');
+    x = c.getContext('2d'),
+    t = new THREE.CanvasTexture(c),
+    write = (text) => {
+      paintPlate(x, text);
+      t.needsUpdate = true;
+    };
   x.scale(2, 2);
+  write(text);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return { material: new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 }), write };
+}
+function paintPlate(x, text) {
   x.fillStyle = '#f7f7f5';
   x.fillRect(0, 0, 520, 110);
   x.strokeStyle = '#111';
@@ -356,16 +369,13 @@ function numberPlate(text) {
   for (let i = 0; i < 12; i++)
     x.fillRect(27.5 + Math.cos((i * Math.PI) / 6) * 13, 32.5 + Math.sin((i * Math.PI) / 6) * 13, 3.4, 3.4);
   x.fillStyle = '#fff';
+  x.textBaseline = 'alphabetic';
   x.font = '700 28px Arial';
   x.fillText('D', 19, 92);
   x.fillStyle = '#111';
   x.font = '700 84px "Arial Narrow", Arial';
   x.textBaseline = 'middle';
   x.fillText(text, 68, 60, 430);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 });
 }
 
 /** The yellow sign of a taxi; it glows at night, but is no light of its own. */
@@ -466,7 +476,7 @@ function finish(color) {
   return { m, lights };
 }
 
-export function playerCar(color = '#8a0810') {
+export function playerCar(color = COLOURS[0].hex) {
   const root = new THREE.Group(),
     body = new THREE.Group(),
     { m: shell, lights } = finish(color),
@@ -485,7 +495,7 @@ export function playerCar(color = '#8a0810') {
   );
   add(merge(chrome), MATS.chrome);
   // number plates, and the make in front, behind and on the wheels
-  const plate = numberPlate('TR AG 007'),
+  const plate = numberPlate(STANDARD),
     make = emblem(),
     sign = (geo, mat, side, y, out) => {
       const k = add(geo, mat);
@@ -498,7 +508,7 @@ export function playerCar(color = '#8a0810') {
     [-1, 0.55],
   ]) {
     sign(new THREE.BoxGeometry(0.54, 0.125, 0.012), MATS.dark, side, y, 0.012);
-    sign(new THREE.PlaneGeometry(0.52, 0.112), plate, side, y, 0.0195);
+    sign(new THREE.PlaneGeometry(0.52, 0.112), plate.material, side, y, 0.0195);
   }
   for (const [side, y, r] of [
     [1, 0.505, 0.075],
@@ -539,5 +549,15 @@ export function playerCar(color = '#8a0810') {
   taxi.visible = false;
   body.add(taxi);
   rigid(root);
-  return { root, body, wheels, lights, taxi, spec: SPEC };
+  return {
+    root,
+    body,
+    wheels,
+    lights,
+    taxi,
+    spec: SPEC,
+    /** Only the colour of the paint there is: another material would stop the game to build its shader. */
+    setColor: (hex) => shell.color.set(hex),
+    setPlate: plate.write,
+  };
 }

@@ -1,5 +1,6 @@
 // What the player has chosen for good: sound, camera, picture and so on. No Three.js in here, so that it can be tested on
 // its own. The window that changes it is in settings-window.js.
+import { COLOURS, STANDARD, isPlate } from './plate.js';
 import { browserStore } from './store.js';
 const KEY = 'settings',
   VERSION = 1,
@@ -10,7 +11,7 @@ export const SKIES = ['afternoon', 'golden', 'night'];
 export const SKY_WEATHERS = ['clear', 'sunny', 'cloudy', 'rain', 'storm', 'fog', 'snow'];
 
 /**
- * Every setting: the values it may have (a list, or the lowest and highest number) and its default.
+ * Every setting: the values it may have (a list, the lowest and highest number, or a test) and its default.
  * low: a phone or tablet, calm: the system asks for less movement.
  */
 export const spec = ({ low = false, calm = false } = {}) => ({
@@ -26,14 +27,17 @@ export const spec = ({ low = false, calm = false } = {}) => ({
   sky: { of: ['trier', ...SKIES], is: 'trier' },
   weather: { of: ['trier', ...SKY_WEATHERS], is: 'trier' },
   controls: { of: ['easy', 'manual'], is: 'easy' },
+  // the player's own car, which has its own window and stays when the settings are reset
+  paint: { of: COLOURS.map((c) => c.id), is: 'red', keep: true },
+  plate: { test: isPlate, is: STANDARD, keep: true },
 });
 
 /** Does the weather change the grip? Unless chosen otherwise: yes, but not in easy driving on phones. */
 export const gripOn = (settings, low) =>
   settings.get('grip') === 'auto' ? !(low && settings.get('controls') === 'easy') : settings.get('grip');
 
-const fits = ({ of, range }, v) =>
-  of ? of.includes(v) : typeof v === 'number' && v >= range[0] && v <= range[1]; /* NaN fits nowhere */
+const fits = ({ of, range, test }, v) =>
+  test ? test(v) : of ? of.includes(v) : typeof v === 'number' && v >= range[0] && v <= range[1]; /* NaN fits nowhere */
 
 /** Defaults overlaid with what was saved; anything unknown or out of range is dropped. */
 export function sanitize(saved, rules = spec()) {
@@ -87,6 +91,6 @@ export class Settings {
     for (const f of this.hear) f(k, v);
   }
   reset() {
-    for (const [k, rule] of Object.entries(this.rules)) this.set(k, rule.is);
+    for (const [k, rule] of Object.entries(this.rules)) if (!rule.keep) this.set(k, rule.is);
   }
 }
