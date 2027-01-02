@@ -155,6 +155,31 @@ export class Hud {
     $('#goal span').textContent = text;
     $('#goal b').textContent = strong;
   }
+  /** The points of the slide that is going on; score: see drift.js */
+  drift(score) {
+    const now = performance.now();
+    if (now < (this.hold ?? 0)) return; // the last result is still shown
+    if (now < (this.drew ?? 0) + 50) return;
+    this.drew = now;
+    const on = score.sliding && score.points >= 50;
+    this.slide(
+      on ? 'on' : '',
+      on ? num(Math.round(score.points)) + (score.chain > 1 ? ` × ${score.chain}` : '') : null,
+    );
+  }
+  /** A slide has ended: what it brought, for a moment. */
+  drifted({ type, points, isNew }) {
+    this.hold = performance.now() + (isNew ? 1600 : 1000);
+    if (type === 'lost') this.slide('on lost', t('Lost'));
+    else this.slide('on bank', `+${num(points)}`, isNew ? t('New best drift!') : '');
+  }
+  slide(look, text, more = '') {
+    const el = (this.el ??= $('#drift'));
+    if (el.className !== look) el.className = look;
+    if (text === null) return; // it fades out with the last number
+    el.firstChild.textContent = text;
+    el.lastChild.textContent = more;
+  }
   toast(s, ms = 1600) {
     const el = $('#toast');
     el.textContent = s;

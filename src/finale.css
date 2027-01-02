@@ -478,6 +478,11 @@
     display: grid;
     grid-auto-columns: 1fr;
   }
+  /* four boxes: two rows */
+  .won dl.four {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+  }
   .won dd {
     font-size: 17px;
     white-space: nowrap;

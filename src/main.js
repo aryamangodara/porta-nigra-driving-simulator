@@ -38,7 +38,9 @@ import { BUTTON, Gamepads, Repeat, rumble } from './gamepad.js';
 import * as padMenu from './pad-menu.js';
 import { Daily, dayLink, dayUrl, driveOf, faults, find, fromText, GOALS, to, today, untilTomorrow } from './goals.js';
 import { Ghosts, mapSign, Recorder } from './ghost.js';
+import { DriftScore } from './drift.js';
 import { Hints, TEXTS } from './hints.js';
+import { changed } from './tuning.js';
 import { plan as planShift, RIDES, Taxi } from './taxi.js';
 import { openWays, Routes } from './routes.js';
 import { SavedDrive } from './resume.js';
@@ -722,8 +724,6 @@ telemetry.onEvent = (e) => {
     JSON.stringify(e, (k, v) => (typeof v === 'number' ? +v.toFixed(2) : v)),
   );
   if (e.type === 'spinout' && e.cause === 'handling') hud.toast(t('Spinout'));
-  else if (e.type === 'drift' && e.duration > 1.5)
-    hud.toast(t('Drift {time} s, {angle}°', { time: num(e.duration, 1), angle: num(e.peak) }));
 };
 let weather = 'clear',
   picked = false;
@@ -828,6 +828,9 @@ const CAMS = ['Chase camera', 'Far camera', 'Bonnet camera', 'Bumper camera'];
 const linked = challenge(location.search), // a friend's time to beat, from the link
   linkedDay = dayLink(location.search), // or the drive of a day, with a time to beat
   daily = new Daily(...(PERF ? [null] : []));
+/** Points for sliding in this drive. */
+const drift = new DriftScore(...(PERF ? [null] : []));
+let fair = true; // the handling is as it came
 /** The best drive from this start, and the one that is being written down. */
 const ghosts = new Ghosts(sign, ...(PERF ? [null] : [])),
   recorder = new Recorder();
@@ -893,19 +896,26 @@ const finish = () => {
   $('#card').classList.remove('on');
   sound.cheer();
   const timed = arrival.from;
-  if (shift) finale.openShift(taxi.bill());
+  const points = drift.sum;
+  if (shift) finale.openShift(taxi.bill(), points);
   else if (day)
-    finale.open(arrival, timed && daily.finish(day.day, arrival.time, day.counts), beat, {
-      ...day,
-      date: dateText(day.day),
-      streak: timed && day.counts ? daily.inRow() : 0,
-      next: untilTomorrow(),
-      url: (where) => dayUrl(GAME, day.day, timed ? arrival.time : 0, where),
-    });
+    finale.open(
+      arrival,
+      timed && daily.finish(day.day, arrival.time, day.counts),
+      beat,
+      {
+        ...day,
+        date: dateText(day.day),
+        streak: timed && day.counts ? daily.inRow() : 0,
+        next: untilTomorrow(),
+        url: (where) => dayUrl(GAME, day.day, timed ? arrival.time : 0, where),
+      },
+      points,
+    );
   else {
     const result = timed && record(timed, arrival.time);
     if (result?.isNew) ghosts.save(timed, recorder.text(sign));
-    finale.open(arrival, result, beat);
+    finale.open(arrival, result, beat, null, points);
   }
   recorder.stop();
   count('finish');
@@ -998,6 +1008,7 @@ const start = (at = SPAWN, from = 'porta', mode = null) => {
   arrival.start(from, day?.goal.bay ?? BAY);
   hints.start();
   const alone = shift || !!day;
+  drift.start();
   rival = alone || PERF ? null : ghosts.load(from);
   gap = null;
   if (alone) recorder.stop();
@@ -1032,6 +1043,7 @@ const goOn = () => {
   // the first part of this drive is not written down
   recorder.stop();
   rival = gap = null;
+  drift.start();
   hints.start(d.time);
   if (d.shown) hints.reveal();
   setTime(SKIES.indexOf(d.sky));
@@ -1200,7 +1212,9 @@ const hold = () => {
 const pause = () => {
   if (paused || ended) return;
   hold();
-  $('#p-note').textContent = '';
+  $('#p-note').textContent = drift.sum
+    ? `${t('Drift points: {n}', { n: num(drift.sum) })} · ${t('Best drift: {n}', { n: num(drift.best || drift.top) })}`
+    : '';
   $('#p-show').hidden = !hints.offer || hints.shown;
   $('#pause').showModal();
 };
@@ -1786,6 +1800,10 @@ function advance(dt, inp) {
   acc += dt;
   while (acc >= H) {
     car.step(H, inp);
+    if (playing && !ended) {
+      const e = drift.update(H, car, fair);
+      if (e) hud.drifted(e);
+    }
     acc -= H;
   }
   sim += dt;
@@ -1854,6 +1872,7 @@ function frame(now) {
       progress.update(dt, { near: !!signOnMap(), stamp: !!s, all: sights.all }).forEach(once);
     }
     if (playing && (tick & 3) === 0) driven.update(car);
+    if ((tick & 31) === 0) fair = Object.keys(changed(tuning)).length === 1; // only the version
     if (waiting && (inp.throttle || inp.brake || Math.abs(inp.steer) > 0.05)) waiting = false;
     if (playing && !waiting && !ended) {
       if (shift) {
@@ -1995,6 +2014,7 @@ function frame(now) {
         SIGHTS.length,
         settings.get('ghost') ? gap : null,
       );
+    hud.drift(drift);
     panel.update();
   }
   river.update(paused ? 0 : dt, {
@@ -2286,6 +2306,7 @@ if (import.meta.env.DEV || new URLSearchParams(location.search).has('perf'))
     routes,
     taxi,
     taxiStop,
+    drift,
     ghost,
     recorder,
     get rival() {

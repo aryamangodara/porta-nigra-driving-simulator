@@ -74,7 +74,7 @@ export class Finale {
         <p>You explored Trier, found the developer's home and parked there.</p>
         <p class="best"></p>
         <p class="next"></p>
-        <dl><div><dt>Time</dt><dd></dd></div><div><dt>Distance</dt><dd></dd></div><div><dt>Top speed</dt><dd></dd></div></dl>
+        <dl><div><dt>Time</dt><dd></dd></div><div><dt>Distance</dt><dd></dd></div><div><dt>Top speed</dt><dd></dd></div><div><dt>Drift points</dt><dd></dd></div></dl>
         <div class="won-actions">
           <button data-go="again">Drive again</button>
           <button data-go="share" class="plain">Share drive</button>
@@ -238,7 +238,7 @@ export class Finale {
     if (step === 'share') this.note.textContent = t(this.shareNote);
   }
   /** The page after a taxi shift. bill: see bill() in taxi.js */
-  openShift({ fares, tips, sum, dist, before, best, isNew }) {
+  openShift({ fares, tips, sum, dist, before, best, isNew }, points = 0) {
     const km = `${num(dist / 1000, 1)} km`;
     this.url = (where) => `${GAME}?from=${where}`;
     this.text = t('I earned {sum} with five taxi rides through Trier on Porta Nigra Drive.', { sum: money(sum) });
@@ -255,6 +255,7 @@ export class Finale {
         ['Fares', money(fares)],
         ['Tips', money(tips)],
         ['Distance', km],
+        ['Drift points', points && num(points)],
       ],
       picture: [t('Taxi'), money(sum), km],
       place: t('Taxi'),
@@ -264,6 +265,7 @@ export class Finale {
   }
   /** Puts the texts of this drive on the pages and shows the first one. rows: [label, value]; credits: show them by itself */
   fill({ eyebrow, title, text, best, next = '', rows, picture, place, share, credits }) {
+    this.el.querySelector('.won dl').classList.toggle('four', rows.filter((r) => r[1]).length > 3);
     const put = (q, s) => (this.el.querySelector(q).textContent = s);
     this.on = true;
     this.shot = false;
@@ -286,7 +288,7 @@ export class Finale {
   }
   /** best: what record() says about a timed run; a free drive has no time */
   /** day: a drive of the day: { goal, date, streak, next, url() } */
-  open({ time, dist, top, from }, best, beat, day = null) {
+  open({ time, dist, top, from }, best, beat, day = null, points = 0) {
     const km = `${num(dist / 1000, 1)} km`,
       speed = `${Math.round(top * 3.6)} km/h`,
       place = from && t(STARTS[from]),
@@ -347,6 +349,7 @@ export class Finale {
         ['Time', place && clock(time)],
         ['Distance', km],
         ['Top speed', speed],
+        ['Drift points', points && num(points)],
       ],
       picture: [...(day ? [day.goal.name] : []), km, place ? clock(time) : t('Free drive'), speed],
       place: day ? `${day.goal.name} · ${day.date}` : t('Trier-West · Finish'),

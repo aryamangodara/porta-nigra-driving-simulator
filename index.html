@@ -436,10 +436,13 @@
         width: min(320px, calc(100vw - 32px));
         text-align: center;
       }
-      #pause button {
+      #pause button:not([hidden]) {
         display: block;
         width: 100%;
         margin-top: 10px;
+      }
+      #p-note:empty {
+        display: none;
       }
       @media (max-height: 460px) {
         /* the text fills the whole height here */
@@ -465,11 +468,12 @@
           grid-template-columns: 1fr 1fr;
           gap: 10px;
         }
-        #pause h2 {
+        #pause h2,
+        #p-note {
           grid-column: span 2;
           margin: 0;
         }
-        #pause button {
+        #pause button:not([hidden]) {
           margin: 0;
         }
       }
@@ -864,6 +868,46 @@
       }
       #toast.on {
         opacity: 1;
+      }
+      /* points for sliding: below the car, or above it on phones, where the controls are below */
+      #drift {
+        position: fixed;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+        opacity: 0;
+        transition: opacity 0.3s;
+      }
+      #drift.on {
+        opacity: 1;
+      }
+      #drift b {
+        display: block;
+        font-size: calc(28px * var(--hud));
+        line-height: 1.1;
+      }
+      #drift small {
+        font-size: calc(13px * var(--hud));
+        font-weight: 600;
+      }
+      #drift.bank {
+        color: #f0b44c;
+      }
+      #drift.lost {
+        color: #ff8f7d;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #drift.bank b {
+          animation: banked 0.25s;
+        }
+      }
+      @keyframes banked {
+        from {
+          transform: scale(1.35);
+        }
       }
       #panel {
         color-scheme: dark;
@@ -1279,8 +1323,21 @@
         padding: 7px 16px;
         text-align: center;
       }
+      .touch #drift {
+        bottom: auto;
+        top: calc(var(--t) + 94px);
+      }
+      .touch #drift b {
+        font-size: calc(22px * var(--hud));
+      }
       /* upright, there is no room between the map and the dial */
       @media (orientation: portrait) {
+        .touch #drift {
+          left: auto;
+          right: var(--r);
+          transform: none;
+          top: calc(var(--t) + 104px * var(--map) + 10px);
+        }
         .touch #toast {
           top: calc(var(--t) + 104px * var(--map) + 14px + 106px * var(--hud));
           max-width: calc(100vw - 32px);
@@ -1371,6 +1428,7 @@
   <body>
     <div id="hud">
       <div id="goal"><span></span><b></b><small></small></div>
+      <div id="drift" aria-hidden="true"><b></b><small></small></div>
       <div id="nav">
         <div id="street"></div>
         <canvas id="mini" width="360" height="360" role="button" aria-label="Map"></canvas>

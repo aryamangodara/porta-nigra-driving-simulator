@@ -62,6 +62,8 @@ An unfinished drive stays in the browser for a week: the start screen offers to 
 
 `?from=whatsapp` (any short word) tells the visit counter where a link was shared. `?beat=3:42&start=uni` opens the game with a time to beat; `start` is `porta`, `uni` or `station` (`dom` works in older links). The share buttons at the finish make such links themselves.
 
+**Drift points:** angle (10 to 60 degrees) × speed (m/s) × 0.5 per second of sliding. A new slide within 2 seconds counts double, then three times, up to five. A hit or a spin loses the slide. Circles on one spot are worth half after 15 s and nothing after 30 s. With changed handling no best drift is kept.
+
 **Best drive:** the next timed run from the same start shows the best one so far as a blue, see-through car, with the difference in seconds beside the time. A switch in the settings hides it. Free drives, drives that were continued later and drives over 20 minutes are not recorded.
 
 **Taxi:** five guests, 400 m to 1.8 km each, the university only as the last ride. The fare is 4 € plus 2 € for each started 100 m of the shortest legal way. The tip starts at half the fare and falls with bumps and with time beyond 30 km/h; being put back on the road costs 3 €.
@@ -129,6 +131,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 | `city-map.js`, `map-picture.js`, `driven.js` | The big map; the town from above, for both maps; which streets have been driven |
 | `gamepad.js`, `pad-menu.js` | What a gamepad says; moving through windows with it |
 | `hints.js`, `routes.js` | Help after a long search; distances along the streets |
+| `drift.js` | Points for sliding |
 | `ghost.js` | The best drive from each start, written down and driven again by a see-through car |
 | `taxi.js` | Taxi shifts: guests, fares, tips and the states of a ride |
 | `goals.js` | The drive of the day: destinations, the rule that picks one, days in a row |

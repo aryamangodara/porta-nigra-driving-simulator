@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.25.0 (2027-01-02)
+
+### Added
+
+- Drift points: the longer, faster and more sideways a slide, the more it brings, and slides in a row count up to five times. A hit loses the slide. The best drift is remembered
+
 ## 1.24.0 (2027-01-02)
 
 ### Added
