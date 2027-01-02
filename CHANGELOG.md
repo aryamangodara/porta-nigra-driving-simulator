@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.1 (2027-01-02)
+
+### Fixed
+
+- The start at the Hauptbahnhof drove into a lamp post after 6 m. The car now stands in line with the street, with more than 40 m free ahead
+
 ## 1.13.0 (2026-12-30)
 
 ### Added

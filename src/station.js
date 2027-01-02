@@ -15,7 +15,8 @@ const O = [555.34, 308.57],
   CA = Math.cos(A),
   SA = Math.sin(A);
 export const stationWorld = (x, z) => [O[0] + x * CA + z * SA, O[1] - x * SA + z * CA];
-export const STATION_SPAWN = [531, 278.5, 0.88];
+/** On the right-hand side of the street past the square: free for more than 40 m straight ahead, the hall in the picture. */
+export const STATION_SPAWN = [528, 272, 1.36];
 const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 const std = (o) => new THREE.MeshStandardMaterial(o);
 const canvasTex = (w, h, draw) => {
