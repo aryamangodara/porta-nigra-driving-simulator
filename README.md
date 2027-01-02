@@ -119,7 +119,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 | `assist.js`, `touch.js` | Easy mode; on-screen controls |
 | `post.js`, `textures.js`, `weather.js`, `quality.js` | Post-processing; generated textures; weather; PC and phone settings |
 | `hud.js`, `panel.js`, `telemetry.js`, `audio.js`, `voices.js` | Dials and map; tuning panel; logging; sound and its raw material |
-| `visits.js` | Counts visits, starts and finishes with GoatCounter, without cookies; only on the published site |
+| `visits.js`, `progress.js` | Counts visits, starts, finishes and a few steps between them with GoatCounter, without cookies; only on the published site |
 | `parts.js`, `util.js` | Geometry and maths helpers |
 
 `npm run perf` is the speed test: it plays the built game in Google Chrome for about two and a half minutes (full drives from the Hauptmarkt to the Hauptbahnhof and to the Westbahnhof, dense crowds, drifts and crashes, rainy nights) and fails if it lags, freezes, throws an error or gets too heavy. `npm run perf -- --only=crowd` runs just the drives with that word in their name. Close other tabs with the game first. Run it before every release.

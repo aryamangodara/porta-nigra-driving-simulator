@@ -4,6 +4,7 @@ import { version } from '../package.json';
 import { clock, shareUrl, STARTS } from './arrival.js';
 import { G, logo } from './brand.js';
 import { num, t } from './lang.js';
+import { once } from './visits.js';
 
 export const GAME = 'https://aryamangodara.github.io/porta-nigra-driving-simulator/';
 /** The developer's own pages, shown in the credits. */
@@ -165,8 +166,10 @@ export class Finale {
       if (act === 'pause') {
         this.paused = !this.paused;
         this.pauseBtn.textContent = t(this.paused ? 'Resume' : 'Pause');
-      } else if (net) this.send(net);
-      else if (Object.hasOwn(actions, go)) {
+      } else if (net) {
+        once('share');
+        this.send(net);
+      } else if (Object.hasOwn(actions, go)) {
         this.close();
         actions[go]();
       } else if (go) this.show(go);

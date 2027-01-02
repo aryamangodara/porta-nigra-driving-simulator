@@ -26,11 +26,12 @@ import {
   deckBox,
 } from './places.js';
 import { cutUp, Reach } from './cull.js';
-import { Arrival, BAY, challenge, clock, guide, record, STARTS } from './arrival.js';
+import { Arrival, BAY, bayOnMap, challenge, clock, guide, record, STARTS } from './arrival.js';
 import { Finale, THANKS } from './finale.js';
 import { Photo } from './photo.js';
 import { SIGHTS, Sights, stamp } from './sights.js';
-import { count } from './visits.js';
+import { count, once } from './visits.js';
+import { Progress } from './progress.js';
 import { buildParking } from './parking.js';
 import { buildLandscape, cardGeometry, cardMaterial, treePicture } from './landscape.js';
 import { River } from './river.js';
@@ -69,6 +70,7 @@ import { Panel, loadTuning } from './panel.js';
 import { current, initLanguage, num, say, t, translate } from './lang.js';
 import { clamp, damp, angDiff, inside, lerp } from './util.js';
 
+once('loading');
 patchShaders();
 const $ = (s) => document.querySelector(s),
   STEPS = 9, // calls of status() below
@@ -772,6 +774,8 @@ const start = (at = SPAWN, from = 'porta') => {
   sights.jumped();
   arrival.start(from);
   count('start');
+  once(`start-${from}`);
+  progress.begin();
   setTimeout(() => playing && !photo.on && hud.toast(t("Find the developer's home and park there"), 4200), 1200);
   playing = true;
   $('#menu').classList.add('off');
@@ -788,6 +792,7 @@ const resume = () => {
 };
 /** The same drive once more, with a new time. */
 const restart = () => {
+  once('again');
   closePhoto();
   playing = false;
   ended = 0;
@@ -796,7 +801,8 @@ const restart = () => {
   start(...begun);
 };
 // ---- the seven sights: a stamp and a fact for each
-const sights = new Sights();
+const sights = new Sights(),
+  progress = new Progress();
 let cardGone = 0;
 /** The stamp just collected, with its fact, for as long as it takes to read. */
 const showCard = (s) => {
@@ -1033,6 +1039,7 @@ const actions = {
       ],
       d = L.map((l) => Math.hypot(car.x - l[1][0], car.z - l[1][1])),
       n = L[(d.indexOf(Math.min(...d)) + 1) % L.length];
+    once('jump');
     goTo(n[1]);
     sights.jumped();
     const timed = arrival.from && !arrival.done;
@@ -1308,6 +1315,7 @@ function frame(now) {
     if (playing && !ended) {
       const s = sights.update(dt, car);
       if (s) showCard(s);
+      progress.update(dt, { near: bayOnMap(car.x, car.z), stamp: !!s, all: sights.all }).forEach(once);
     }
     if (playing && arrival.update(dt, car)) finish();
   }
@@ -1335,6 +1343,7 @@ function frame(now) {
     flash = Math.max(0, flash - dt * 2.2);
     hemi.intensity = (time === 2 ? 0.8 : 0) + flash * 2.5;
   } // roads soak in 25 s, dry in 40 s
+  const bumped = car.hitForce > 0;
   car.hitForce = 0;
   // one stiff body on four wheels: it tilts with the ground, and the springs take up the rest
   const st = (stood = stance(player.spec, car.x, car.z, car.psi));
@@ -1367,9 +1376,10 @@ function frame(now) {
     facades.cull(camera.position.x, camera.position.z);
   }
   border.update(now / 1000, camera.position.x, camera.position.z, uniforms.uNight.value);
-  if (playing && !paused && car.hitForce > 0 && border.dist(car.x, car.z) < 9 && now - warned > 5000) {
+  if (playing && !paused && bumped && border.dist(car.x, car.z) < 9 && now - warned > 5000) {
     warned = now;
     hud.toast(t('Police: road closed'));
+    once('police');
   }
   grade(dt, time, Math.max(rainAmt, W.cov > 0.8 ? 0.4 : 0), snowAmt);
   haze(nt);

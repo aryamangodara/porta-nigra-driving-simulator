@@ -251,10 +251,10 @@ export default {
   'Damper ratio': 'Dämpfungsgrad',
 
   // privacy
-  'This game sets no cookies and shows no ads. To see how many people play, it counts three things with':
-    'Dieses Spiel setzt keine Cookies und zeigt keine Werbung. Um zu sehen, wie viele Menschen spielen, zählt es drei Dinge mit',
-  ': opening the game, starting a drive and finishing it. With each it notes the kind of browser and device, the screen width, the country or region, and the website or the link that brought you here. GoatCounter uses your IP address for up to eight hours to avoid counting you twice, and does not save it.':
-    ': das Öffnen des Spiels, den Start einer Fahrt und ihr Ende. Dazu hält es jeweils die Art von Browser und Gerät fest, die Bildschirmbreite, das Land oder die Region und die Website oder den Link, über den du gekommen bist. GoatCounter nutzt deine IP-Adresse bis zu acht Stunden lang, um dich nicht doppelt zu zählen, und speichert sie nicht.',
+  'This game sets no cookies and shows no ads. To see how many people play and where they get stuck, it counts a few moments with':
+    'Dieses Spiel setzt keine Cookies und zeigt keine Werbung. Um zu sehen, wie viele Leute spielen und wo sie hängen bleiben, zählt es mit',
+  ': loading and opening the game, starting a drive, some steps on the way (minutes driven, sights found, a closed road, the parking sign, a jump, another drive, sharing) and finishing it. With each it notes the kind of browser and device, the screen width, the country or region, and the website or the link that brought you here. GoatCounter uses your IP address for up to eight hours to avoid counting you twice, and does not save it.':
+    ' einige Momente: das Laden und Öffnen des Spiels, den Beginn einer Fahrt, ein paar Schritte unterwegs (gefahrene Minuten, gefundene Sehenswürdigkeiten, eine gesperrte Straße, das Parkschild, einen Sprung, eine weitere Fahrt, das Teilen) und das Ziel. Dazu hält es jeweils die Art von Browser und Gerät fest, die Bildschirmbreite, das Land oder die Region und die Website oder den Link, über den du gekommen bist. GoatCounter nutzt deine IP-Adresse bis zu acht Stunden lang, um dich nicht doppelt zu zählen, und speichert sie nicht.',
   'The game is hosted by': 'Das Spiel liegt bei',
   'and gets the weather in Trier from': 'und holt das Wetter in Trier von',
   '. Both receive your IP address, as any website does. Your own settings stay in your browser.':

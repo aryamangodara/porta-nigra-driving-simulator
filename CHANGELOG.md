@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.14.0 (2027-01-02)
+
+### Added
+
+- The visit counter now also notes a few steps between start and finish, such as minutes driven or sights found, to see where players get stuck. Still no cookies; the privacy window says what is counted
+
+### Fixed
+
+- The message "Police: road closed" never appeared
+
 ## 1.13.3 (2027-01-02)
 
 ### Fixed

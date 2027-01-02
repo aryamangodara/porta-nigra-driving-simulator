@@ -1,18 +1,47 @@
-// Counts visits, starts and finishes with GoatCounter: no cookies, no script from elsewhere, only one tiny request each.
+// Counts visits, starts, finishes and a few steps between them with GoatCounter: no cookies, no script from elsewhere, only one tiny request each.
 /** The site code from goatcounter.com (<code>.goatcounter.com). Empty: nothing is counted. */
 export const SITE = 'porta-nigra-drive';
 /** Only the published game counts: not the development server, not a copy of it somewhere else. */
 export const HOST = 'aryamangodara.github.io';
-const EVENTS = {
+export const EVENTS = {
     visit: { p: '/', t: 'Opened the game' },
     start: { p: 'start', t: 'Started driving', e: true },
     finish: { p: 'finish', t: 'Finished the drive', e: true },
+    ...Object.fromEntries(
+      Object.entries({
+        loading: 'Started loading',
+        'start-porta': 'Started at the Porta Nigra',
+        'start-uni': 'Started at the university',
+        'start-station': 'Started at the Hauptbahnhof',
+        'drove-1': 'Drove for 1 minute',
+        'drove-3': 'Drove for 3 minutes',
+        'drove-10': 'Drove for 10 minutes',
+        police: 'Stopped by a closed road',
+        'sight-1': 'Collected a sight',
+        'sight-3': 'Collected three sights',
+        'sight-all': 'Collected all sights',
+        near: 'Saw the parking sign',
+        jump: 'Jumped to a sight',
+        again: 'Drove again',
+        share: 'Pressed a share button',
+      }).map(([p, t]) => [p, { p, t, e: true }]),
+    ),
   },
-  OWN = 'not-counted';
+  OWN = 'not-counted',
+  told = new Set();
 
 /** Address that counts this event, or null when this visit is not to be counted. */
 export function countUrl(name, { site, host, search = '', referrer = '', width, robot, framed, own }) {
-  if (!site || host !== HOST || robot || framed || own || new URLSearchParams(search).has('perf')) return null;
+  if (
+    !Object.hasOwn(EVENTS, name) ||
+    !site ||
+    host !== HOST ||
+    robot ||
+    framed ||
+    own ||
+    new URLSearchParams(search).has('perf')
+  )
+    return null;
   const q = new URLSearchParams(EVENTS[name]);
   const tag = new URLSearchParams(search).get('from')?.toLowerCase();
   if (name === 'visit' && /^[a-z0-9-]{1,30}$/.test(tag ?? ''))
@@ -54,4 +83,10 @@ export function count(name) {
   } catch {
     // counting is not worth an error
   }
+}
+/** Counts an event the first time it happens after the page was opened. */
+export function once(name) {
+  if (told.has(name)) return;
+  told.add(name);
+  count(name);
 }

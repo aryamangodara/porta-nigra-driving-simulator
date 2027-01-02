@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countUrl, HOST, SITE } from '../src/visits.js';
+import { countUrl, EVENTS, HOST, SITE } from '../src/visits.js';
 const live = { site: 'example', host: HOST, width: 1512 };
 
 test('counting: a visit, a start and a finish each have their own name', () => {
@@ -43,3 +43,24 @@ test('counting: a tagged link says where the visit comes from', () => {
   assert.equal(new URL(countUrl('start', { ...live, search: '?from=x' })).searchParams.get('r'), null);
 });
 test('counting: the site code is only the code, not the whole address', () => assert.match(SITE, /^[a-z0-9-]*$/));
+test('counting: every name is a short plain word, and no address holds a place or a time', () => {
+  for (const name of Object.keys(EVENTS)) {
+    const url = new URL(countUrl(name, { ...live, search: '?beat=3:42&start=uni' }));
+    assert.match(url.searchParams.get('p'), /^(\/|[a-z]+(-[a-z0-9]+)?)$/);
+    assert.deepEqual(
+      [...url.searchParams.keys()].filter((k) => !['p', 't', 'e', 's', 'rnd'].includes(k)),
+      [],
+    );
+    assert.equal(url.searchParams.get('e'), name === 'visit' ? null : 'true');
+  }
+  for (const no of ['start-dom', 'toString', '']) assert.equal(countUrl(no, live), null);
+});
+test('counting: the first three events are what they always were', () =>
+  assert.deepEqual(
+    ['visit', 'start', 'finish'].map((n) => EVENTS[n]),
+    [
+      { p: '/', t: 'Opened the game' },
+      { p: 'start', t: 'Started driving', e: true },
+      { p: 'finish', t: 'Finished the drive', e: true },
+    ],
+  ));
