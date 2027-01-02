@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.13.2 (2027-01-02)
+
+### Changed
+
+- Esc pauses the drive and goes on with it, like P. Before, it led to the main menu and the drive was lost. The main menu is now only behind its button on the pause screen
+- With the tuning panel open, Esc closes the panel first
+
 ## 1.13.1 (2027-01-02)
 
 ### Fixed

@@ -54,8 +54,7 @@ export default {
   'motion blur': 'Bewegungsunschärfe',
   tuning: 'Tuning',
   mute: 'Ton aus',
-  pause: 'Pause',
-  'main menu': 'Hauptmenü',
+  'or Esc: pause': 'oder Esc: Pause',
   'look around': 'umsehen',
   'Easy: tap an arrow and the car sets off. Steer with the arrows, hold Brake to stop, keep holding to reverse, and hold Fast for more speed. Manual: slide to steer and use Gas, Brake, Drift and Boost. Menu switches between the two and has the camera, photo mode, weather, time of day and more. Drag across the picture to look around.':
     'Einfach: Tippe auf einen Pfeil und das Auto fährt los. Lenke mit den Pfeilen, halte Bremse zum Anhalten, halte weiter für rückwärts und halte Schnell für mehr Tempo. Manuell: Schiebe zum Lenken und nutze Gas, Bremse, Drift und Boost. Im Menü wechselst du zwischen beiden und findest Kamera, Fotomodus, Wetter, Tageszeit und mehr. Ziehe über das Bild, um dich umzusehen.',

@@ -43,8 +43,8 @@ Open the address it prints. `npm run build` writes a static site to `dist/`. Eve
 | J | Next sight: Porta Nigra, Hauptmarkt, cathedral, Hauptbahnhof, Kornmarkt, Römerbrücke, Westbahnhof, university |
 | F | Photo mode: drag to turn, scroll to zoom, W A S D to move, Q / E for the height, F again to save the picture |
 | B | Motion blur on / off |
-| P / M | Pause screen / mute |
-| Esc | Back to the main menu |
+| P or Esc | Pause screen, and back to the drive; Esc closes the tuning panel first |
+| M | Mute |
 | Mouse drag | Look around |
 
 Driving to one of the seven sights earns its stamp and a short fact. After a start or a jump with J, a stamp needs 40 m of driving. The stamps are behind "Seven sights" on the start and pause screens and stay in the browser.

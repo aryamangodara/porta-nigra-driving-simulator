@@ -914,9 +914,11 @@ const pause = () => {
   $('#pause').showModal();
 };
 $('#pause').oncancel = (e) => {
-  e.preventDefault(); // Escape leads to the main menu here too
-  toMenu();
+  e.preventDefault(); // Escape goes on driving, like P
+  resume();
 };
+// pressed twice in a row, a browser may close the window without asking
+$('#pause').onclose = () => paused && !$('#pause').open && resume();
 $('#p-resume').onclick = resume;
 $('#p-restart').onclick = () => restart();
 $('#p-menu').onclick = () => toMenu();
@@ -965,6 +967,7 @@ $('#credits dl').innerHTML = THANKS.map(
 translate(); // what the panel, the end screen and the credits have added
 addEventListener('keydown', (e) => {
   if ($('dialog[open]')) {
+    if (e.code === 'Escape' && e.repeat) e.preventDefault(); // one press, one step
     if (e.code === 'KeyP' && !e.repeat && document.querySelectorAll('dialog[open]').length === 1 && $('#pause').open)
       resume();
     return;
@@ -975,7 +978,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Escape') toMenu();
     return; // the buttons have the keyboard now
   }
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   if (!playing) {
     if (e.code === 'Enter' || e.code === 'Space') $('#start').click();
@@ -1039,7 +1042,7 @@ const actions = {
   KeyM: () => hud.toast(t(sound.mute() ? 'Muted' : 'Sound on')),
   KeyP: () => pause(),
   KeyF: () => openPhoto(),
-  Escape: toMenu,
+  Escape: () => (panel.el.hidden ? pause() : panel.toggle()),
 };
 const touch = new Touch(actions, LOW);
 if (LOW) camMode = 1;
@@ -1656,6 +1659,7 @@ if (import.meta.env.DEV || new URLSearchParams(location.search).has('perf'))
     finale,
     sights,
     photo,
+    sound,
     showCard,
     campus,
     SPOTS: { UNI_SPAWN, MARKET_SPAWN, DOM_SPAWN, STATION_SPAWN, KORN_SPAWN, BRIDGE_SPAWN, WEST_SPAWN },
