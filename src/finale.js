@@ -131,7 +131,7 @@ export class Finale {
       <section class="share" role="dialog" aria-label="Share your drive">
         <img alt="Your parked car" />
         <div>
-          <span class="eyebrow">Trier-West · Finish</span>
+          <span class="eyebrow">Trier · Finish</span>
           <h2>Share your drive</h2>
           <p class="note" aria-live="polite">Challenge your friends to find the developer's home faster than you.</p>
           <button data-net="share" class="all">Share</button>
@@ -352,7 +352,7 @@ export class Finale {
         ['Drift points', points && num(points)],
       ],
       picture: [...(day ? [day.goal.name] : []), km, place ? clock(time) : t('Free drive'), speed],
-      place: day ? `${day.goal.name} · ${day.date}` : t('Trier-West · Finish'),
+      place: day ? `${day.goal.name} · ${day.date}` : t('Trier · Finish'),
       share: day
         ? 'Challenge your friends to be faster than you.'
         : "Challenge your friends to find the developer's home faster than you.",

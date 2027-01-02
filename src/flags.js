@@ -15,4 +15,9 @@ export const FLAGS = {
     2,
     '<path d="M0 0H3V1H0z"/><path fill="#d00" d="M0 .667H3V1.334H0z"/><path fill="#ffce00" d="M0 1.333H3V2H0z"/>',
   ),
+  fr: flag(
+    3,
+    2,
+    '<path fill="#002654" d="M0 0H1V2H0z"/><path fill="#fff" d="M1 0H2V2H1z"/><path fill="#ce1126" d="M2 0H3V2H2z"/>',
+  ),
 };

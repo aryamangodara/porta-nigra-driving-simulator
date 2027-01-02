@@ -7,7 +7,7 @@ import { FLAGS } from '../src/flags.js';
 import { find, fromText, GOALS, to } from '../src/goals.js';
 import { TEXTS } from '../src/hints.js';
 import { GUESTS } from '../src/taxi.js';
-import { choose, LANGS } from '../src/lang.js';
+import { LANGS, addDrafts, choose } from '../src/lang.js';
 import { SIGHTS } from '../src/sights.js';
 import { SPEC } from '../src/tuning.js';
 
@@ -67,6 +67,7 @@ test('languages: the browser, the last choice and the address decide, English is
   assert.equal(choose('xx', undefined, 'ja', 'toString'), 'en');
   assert.equal(choose(), 'en');
 });
+await addDrafts(); // French is checked as well, although it is not offered yet
 for (const [lang, [name, texts]] of Object.entries(LANGS).filter(([l]) => l !== 'en')) {
   test(`${name}: every text the player sees is translated`, () => {
     assert.ok(used.size > 100, `only ${used.size} texts found`);
@@ -86,4 +87,15 @@ for (const [lang, [name, texts]] of Object.entries(LANGS).filter(([l]) => l !== 
 
 test('every language has a flag for the menu', () => {
   assert.deepEqual(Object.keys(FLAGS).sort(), Object.keys(LANGS).sort());
+});
+test('French: a narrow no-break space stands before : ; ! ? and inside « »', () => {
+  for (const [en, fr] of Object.entries(LANGS.fr[1])) {
+    assert.doesNotMatch(fr, / [:;!?»%]|« /, en);
+    assert.doesNotMatch(fr, /[^\s\u202f][;!?»]|«[^\u202f]/u, en);
+  }
+});
+test('drafts are not offered: players see only languages that somebody has checked', () => {
+  const lang = read('src/lang.js');
+  assert.doesNotMatch(lang.match(/export const LANGS = .*/)[0], /fr:/);
+  assert.match(read('src/main.js'), /if \(import\.meta\.env\.DEV\) await addDrafts\(\);/);
 });

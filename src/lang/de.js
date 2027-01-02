@@ -406,7 +406,7 @@ export default {
   // sharing
   'Share your drive': 'Teile deine Fahrt',
   'Your parked car': 'Dein geparktes Auto',
-  'Trier-West · Finish': 'Trier-West · Ziel',
+  'Trier · Finish': 'Trier · Ziel',
   "Challenge your friends to find the developer's home faster than you.":
     'Fordere andere heraus, das Zuhause des Entwicklers schneller zu finden als du.',
   Share: 'Teilen',

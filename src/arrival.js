@@ -5,7 +5,7 @@ import { browserStore } from './store.js';
 /** The parking space at the end of the drive: middle, direction, length and width. */
 export const BAY = { x: -1389.3, z: 829.35, psi: 0, L: 5.6, W: 2.8 };
 const bridge = deckFrame(DECKS.roman);
-/** Only reveal the parking space on the map once the player reaches the Römerbrücke or Trier-West. */
+/** Only reveal the parking space on the map once the player is near. */
 export function bayOnMap(x, z) {
   const [s, t] = bridge.from(x, z);
   return (s >= 0 && Math.abs(t) < 20) || (s >= 175 && z > 600);

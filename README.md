@@ -62,6 +62,8 @@ An unfinished drive stays in the browser for a week: the start screen offers to 
 
 `?from=whatsapp` (any short word) tells the visit counter where a link was shared. `?beat=3:42&start=uni` opens the game with a time to beat; `start` is `porta`, `uni` or `station` (`dom` works in older links). The share buttons at the finish make such links themselves.
 
+**Languages:** English and German. French is written (`src/lang/fr.js`) but not offered yet: first somebody who speaks it at home has to play the game once from start to finish. With `npm run dev` it is in the language menu, or open `?lang=fr`. To release it, move its line in `src/lang.js` from `DRAFTS` to `LANGS`.
+
 **Your car:** eight colours and a number plate of your own (`TR`, one or two letters, up to four digits), in the menu and in the pause window. Both stay in the browser. Combinations with a Nazi meaning are refused.
 
 **Weather and grip:** wet streets leave 86 % of the grip, snow 66 %, cobbles a little less. The grip changes as slowly as the streets get wet, dry or white. Clear weather is the fastest for a best time. It can be switched off in the settings, and is off by default in easy driving on phones. The drive of the day is always dry.

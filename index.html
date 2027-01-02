@@ -430,6 +430,10 @@
       @media (max-width: 400px) {
         #settings label {
           grid-template-columns: 1fr 170px;
+          padding: 2px 0;
+        }
+        #settings label:has([type='checkbox']) {
+          grid-template-columns: 1fr 22px;
         }
       }
       /* "Your car": beside the car, or below it on an upright screen; nothing else is in the way */

@@ -86,7 +86,7 @@ import { SKIES, Settings, gripOn } from './settings.js';
 import { bindSettings } from './settings-window.js';
 import { Touch, immersive } from './touch.js';
 import { Panel, loadTuning } from './panel.js';
-import { current, initLanguage, money, num, say, t, translate } from './lang.js';
+import { addDrafts, current, initLanguage, money, num, say, t, translate, within } from './lang.js';
 import { clamp, damp, angDiff, inside, lerp } from './util.js';
 
 once('loading');
@@ -103,6 +103,7 @@ const $ = (s) => document.querySelector(s),
     await new Promise((r) => setTimeout(r, 30));
   };
 let steps = 0;
+if (import.meta.env.DEV) await addDrafts();
 initLanguage($('#lang'));
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight);
@@ -760,7 +761,7 @@ trierNow().then((n) => {
   say($('#now'), () => {
     const name = t(WEATHERS[n.key].name);
     return t('Trier right now: {weather}, {temp} °C', {
-      weather: current() === 'en' ? name.toLowerCase() : name,
+      weather: within(name),
       temp: num(n.temp),
     });
   });

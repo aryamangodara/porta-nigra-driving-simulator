@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.27.1 (2027-01-02)
+
+### Changed
+
+- French is written and waits for somebody who speaks it at home to check it; until then it is not in the menu
+
 ## 1.27.0 (2027-01-02)
 
 ### Added
@@ -281,7 +287,7 @@
 
 - The monument on the Römerbrücke after photographs: two pillars with their balls and copper flags, the crucifix above the balustrade, and Saint Nicholas in the niche towards the river
 - The viewing balcony opposite, with the bronze block and its small model of the bridge, and the plaque about the 2nd of March 1945
-- An end to the drive: a parking space in Trier-West, shown as a P on the small map. Park there for congratulations, the credits and a window to share the drive; on phones the car helps with parking
+- An end to the drive: a parking space, shown as a P on the small map. Park there for congratulations, the credits and a window to share the drive; on phones the car helps with parking
 - The player's car is now a Godara, with its own emblem
 - Cycle lane with rubber kerbs, turning arrows and a solid centre line on the bridge
 

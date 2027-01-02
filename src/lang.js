@@ -4,8 +4,14 @@
 import { FLAGS } from './flags.js';
 import de from './lang/de.js';
 
-/** Name of each language in that language, and its texts. */
-export const LANGS = { en: ['English', {}], de: ['Deutsch', de] };
+/** Name of each language in that language, its texts, and small: the names of the weather are not written with a capital. */
+export const LANGS = { en: ['English', {}, { small: true }], de: ['Deutsch', de] };
+/** Written, but not offered yet: nobody who speaks it at home has checked it. See the README. */
+export const DRAFTS = { fr: ['Français', () => import('./lang/fr.js'), { small: true }] };
+/** Adds the drafts to the languages, for whoever checks them: main.js does so while developing. */
+export async function addDrafts() {
+  for (const [code, [name, load, how]] of Object.entries(DRAFTS)) LANGS[code] = [name, (await load()).default, how];
+}
 const KEY = 'language';
 
 /** The first language of these that the game knows, otherwise English. Takes codes such as "de" or "de-AT". */
@@ -23,6 +29,8 @@ export const current = () => lang;
 /** The text in the chosen language, with {name} filled in from values. */
 export const t = (text, values = {}) =>
   (LANGS[lang][1][text] ?? text).replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
+/** The name of a weather as it stands in the middle of a sentence. */
+export const within = (text) => (LANGS[lang][2]?.small ? text[0].toLowerCase() + text.slice(1) : text);
 /** A number as it is written in the chosen language: 3.2 or 3,2. */
 export const num = (x, digits = 0) =>
   x.toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
