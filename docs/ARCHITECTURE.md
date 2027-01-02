@@ -78,6 +78,10 @@ The drivable area is a closed outline (`map.outline`), not a rectangle. `area.js
 
 `resume.js` keeps the drive every five seconds, on pause and when the page is hidden. `unpack()` trusts nothing in the browser's storage.
 
+## Sound
+
+Everything is synthesised: `voices.js` computes the loops while the game loads, `audio.js` plays them. What comes from the city has a volume of its own (`this.city`) and is placed by a stereo panner as seen from the camera. `city-sound.js` decides who is heard: three cars (two on phones), each on a voice that changes its car only when it is silent, or there would be clicks. The bells strike the quarters and hours in the time of Trier; the rhythm is made up, not that of the cathedral.
+
 ## Rendering
 
 `post.js` holds the custom passes. `patchShaders()` also changes Three.js shader chunks and must run before materials compile.

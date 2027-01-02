@@ -318,7 +318,7 @@ export function buildStation(scene, map, T) {
       clockT = 5;
       clock.update();
     }
-    train(t);
+    return train(t);
   };
   update(0, 0);
 
@@ -351,6 +351,11 @@ export function buildStation(scene, map, T) {
     poles,
     taxis,
     update,
+    buses: [
+      [582.5, 232.2],
+      [561.6, 238.3],
+      [601.8, 222.6],
+    ].map(([x, z]) => ({ x, z, v: 0, psi: 0, bus: true })),
     heads: [
       [13.5, -5.2],
       [22, -5.2],

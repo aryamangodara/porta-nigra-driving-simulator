@@ -283,17 +283,26 @@ export function buildTrain(root, { line, stop, glowing, M, level = null, late = 
     outD = len + half * 2 - tStop,
     outT = T1 + Math.max(0, outD - D1) / V,
     cycle = inT + wait + outT + 30;
+  const state = { x: 0, z: 0, v: 0, brakes: false, here: false }; // what is heard of it
   const update = (t) => {
     let k = (t + late + inT + 4) % cycle,
+      v = 0,
       d; // first visit is already standing in the station
+    state.brakes = false;
     if (k < inT) {
       const rem = inT - k;
       d = tStop - (rem < T1 ? 0.5 * acc * rem * rem : D1 + V * (rem - T1));
+      v = Math.min(V, acc * rem);
+      state.brakes = rem < T1;
     } else if ((k -= inT) < wait) d = tStop;
     else {
       k -= wait;
       d = tStop + (k < T1 ? 0.5 * acc * k * k : D1 + V * (k - T1));
+      v = Math.min(V, acc * k);
     }
+    state.v = v;
+    state.here = d > -half && d < len + half;
+    [state.x, state.z] = at(Math.min(len, Math.max(0, d)));
     cars.forEach((c, i) => {
       const m = d - half + CAR * (i + 0.5),
         a = at(m - 6),
@@ -304,6 +313,7 @@ export function buildTrain(root, { line, stop, glowing, M, level = null, late = 
       c.position.set(x, KERB + 0.2 + (level?.(x, z) ?? 0), z);
       c.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]);
     });
+    return state;
   };
   update(0);
   return update;

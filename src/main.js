@@ -66,7 +66,8 @@ import { playerCar } from './player-car.js';
 import { Car, Colliders } from './physics.js';
 import { Traffic } from './traffic.js';
 import { Sound } from './audio.js';
-import { skyNow } from './trier-time.js';
+import { Bells } from './city-sound.js';
+import { skyNow, trierTime } from './trier-time.js';
 import { Hud } from './hud.js';
 import { CityMap } from './city-map.js';
 import { cutStreets, Driven } from './driven.js';
@@ -637,7 +638,7 @@ const traffic = new Traffic(scene, map, props.signalState, Q.traffic, surf, (x, 
     return wall;
   }),
   hud = new Hud(map),
-  sound = new Sound(),
+  sound = new Sound(LOW),
   assist = new Assist(
     car,
     colliders,
@@ -1559,6 +1560,46 @@ let sunk = 0; // seconds spent in the river
 /** How far the water carries the car above the river bed; it goes down slowly. */
 let stood = null; // how the car stands on the ground: see stand.js
 const afloat = () => (sunk ? Math.max(0, LEVEL - 0.5 - sunk * 0.75 - height(car.x, car.z)) : 0);
+/** What there is to hear around the camera; the same object every time. */
+const heard = {
+  car,
+  cars: traffic.cars,
+  // the buses in the bays in front of the station stand there with their engines on
+  buses: station.buses,
+  view: { x: 0, z: 0, rx: 1, rz: 0 },
+  train: null,
+  river: 1e3,
+};
+let riverIn = 0,
+  bellsIn = 0;
+const DOM_BELLS = [-85, 392], // the west towers of the cathedral
+  bells = new Bells(),
+  RING = [6, 14, 26, 42, 60]; // metres at which to look for water
+function listen(dt, horn) {
+  const e = camera.matrixWorld.elements,
+    l = Math.hypot(e[0], e[2]) || 1;
+  Object.assign(heard.view, { x: e[12], z: e[14], rx: e[0] / l, rz: e[2] / l });
+  if ((riverIn -= dt) < 0) {
+    riverIn = 0.4;
+    heard.river = 1e3;
+    search: for (const r of car.x < -900 ? RING : [])
+      for (let a = 0; a < 6.28; a += 0.785)
+        if (surf(car.x + Math.cos(a) * r, car.z + Math.sin(a) * r) === 7) {
+          heard.river = r;
+          break search;
+        }
+  }
+  if ((bellsIn -= dt) < 0 && playing && !paused && !photo.on) {
+    bellsIn = 1;
+    const ring = bells.update(performance.now() / 1000, trierTime());
+    if (ring) sound.bells(ring, DOM_BELLS, heard.view);
+  }
+  heard.horn = horn;
+  heard.rain = rainAmt;
+  heard.near = Math.min(Math.hypot(car.x - FOUNTAIN[0], car.z - FOUNTAIN[1]), Math.hypot(car.x - FOUNTAIN_G[0], car.z - FOUNTAIN_G[1])); // prettier-ignore
+  heard.crowd = share * clamp(1.2 - Math.hypot(car.x + 190, car.z - 330) / 90, 0.1, 1);
+  sound.update(dt, heard);
+}
 function advance(dt, inp) {
   acc += dt;
   while (acc >= H) {
@@ -1592,7 +1633,8 @@ function advance(dt, inp) {
   camera.getWorldDirection(people.dir);
   people.update(dt, car, share, rainAmt);
   updateGuests(dt);
-  pigeons.update(dt, car, surf);
+  const birds = pigeons.update(dt, car, surf);
+  if (birds.n) sound.wings(birds, heard.view);
   market.update(dt);
   korn.update(dt);
   particles.update(
@@ -1604,8 +1646,8 @@ function advance(dt, inp) {
     time === 2 ? 0.16 : time === 1 ? 0.6 : 0.85,
     renderer.domElement.height,
   );
-  station.update(dt, sim);
-  west.update(dt);
+  const trains = [station.update(dt, sim), west.update(dt)];
+  heard.train = Math.hypot(trains[0].x - car.x, trains[0].z - car.z) < 600 ? trains[0] : trains[1];
 }
 function frame(now) {
   const raw = Math.max(0, (now - last) / 1000), // never backwards
@@ -1643,13 +1685,7 @@ function frame(now) {
     }
   }
   parking.update(now / 1000, Math.hypot(car.x - BAY.x, car.z - BAY.z), uniforms.uNight.value, ended);
-  sound.update(
-    car,
-    inp.horn,
-    rainAmt,
-    Math.min(...[FOUNTAIN, FOUNTAIN_G].map(([x, z]) => Math.hypot(car.x - x, car.z - z))),
-    share * clamp(1.2 - Math.hypot(car.x + 190, car.z - 330) / 90, 0.1, 1),
-  );
+  listen(dt, inp.horn);
   if (!paused) {
     rainAmt = damp(rainAmt, W.rain, 1.2, dt);
     snowAmt = damp(snowAmt, W.snow, 1.2, dt);

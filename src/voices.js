@@ -105,6 +105,49 @@ export function dropsLoop(seconds, perSecond, seed = 3) {
   return level(out, 0.8);
 }
 
+/** Wings of a flock that takes off: a dozen soft beats a second from each of a few birds. */
+export function wingsLoop(seconds = 1, seed = 7) {
+  const r = rng(seed),
+    len = Math.round(seconds * RATE),
+    out = new Float32Array(len);
+  for (let bird = 0; bird < 4; bird++) {
+    const beats = Math.round(seconds * (11 + bird * 0.7)),
+      a = 0.6 + r() * 0.4,
+      late = r();
+    for (let k = 0; k < beats; k++) {
+      const at = Math.floor(((k + late + (r() - 0.5) * 0.12) / beats) * len),
+        n = Math.round(0.03 * RATE);
+      let soft = 0;
+      for (let i = 0; i < n; i++) {
+        soft += (r() * 2 - 1 - soft) * 0.28;
+        out[(at + i + len) % len] += soft * a * Math.sin((i / n) * Math.PI) ** 2;
+      }
+    }
+  }
+  return level(out, 0.8);
+}
+/** One stroke of a large bell: the partials of a church bell, the deep ones ring longest. Ends in silence. */
+export function bellTone(f = 130, seconds = 4) {
+  const len = Math.round(seconds * RATE),
+    out = new Float32Array(len);
+  for (const [k, a, d] of [
+    [0.5, 0.5, 1.9], // hum
+    [1, 0.6, 1.3], // prime
+    [1.19, 0.5, 1], // the minor third that makes it a bell
+    [1.5, 0.26, 0.7],
+    [2, 0.6, 0.8], // the note one hears
+    [2.52, 0.2, 0.4],
+    [3.01, 0.16, 0.3],
+    [4.02, 0.1, 0.2],
+  ])
+    for (let i = 0; i < len; i++) {
+      const t = i / RATE;
+      out[i] += a * Math.exp(-t / d) * Math.sin(6.28318 * f * k * t);
+    }
+  for (let i = 0; i < len; i++) out[i] *= (1 - Math.exp(-i / RATE / 0.003)) * Math.min(1, (len - 1 - i) / (0.5 * RATE));
+  return level(out, 0.8);
+}
+
 /** How much of each engine loop is heard at these revs; the loudness of the sum stays the same. */
 export function blend(rpm) {
   const g = REVS.map(() => 0);

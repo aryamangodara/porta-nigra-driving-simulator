@@ -54,8 +54,11 @@ export class Pigeons {
     });
     this.t = 0;
   }
+  /** Returns how many took off in this step, and where: { n, x, z }. */
   update(dt, car, surf) {
     this.t += dt;
+    const up = (this.took ??= { n: 0, x: 0, z: 0 });
+    up.n = 0;
     const { o, q } = this;
     this.list.forEach((p, i) => {
       const dx = p.x - car.x,
@@ -64,6 +67,9 @@ export class Pigeons {
         v = Math.hypot(car.vx, car.vz);
       if (!p.up && d < 4 + v * 0.55 && v > 1) {
         p.up = 5 + Math.random() * 3;
+        up.n++;
+        up.x = p.x;
+        up.z = p.z;
         const a = Math.atan2(dz, dx) + (Math.random() - 0.5) * 1.2;
         p.vx = Math.cos(a) * 5.5;
         p.vz = Math.sin(a) * 5.5;
@@ -115,5 +121,6 @@ export class Pigeons {
       this.w[0].instanceMatrix.needsUpdate =
       this.w[1].instanceMatrix.needsUpdate =
         true;
+    return up;
   }
 }

@@ -1,7 +1,7 @@
 // The sound loops must be smooth: no click where they start again, nothing shrill, and all of them equally loud.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FIRES, RATE, REVS, blend, dropsLoop, engineLoop, pinkLoop } from '../src/voices.js';
+import { FIRES, RATE, REVS, bellTone, blend, dropsLoop, engineLoop, pinkLoop, wingsLoop } from '../src/voices.js';
 
 const rms = (a) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length),
   jump = (a) => {
@@ -26,7 +26,7 @@ const rms = (a) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length),
   };
 
 test('loops join their beginning without a click', () => {
-  for (const a of [...REVS.map((r) => engineLoop(r)), pinkLoop(1), dropsLoop(1, 300)]) {
+  for (const a of [...REVS.map((r) => engineLoop(r)), pinkLoop(1), dropsLoop(1, 300), wingsLoop()]) {
     const [seam, most] = jump(a);
     assert.ok(seam <= most * 1.05, `${seam} at the seam, ${most} elsewhere`);
     assert.ok(a.every((v) => Math.abs(v) <= 0.81));
@@ -56,4 +56,12 @@ test('blending two loops keeps the loudness', () => {
     assert.ok(Math.abs(Math.hypot(...g) - 1) < 1e-9);
     assert.ok(g.filter((v) => v > 1e-9).length <= 2);
   }
+});
+
+test('a stroke of the bell begins and ends in silence', () => {
+  const a = bellTone();
+  assert.ok(Math.abs(a[0]) < 0.01 && Math.abs(a.at(-1)) < 0.001);
+  assert.ok(a.every((v) => Math.abs(v) <= 0.81));
+  const part = (from) => rms(a.slice(from * RATE, (from + 0.5) * RATE));
+  assert.ok(part(0) > part(1) && part(1) > part(3), 'it fades');
 });

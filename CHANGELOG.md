@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.21.0 (2027-01-02)
+
+### Added
+
+- The city has its own sounds: passing cars, buses waiting at the station, trains, pigeons taking off, the river, and bells near the cathedral every quarter of an hour. They come from the side on which you see them. Cars ahead may answer the horn
+
 ## 1.20.0 (2027-01-02)
 
 ### Added

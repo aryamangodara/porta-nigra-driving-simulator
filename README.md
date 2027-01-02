@@ -143,7 +143,8 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 | `bollards.js`, `bollard-logic.js` | Retractable bollards: looks and lights; when they open |
 | `assist.js`, `touch.js` | Easy mode; on-screen controls |
 | `post.js`, `textures.js`, `weather.js`, `quality.js` | Post-processing; generated textures; weather; PC and phone settings |
-| `hud.js`, `panel.js`, `telemetry.js`, `audio.js`, `voices.js` | Dials and map; tuning panel; logging; sound and its raw material |
+| `hud.js`, `panel.js`, `telemetry.js` | Dials and map; tuning panel; logging |
+| `audio.js`, `voices.js`, `city-sound.js` | Sound, its raw material, and what is heard of the city: passing cars, trains, bells, pigeons, river |
 | `settings.js`, `settings-window.js`, `store.js` | What the player has chosen; the window for it; the browser's storage |
 | `visits.js`, `progress.js` | Counts visits, starts, finishes and a few steps between them with GoatCounter, without cookies; only on the published site |
 | `parts.js`, `util.js` | Geometry and maths helpers |
