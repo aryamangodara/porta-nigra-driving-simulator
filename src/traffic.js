@@ -91,6 +91,7 @@ export class Traffic {
     });
     this.fleets = Object.fromEntries(types.map((t) => [t, new Fleet(t, (per[t] ?? 0) + 1, scene)]));
     this.time = 0;
+    this.pace = 1; // everybody drives slower in bad weather
     this.cars.forEach((c) => this.spawn(c, { x: 0, z: 0 }, 35));
   }
   /** Frees the road around the player and ahead of them, so that a drive never begins in a queue. */
@@ -316,7 +317,7 @@ export class Traffic {
         tgt[1] += f[0] * c.side;
         if (c.sideT) gap = Math.max(gap, 3.5);
       }
-      want *= c.nice;
+      want *= c.nice * this.pace;
       if (c.stun > 0) {
         c.stun -= dt;
         want = 0;

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sanitize, Settings, SKY_WEATHERS, spec } from '../src/settings.js';
+import { gripOn, sanitize, Settings, SKY_WEATHERS, spec } from '../src/settings.js';
 
 const store = (all = {}) => ({
   all,
@@ -84,4 +84,17 @@ test('settings: the window offers every value there is', () => {
         k,
       );
   }
+});
+test('settings: the weather changes the grip, but not by itself in easy driving on phones', () => {
+  const pc = new Settings({}, store()),
+    phone = new Settings({ low: true }, store());
+  assert.equal(gripOn(pc, false), true);
+  assert.equal(gripOn(phone, true), false);
+  phone.set('controls', 'manual');
+  assert.equal(gripOn(phone, true), true);
+  phone.set('grip', false);
+  assert.equal(gripOn(phone, true), false);
+  phone.set('controls', 'easy');
+  phone.set('grip', true);
+  assert.equal(gripOn(phone, true), true);
 });

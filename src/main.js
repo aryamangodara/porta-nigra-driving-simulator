@@ -80,7 +80,7 @@ import { Telemetry } from './telemetry.js';
 import { Around } from './reflections.js';
 import { Rain, Snow, WEATHERS, trierNow } from './weather.js';
 import { LOW, Q } from './quality.js';
-import { Settings, SKIES } from './settings.js';
+import { SKIES, Settings, gripOn } from './settings.js';
 import { bindSettings } from './settings-window.js';
 import { Touch, immersive } from './touch.js';
 import { Panel, loadTuning } from './panel.js';
@@ -792,7 +792,8 @@ function skids() {
       z = car.z - s * car.b + c * o * 0.77,
       y = car.h[2 + i] + 0.016,
       L = lastW[i];
-    if (car.slip < 0.35) {
+    // water leaves a thin trace at most, snow none
+    if (uniforms.uSnow.value > 0.4 || car.slip < 0.35 + 0.3 * uniforms.uWet.value) {
       lastW[i] = null;
       return;
     }
@@ -804,8 +805,9 @@ function skids() {
     if (d < 0.25) return;
     lastW[i] = [x, z, y];
     if (d > 3) return;
-    const nx = (-(z - L[1]) / d) * 0.095,
-      nz = ((x - L[0]) / d) * 0.095,
+    const wide = 0.095 - 0.045 * uniforms.uWet.value,
+      nx = (-(z - L[1]) / d) * wide,
+      nz = ((x - L[0]) / d) * wide,
       A = [L[0] + nx, L[2], L[1] + nz],
       B = [L[0] - nx, L[2], L[1] - nz],
       C = [x + nx, y, z + nz],
@@ -1460,7 +1462,7 @@ const actions = {
 const touch = new Touch(actions, LOW);
 settings.listen((k, v) => APPLY[k]?.(v));
 for (const k of ['volume', 'blur', 'size', 'controls']) APPLY[k](settings.get(k));
-bindSettings($('#settings'), settings);
+bindSettings($('#settings'), settings, { grip: () => gripOn(settings, LOW) });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     driven.save();
@@ -1792,11 +1794,36 @@ function listen(dt, horn) {
   }
   heard.horn = horn;
   heard.rain = rainAmt;
+  heard.wet = uniforms.uWet.value;
+  heard.white = uniforms.uSnow.value;
   heard.near = Math.min(Math.hypot(car.x - FOUNTAIN[0], car.z - FOUNTAIN[1]), Math.hypot(car.x - FOUNTAIN_G[0], car.z - FOUNTAIN_G[1])); // prettier-ignore
   heard.crowd = share * clamp(1.2 - Math.hypot(car.x + 190, car.z - 330) / 90, 0.1, 1);
   sound.update(dt, heard);
 }
+let slippery = 0; // bit 1: wet, bit 2: white; each message once a visit
+/** The grip follows the streets as they are seen; the drive of the day is the same for everyone, so always dry. */
+function weatherGrip() {
+  const on = !day && gripOn(settings, LOW),
+    [wet, snow] = [uniforms.uWet.value, uniforms.uSnow.value];
+  car.wet = on ? wet : 0;
+  car.snow = on ? snow : 0;
+  traffic.pace = 1 - Math.max(0.1 * wet, 0.2 * snow);
+  const now = snow > 0.4 ? 2 : wet > 0.5 ? 1 : 0;
+  if (
+    !on ||
+    !now ||
+    slippery & now ||
+    !playing ||
+    ended ||
+    (shift ? taxi : arrival).time < 8 ||
+    $('#toast').classList.contains('on')
+  )
+    return;
+  slippery |= now;
+  hud.toast(t(now === 2 ? 'Snow: gently does it' : 'Wet road: brake earlier'), 3200);
+}
 function advance(dt, inp) {
+  weatherGrip();
   acc += dt;
   while (acc >= H) {
     car.step(H, inp);
@@ -2015,7 +2042,7 @@ function frame(now) {
         settings.get('ghost') ? gap : null,
       );
     hud.drift(drift);
-    panel.update();
+    panel.update(car.hold);
   }
   river.update(paused ? 0 : dt, {
     sunDir,

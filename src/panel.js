@@ -70,7 +70,8 @@ export class Panel {
     this.el.hidden = !this.el.hidden;
     document.activeElement?.blur();
   }
-  update() {
+  /** hold: what the weather leaves of the grip */
+  update(hold = 1) {
     const T = this.T,
       r = T.last;
     if (this.el.hidden || !r || r === this.seen) return;
@@ -79,6 +80,7 @@ export class Panel {
     $('#t-slip').textContent = Math.abs(r.slip).toFixed(0) + '°';
     $('#t-spin').textContent = T.spinouts;
     $('#t-peak').textContent = T.peakSlip.toFixed(0) + '°';
+    $('#t-hold').textContent = `${Math.round(hold * 100)} %`;
     $('#t-surf').textContent = t(r.surface);
     $('#t-state').textContent = t(r.drifting ? 'drift' : 'grip');
     const g = this.g,

@@ -148,10 +148,10 @@ export class Sound {
     this.loops = null;
   }
   /**
-   * car: the player's; near, river: metres to the next fountain and to the water; crowd: 0 to 1; cars, buses, train: see
+   * car: the player's; wet, white: the streets, 0 to 1; near, river: metres to the next fountain and to the water; crowd: 0 to 1; cars, buses, train: see
    * main.js; view: where the camera is and what is to the right of it.
    */
-  update(dt, { car, horn, rain, near, crowd, cars, buses, train, river, view }) {
+  update(dt, { car, horn, rain, wet = 0, white = 0, near, crowd, cars, buses, train, river, view }) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime,
       set = (p, v, slow = 0.04) => {
@@ -177,8 +177,9 @@ export class Sound {
     set(this.lp.frequency, 420 + rev * 900 + car.thr * (700 + rev * 1700), 0.13);
     set(this.intake.g.gain, car.thr * (0.03 + rev * 0.13), 0.15);
     set(this.intake.b.frequency, 320 + rev * 520, 0.1);
-    set(this.tyre.g.gain, Math.min(1, car.slip) * 0.42, 0.06);
-    set(this.tyre.b.frequency, 620 + v * 9);
+    // dull in snow; water hisses under the tyres
+    set(this.tyre.g.gain, Math.min(1, car.slip) * 0.42 * (1 - 0.55 * white) + clamp(v / 18, 0, 1) * 0.05 * wet, 0.06);
+    set(this.tyre.b.frequency, (620 + v * 9) * (1 - 0.45 * white) * (1 + 0.5 * wet));
     set(this.wind.g.gain, clamp(v / 45, 0, 1) ** 2 * 0.36, 0.1);
     set(this.road.g.gain, clamp(v / 16, 0, 1) * (0.13 + (car.rough ?? 0) * 0.9), 0.07);
     // gusts: the rain swells and fades a little, never evenly

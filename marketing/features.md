@@ -1,6 +1,6 @@
 # Features
 
-As of version 1.25.0.
+As of version 1.26.0.
 
 ## The city
 
@@ -19,6 +19,7 @@ As of version 1.25.0.
 - Three starting places: Porta Nigra, University, Hauptbahnhof
 - The goal and your time stay in view
 - Drive of the day: a new destination every day, the same for everyone, with days in a row
+- Rain and snow change the grip, if you like
 - Drift points with a multiplier for slides in a row
 - Race against your own best drive, shown as a see-through car
 - Taxi shifts: five guests with their own wishes, fares by the street distance, tips for gentle and quick driving

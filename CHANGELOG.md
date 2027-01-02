@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.26.0 (2027-01-02)
+
+### Added
+
+- Rain and snow change the grip: longer braking, slower traffic, other tyre sounds and hardly any skid marks. It can be switched off in the settings and is off in easy driving on phones
+
 ## 1.25.0 (2027-01-02)
 
 ### Added

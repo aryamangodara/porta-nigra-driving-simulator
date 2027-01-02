@@ -1,11 +1,12 @@
 // The settings window: each field carries the name of its setting in data-set, and shows and changes it.
 import { num, say } from './lang.js';
 
-export function bindSettings(root, settings) {
+/** shown: what a switch shows while its setting is 'auto': { name: () => boolean } */
+export function bindSettings(root, settings, shown = {}) {
   const fields = [...root.querySelectorAll('[data-set]')],
     show = (f) => {
       const v = settings.get(f.dataset.set);
-      if (f.type === 'checkbox') f.checked = v;
+      if (f.type === 'checkbox') f.checked = v === 'auto' ? shown[f.dataset.set]() : v;
       else if (f.type === 'range') f.value = settings.get('muted') ? 0 : Math.round(v * 100);
       else f.value = String(v);
     },

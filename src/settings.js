@@ -20,12 +20,17 @@ export const spec = ({ low = false, calm = false } = {}) => ({
   blur: { of: [true, false], is: !calm },
   rumble: { of: [true, false], is: !calm },
   ghost: { of: [true, false], is: true },
+  grip: { of: ['auto', true, false], is: 'auto' }, // see gripOn()
   size: { of: ['normal', 'large'], is: 'normal' },
   picture: { of: ['auto', 'sharp', 'smooth'], is: 'auto' },
   sky: { of: ['trier', ...SKIES], is: 'trier' },
   weather: { of: ['trier', ...SKY_WEATHERS], is: 'trier' },
   controls: { of: ['easy', 'manual'], is: 'easy' },
 });
+
+/** Does the weather change the grip? Unless chosen otherwise: yes, but not in easy driving on phones. */
+export const gripOn = (settings, low) =>
+  settings.get('grip') === 'auto' ? !(low && settings.get('controls') === 'easy') : settings.get('grip');
 
 const fits = ({ of, range }, v) =>
   of ? of.includes(v) : typeof v === 'number' && v >= range[0] && v <= range[1]; /* NaN fits nowhere */

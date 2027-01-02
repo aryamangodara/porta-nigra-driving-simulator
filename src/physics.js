@@ -9,17 +9,21 @@ const G = 9.81,
   FINAL = 3.9,
   HW = 0.77,
   STEEP = 0.25; // steepest slope that is felt
-const S = (kind, mu, drag, rough, up, bump) => ({ kind, mu, drag, rough, up, bump });
+/** What is left of the grip when it is fully wet, and when it is fully snowed in. */
+const ROAD = [0.86, 0.66],
+  STONES = [0.78, 0.62],
+  LOOSE = [0.85, 0.75];
+const S = (kind, mu, drag, rough, up, bump, weather = ROAD) => ({ kind, mu, drag, rough, up, bump, weather });
 // surface codes from the map raster; mu is multiplied by the asphalt / gravel tuning values
 export const SURF = {
-  0: S('gravel', 1, 40, 0.4, 1, 0.012),
+  0: S('gravel', 1, 40, 0.4, 1, 0.012, LOOSE),
   1: S('asphalt', 1, 14, 0.04, 0, 0.001),
-  2: S('asphalt', 0.92, 20, 0.5, 1, 0.006),
+  2: S('asphalt', 0.92, 20, 0.5, 1, 0.006, STONES),
   3: S('asphalt', 0.96, 16, 0.12, 1, 0.002),
-  4: S('grass', 1, 36, 0.6, 1, 0.014),
+  4: S('grass', 1, 36, 0.6, 1, 0.014, LOOSE),
   5: S('asphalt', 0.95, 20, 0.1, 1, 0.001),
-  6: S('gravel', 1, 42, 0.55, 1, 0.014),
-  7: S('grass', 0.38, 900, 0.2, 1, 0.01), // in the Mosel
+  6: S('gravel', 1, 42, 0.55, 1, 0.014, LOOSE),
+  7: S('grass', 0.38, 900, 0.2, 1, 0.01, [1, 1]), // in the Mosel
 };
 
 export class Colliders {
@@ -96,6 +100,8 @@ export class Car {
       b: spec.wb * 0.51,
     });
     this.slope = null;
+    this.wet = this.snow = 0; // 0 to 1, from the weather
+    this.hold = 1; // what the weather leaves of the grip under the wheels
     this.reset(0, 0, 0);
   }
   reset(x, z, psi) {
@@ -159,8 +165,16 @@ export class Car {
       n = Math.sin(x * 5.1 + Math.sin(z * 3.7) * 2) * Math.sin(z * 4.3 + 1.3);
     return { y: q.up * 0.11 + n * q.bump, q };
   }
+  /** Share of the dry grip that the weather leaves on this surface. */
+  weather(q) {
+    return lerp(lerp(1, q.weather[0], this.wet), q.weather[1], this.snow);
+  }
   grip(q) {
-    return q.mu * (q.kind === 'gravel' ? this.tune.gravel : q.kind === 'grass' ? this.tune.gravel : this.tune.asphalt);
+    return (
+      q.mu *
+      this.weather(q) *
+      (q.kind === 'gravel' ? this.tune.gravel : q.kind === 'grass' ? this.tune.gravel : this.tune.asphalt)
+    );
   }
 
   /** Four independent ray-cast struts; wheel loads feed the tyre model. */
@@ -175,7 +189,8 @@ export class Car {
       Mr = 0,
       drag = 0,
       rough = 0,
-      loose = 0;
+      loose = 0,
+      hold = 0;
     for (const w of this.wheels) {
       const g = this.ground(this.x + c * w.f - s * w.o, this.z + s * w.f + c * w.o),
         h0 = w.h;
@@ -196,6 +211,7 @@ export class Car {
       drag += g.q.drag / 4;
       rough += g.q.rough / 4;
       loose += g.q.kind !== 'asphalt';
+      hold += this.weather(g.q) / 4;
     }
     this.dh += (F / this.m - G) * dt;
     this.dp += ((Mp - this.m * this.ax * this.hcg) / 1900) * dt;
@@ -205,6 +221,7 @@ export class Car {
     this.roll = clamp(this.roll + this.dr * dt, -0.22, 0.22);
     this.h = this.wheels.map((w) => w.h);
     this.rough = rough;
+    this.hold = hold;
     this.surface = loose >= 2 ? 'gravel' : 'asphalt';
     return drag;
   }
@@ -341,8 +358,8 @@ export class Car {
     if (this.slope && (V > 0.6 || this.thr > 0.1)) {
       const [gx, gz] = this.slope(this.x, this.z),
         steep = Math.hypot(gx, gz),
-        // never more than the engine can climb: nobody should be trapped on a bank
-        pull = (G * Math.min(steep, STEEP)) / (steep || 1);
+        // never more than the car can climb, on white grass as well: nobody should be trapped on a bank
+        pull = (G * Math.min(steep, STEEP * (this.surface === 'gravel' ? this.hold : 1))) / (steep || 1);
       this.vx -= pull * gx * dt;
       this.vz -= pull * gz * dt;
     }

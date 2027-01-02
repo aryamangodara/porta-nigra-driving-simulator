@@ -65,6 +65,7 @@ export class Assist {
   update(dt, t, others = []) {
     const c = this.car,
       v = c.speed,
+      hold = c.hold ?? 1, // less on wet and white streets: slower, and looking further ahead
       want = (t.right ? 1 : 0) - (t.left ? 1 : 0),
       out = { throttle: 0, brake: 0, steer: 0, handbrake: 0, boost: 0, analog: true };
     this.s = damp(this.s, want, want ? 4.2 : 9, dt);
@@ -98,9 +99,9 @@ export class Assist {
     }
     let steer = this.s,
       k = Math.tan(steer * 0.3) / 2.6;
-    const reach = 9 + v * 1.7,
+    const reach = 9 + (v * 1.7) / hold,
       free = this.clear(k, reach, others);
-    let target = (t.fast ? FAST : CRUISE) * (1 - 0.5 * Math.abs(this.s));
+    let target = (t.fast ? FAST : CRUISE) * Math.sqrt(hold) * (1 - 0.5 * Math.abs(this.s));
     if (!want && Math.abs(this.s) < 0.15) {
       // hands off: follow the street, lean away from walls
       if ((this.t -= dt) < 0) {
@@ -114,7 +115,7 @@ export class Assist {
         if (Math.abs(l - r) > 1) steer += (r > l ? 1 : -1) * 0.4 * (1 - free / 15);
       }
     }
-    target = Math.min(target, free < 1.7 ? 0 : Math.max(1.6, Math.sqrt(2 * 3.6 * Math.max(0, free - 2.4))));
+    target = Math.min(target, free < 1.7 ? 0 : Math.max(1.6, Math.sqrt(2 * 3.6 * hold * Math.max(0, free - 2.4))));
     out.steer = clamp(steer, -1, 1);
     if (v < target) out.throttle = clamp((target - v) * 0.45 + 0.12, 0, 1);
     else if (v > target + 0.8 || (!target && v > 0.1)) out.brake = clamp((v - target) * 0.3 + (target ? 0 : 0.3), 0, 1);

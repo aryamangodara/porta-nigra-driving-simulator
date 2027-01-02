@@ -139,3 +139,68 @@ test('saved tuning is validated', () => {
   assert.equal(t.lateralGrip, SPEC.lateralGrip[0]);
   assert.ok(!('evil' in t));
 });
+/** As drive(), but with wet or white streets. */
+const inWeather = (sec, input, { wet = 0, snow = 0, v = 0, code = ASPHALT, slope = null } = {}) => {
+  const c = new Car({ wb: 2.63, R: 0.325 }, () => code, new Colliders([], []), [-1e5, -1e5, 1e5, 1e5], defaults());
+  Object.assign(c, { wet, snow, vx: v, slope });
+  c.telemetry = new Telemetry();
+  let peak = 0;
+  for (let i = 0; i < sec * 120; i++) {
+    c.step(H, input(i * H, c));
+    peak = Math.max(peak, Math.abs(c.beta) * 57.3);
+  }
+  return { c, peak, kmh: c.speed * 3.6 };
+};
+const COBBLES = 2,
+  GRASS = 4;
+/** Metres from 50 km/h to standing. */
+const braking = (weather) => {
+  const at = { x: null };
+  inWeather(6, (t, c) => (c.speed < 0.3 && (at.x ??= c.x), I(0, 1)), { v: 50 / 3.6, ...weather });
+  return at.x;
+};
+test('weather: braking from 50 km/h takes longer in the wet, and much longer in snow', () => {
+  // the way up to the Römerbrücke, where it was measured first: 8.66 m
+  const slope = (x) => [Math.min(0.25, x * 0.09), 0],
+    [dry, wet, snow] = [braking({ slope }), braking({ wet: 1, slope }), braking({ snow: 1, slope })];
+  assert.ok(Math.abs(dry / 8.66 - 1) < 0.12, `dry ${dry.toFixed(2)}`);
+  assert.ok(wet > 9.6 && wet < 10.8, `wet ${wet.toFixed(2)}`);
+  assert.ok(snow > 12 && snow < 14.5, `snow ${snow.toFixed(2)}`);
+  const flat = braking({});
+  assert.ok(Math.abs(flat - 11.93) < 0.12, `as before on a flat road: ${flat.toFixed(2)}`);
+  assert.ok(braking({ wet: 1 }) / flat > 1.1 && braking({ snow: 1 }) / flat < 1.6);
+  assert.ok(braking({ wet: 1, code: COBBLES }) > braking({ wet: 1 }));
+});
+test('weather: full throttle in snow stays straight and reaches 50 km/h', () => {
+  for (const code of [ASPHALT, COBBLES]) {
+    const r = inWeather(8, () => I(1), { snow: 1, code });
+    assert.ok(Math.abs(r.c.psi) < 0.02 && r.kmh > 50, `${r.kmh.toFixed(0)} km/h, heading ${r.c.psi}`);
+  }
+});
+test('weather: full lock at 40 km/h does not spin the car', () => {
+  for (const weather of [{ wet: 1 }, { wet: 1, code: COBBLES }, { snow: 1 }, { snow: 1, code: COBBLES }])
+    for (const throttle of [0, 0.5, 1]) {
+      const r = inWeather(4, () => I(throttle, 0, 1), { v: 40 / 3.6, ...weather });
+      assert.equal(r.c.telemetry.spinouts, 0, JSON.stringify({ ...weather, throttle }));
+      assert.ok(r.peak < 75, `${JSON.stringify({ ...weather, throttle })}: ${r.peak.toFixed(0)} degrees`);
+    }
+});
+test('weather: the steepest road can be climbed in full snow', () => {
+  for (const code of [ASPHALT, COBBLES, GRASS]) {
+    const r = inWeather(10, () => I(1), { snow: 1, code, slope: () => [0.25, 0] });
+    assert.ok(r.kmh > 12, `surface ${code}: ${r.kmh.toFixed(0)} km/h`);
+  }
+});
+test('weather: a change in the middle of a bend causes no jerk', () => {
+  const c = new Car({ wb: 2.63, R: 0.325 }, () => 1, new Colliders([], []), [-1e5, -1e5, 1e5, 1e5], defaults());
+  c.vx = 12;
+  let last = null,
+    worst = 0;
+  for (let i = 0; i < 40 * 120; i++) {
+    c.snow = Math.max(0, Math.min(1, (i / 120 - 4) / 30));
+    c.step(H, I(c.speed < 11 ? 0.5 : 0.1, 0, 0.5));
+    if (i > 360 && last !== null) worst = Math.max(worst, Math.abs(c.r - last));
+    last = c.r;
+  }
+  assert.ok(worst < 0.03, `turning changes by ${worst.toFixed(3)} rad/s in one step`);
+});

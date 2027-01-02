@@ -62,6 +62,8 @@ An unfinished drive stays in the browser for a week: the start screen offers to 
 
 `?from=whatsapp` (any short word) tells the visit counter where a link was shared. `?beat=3:42&start=uni` opens the game with a time to beat; `start` is `porta`, `uni` or `station` (`dom` works in older links). The share buttons at the finish make such links themselves.
 
+**Weather and grip:** wet streets leave 86 % of the grip, snow 66 %, cobbles a little less. The grip changes as slowly as the streets get wet, dry or white. Clear weather is the fastest for a best time. It can be switched off in the settings, and is off by default in easy driving on phones. The drive of the day is always dry.
+
 **Drift points:** angle (10 to 60 degrees) × speed (m/s) × 0.5 per second of sliding. A new slide within 2 seconds counts double, then three times, up to five. A hit or a spin loses the slide. Circles on one spot are worth half after 15 s and nothing after 30 s. With changed handling no best drift is kept.
 
 **Best drive:** the next timed run from the same start shows the best one so far as a blue, see-through car, with the difference in seconds beside the time. A switch in the settings hides it. Free drives, drives that were continued later and drives over 20 minutes are not recorded.
