@@ -35,7 +35,7 @@ const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'),
   }),
   // names, units and marks that are the same everywhere
   SAME =
-    /^(en|Porta Nigra Drive|Hauptbahnhof|Aryaman Godara|Godara|GoatCounter|GitHub|Open-Meteo|TR AG 007|Export CSV|\W|© 2026 ?(·|Aryaman Godara)?|km\/h|asphalt|N|D|J|K|R|C|T|L|H|B|F|G|M|P|\W*\d*°?|[◀▶])$/,
+    /^(en|Porta Nigra Drive|Hauptbahnhof|Aryaman Godara|Godara|GoatCounter|GitHub|Open-Meteo|TR AG 007|Export CSV|\W|© 2026 ?(·|Aryaman Godara)?|km\/h|asphalt|N|D|J|K|R|A|Y|LB|RT LT|X RB|C|T|L|H|B|F|G|M|P|\W*\d*°?|[◀▶])$/,
   used = new Set(
     [
       ...shown(read('index.html').split('<body>')[1]),

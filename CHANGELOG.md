@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.0 (2027-01-02)
+
+### Added
+
+- The whole game can be played with a gamepad: start, menus, map, pause, camera, lights, photo mode and the finish. It vibrates on hits and drifts (a switch in the settings), and unplugging it pauses the drive. Tested with a stand-in, not yet with a real controller
+
 ## 1.18.0 (2027-01-02)
 
 ### Added

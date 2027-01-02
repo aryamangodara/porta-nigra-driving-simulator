@@ -348,7 +348,7 @@
         margin-bottom: 22px;
       }
       .fingers,
-      .touch .all {
+      .touch .all:not(.pads) {
         display: none;
       }
       .touch .fingers {
@@ -418,6 +418,8 @@
         color: #f4f1ea;
         background: rgba(255, 255, 255, 0.14);
       }
+      body:not(.pad) .pads,
+      #p-note:empty,
       body:not(.touch) .phones {
         display: none !important;
       }
@@ -1492,6 +1494,7 @@
     </div>
     <dialog id="pause" aria-labelledby="pause-title">
       <h2 id="pause-title">Paused</h2>
+      <p id="p-note" role="status"></p>
       <button id="p-resume" autofocus>Resume</button><button id="p-restart">Restart</button
       ><button data-open="#sights">Seven sights</button><button data-open="#map">Map</button
       ><button data-open="#settings">Settings</button><button data-open="#controls">Controls</button
@@ -1523,6 +1526,22 @@
         hold Fast for more speed. Manual: slide to steer and use Gas, Brake, Drift and Boost. Menu switches between the
         two and has the camera, photo mode, weather, time of day and more. Drag across the picture to look around.
       </p>
+      <h3 class="pads">Controller</h3>
+      <div class="all pads">
+        <span><kbd>Left stick</kbd>steer</span>
+        <span><kbd>RT LT</kbd>accelerate, brake</span>
+        <span><kbd>A</kbd>handbrake; in menus: press</span>
+        <span><kbd>B</kbd>horn; in menus: back</span>
+        <span><kbd>X RB</kbd>boost, fills while drifting</span>
+        <span><kbd>Right stick</kbd>look around</span>
+        <span><kbd>Y</kbd>camera</span>
+        <span><kbd>LB</kbd>lights</span>
+        <span><kbd>View</kbd>city map</span>
+        <span><kbd>Menu</kbd>pause</span>
+        <span><kbd>↑</kbd>photo mode; A saves a picture</span>
+        <span><kbd>↓</kbd>back to the road</span>
+        <span><kbd>← →</kbd>time of day, weather</span>
+      </div>
       <form method="dialog"><button>Close</button></form>
     </dialog>
     <dialog id="map" aria-labelledby="map-title">
@@ -1555,6 +1574,7 @@
         </select></label
       >
       <label><span>Motion blur</span><input type="checkbox" data-set="blur" /></label>
+      <label class="pads"><span>Controller vibrates</span><input type="checkbox" data-set="rumble" /></label>
       <label
         ><span>Size of the display</span
         ><select data-set="size">

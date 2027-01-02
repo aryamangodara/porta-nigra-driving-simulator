@@ -62,7 +62,23 @@ An unfinished drive stays in the browser for a week: the start screen offers to 
 
 `?from=whatsapp` (any short word) tells the visit counter where a link was shared. `?beat=3:42&start=uni` opens the game with a time to beat; `start` is `porta`, `uni` or `station` (`dom` works in older links). The share buttons at the finish make such links themselves.
 
-Gamepads work too: left stick, triggers, A for handbrake, B for horn, X or RB for boost.
+The whole game can be played with a gamepad. Names as on an Xbox controller:
+
+| Button | While driving | In menus and windows |
+| --- | --- | --- |
+| Left stick | Steer | Move the choice |
+| Right stick | Look around | Scroll |
+| RT / LT | Accelerate / brake | Zoom on the map |
+| A | Handbrake | Press |
+| B | Horn | Back |
+| X or RB | Boost | |
+| Y | Camera | |
+| LB | Lights | |
+| View | City map | Close the map |
+| Menu | Pause | Go on driving |
+| D-pad | Up: photo mode, down: back to the road, left: time of day, right: weather | Move the choice |
+
+In photo mode the left stick moves, the right stick turns, the triggers zoom, A saves the picture and B goes back.
 
 ## What is real and what is not
 
@@ -105,6 +121,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 | `monument.js`, `lookout.js` | On the Römerbrücke: pillars, crucifix and Saint Nicholas; the balcony with the bronze block and the plaque |
 | `arrival.js`, `parking.js`, `finale.js`, `brand.js` | End of the drive: parked or not, the parking space, congratulations, credits and sharing; the Godara emblem |
 | `city-map.js`, `map-picture.js`, `driven.js` | The big map; the town from above, for both maps; which streets have been driven |
+| `gamepad.js`, `pad-menu.js` | What a gamepad says; moving through windows with it |
 | `hints.js`, `routes.js` | Help after a long search; distances along the streets |
 | `resume.js` | The unfinished drive, kept in the browser |
 | `sights.js`, `photo.js` | The seven sights with their stamps and facts; photo mode |

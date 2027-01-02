@@ -18,6 +18,7 @@ export const spec = ({ low = false, calm = false } = {}) => ({
   muted: { of: [false, true], is: false },
   camera: { of: [0, 1, 2, 3], is: low ? 1 : 0 },
   blur: { of: [true, false], is: !calm },
+  rumble: { of: [true, false], is: !calm },
   size: { of: ['normal', 'large'], is: 'normal' },
   picture: { of: ['auto', 'sharp', 'smooth'], is: 'auto' },
   sky: { of: ['trier', ...SKIES], is: 'trier' },

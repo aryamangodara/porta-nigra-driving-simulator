@@ -66,6 +66,22 @@ export default {
   'Main menu': 'Hauptmenü',
   Close: 'Schließen',
 
+  // gamepad
+  'Controller connected': 'Controller verbunden',
+  Controller: 'Controller',
+  'Controller disconnected, paused': 'Controller getrennt, Pause',
+  'Controller vibrates': 'Controller vibriert',
+  'Left stick': 'Linker Stick',
+  'Right stick': 'Rechter Stick',
+  steer: 'lenken',
+  'accelerate, brake': 'Gas, Bremse',
+  'handbrake; in menus: press': 'Handbremse; in Menüs: drücken',
+  'horn; in menus: back': 'Hupe; in Menüs: zurück',
+  'photo mode; A saves a picture': 'Fotomodus; A speichert ein Bild',
+  'time of day, weather': 'Tageszeit, Wetter',
+  View: 'View',
+  pause: 'Pause',
+
   // going on with a drive
   'Continue · {time}': 'Weiterfahren · {time}',
   'Continue your free drive': 'Freie Fahrt fortsetzen',

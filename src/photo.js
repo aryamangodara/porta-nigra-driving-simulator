@@ -88,6 +88,14 @@ export class Photo {
       up = k('KeyE') - k('KeyQ');
     if (right || ahead || up) this.move(right * v, up * v * 0.6, ahead * v);
   }
+  /** The same with a gamepad: both sticks, and the triggers to zoom. */
+  steer(dt, [right, back], [yaw, pitch], zoom) {
+    const v = dt * (3 + this.dist * 0.5);
+    if (right || back) this.move(right * v, 0, -back * v);
+    this.yaw += yaw * 1.8 * dt;
+    this.pitch = clamp(this.pitch + pitch * 1.2 * dt, -0.5, 1.45);
+    if (zoom) this.zoom(Math.exp(-zoom * 1.5 * dt));
+  }
   /** Where the camera stands and what it looks at: never in a house or below the ground. */
   view() {
     const at = [this.x, this.ground(this.x, this.z) + this.y, this.z],

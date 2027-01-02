@@ -32,6 +32,8 @@ import { Photo } from './photo.js';
 import { SIGHTS, Sights, stamp } from './sights.js';
 import { count, once } from './visits.js';
 import { Progress } from './progress.js';
+import { BUTTON, Gamepads, Repeat, rumble } from './gamepad.js';
+import * as padMenu from './pad-menu.js';
 import { Hints, TEXTS } from './hints.js';
 import { openWays, Routes } from './routes.js';
 import { SavedDrive } from './resume.js';
@@ -809,7 +811,8 @@ let beat = linked, // the one that counts for this drive
   waiting = false; // a saved drive goes on with the first touch of the controls
 /** An unfinished drive, kept for the next visit. */
 const savedDrive = new SavedDrive(...(PERF ? [null] : []));
-let kept = 0;
+let kept = 0,
+  quiet = 0;
 const keepDrive = () => {
   if (!playing || ended || arrival.done) return;
   kept = sim;
@@ -898,6 +901,7 @@ const goOn = () => {
 const play = () => {
   waiting &&= !!arrival.time;
   kept = sim;
+  quiet = sim + 4; // the first message is about the goal
   playing = true;
   sights.jumped();
   $('#menu').classList.add('off');
@@ -1044,6 +1048,7 @@ const hold = () => {
 const pause = () => {
   if (paused || ended) return;
   hold();
+  $('#p-note').textContent = '';
   $('#p-show').hidden = !hints.offer || hints.shown;
   $('#pause').showModal();
 };
@@ -1279,6 +1284,105 @@ renderer.domElement.addEventListener('pointermove', (e) => {
     idle = 0;
   }
 });
+// ---- gamepad: read once per picture, in the menus too
+const pads = new Gamepads(),
+  repeat = new Repeat();
+let pad = null, // what it says now
+  greet = false, // a new one has not been welcomed yet
+  buzz = 0;
+addEventListener('gamepadconnected', (e) => {
+  if (e.gamepad.mapping !== 'standard') return;
+  greet = true;
+  document.body.classList.add('pad');
+});
+addEventListener('gamepaddisconnected', (e) => {
+  const used = pads.gone(e.gamepad.index);
+  if (![...navigator.getGamepads()].some((p) => p?.connected && p.mapping === 'standard'))
+    document.body.classList.remove('pad');
+  if (!used || !playing || paused || ended || photo.on) return;
+  pause();
+  $('#p-note').textContent = t('Controller disconnected, paused');
+});
+/** The window, end screen or start screen that the gamepad moves in; null while driving. */
+const padRoot = () => {
+  const open = [...document.querySelectorAll('dialog[open]')];
+  if (open.length) return document.activeElement?.closest?.('dialog[open]') ?? open.at(-1);
+  return finale.on ? finale.el : playing ? null : $('#menu');
+};
+function padFrame(dt) {
+  pad = pads.read(navigator.getGamepads?.());
+  if (greet && playing && sim > quiet && !paused && !ended && !$('#toast').classList.contains('on')) {
+    greet = false;
+    hud.toast(t('Controller connected'));
+  }
+  if (!pad) return;
+  const hit = (k) => pad.pressed.has(BUTTON[k]),
+    root = padRoot();
+  if (root) {
+    pads.take(pad);
+    const first = $('#go-on').hidden ? $('#start') : $('#go-on'),
+      step = repeat.update(dt, pad.way),
+      onMap = root.id === 'map';
+    if (step && !(onMap && document.activeElement === cityMap.c && pad.stick.some(Boolean)))
+      padMenu.move(root, step, first);
+    if (onMap) {
+      // the sticks move the map, the triggers zoom, A marks the middle
+      const [x, y] = [pad.look[0] || pad.stick[0], pad.look[1] || pad.stick[1]],
+        pull = (k) => pad.pad.buttons[BUTTON[k]]?.value ?? 0;
+      if (x || y) cityMap.shift(-x * 700 * dt, -y * 700 * dt);
+      if (pull('RT') || pull('LT')) cityMap.zoom(Math.exp((pull('RT') - pull('LT')) * 1.6 * dt));
+    } else if (pad.look[1]) padMenu.scroll(root, pad.look[1] * 900 * dt);
+    if (hit('A')) {
+      if (onMap && document.activeElement === cityMap.c)
+        cityMap.click([cityMap.c.clientWidth / 2, cityMap.c.clientHeight / 2]);
+      else padMenu.press(root, first);
+    } else if (hit('B')) {
+      if (root.tagName === 'DIALOG') padMenu.back(root);
+      else if (finale.on) toMenu();
+      else $('#lang').open = false;
+    } else if (hit('MENU') && paused) {
+      for (const d of document.querySelectorAll('dialog[open]')) d.close();
+      resume();
+    } else if (hit('VIEW') && onMap) closeMap();
+    return;
+  }
+  if (photo.on) {
+    pads.take(pad);
+    photo.steer(
+      dt,
+      pad.stick,
+      pad.look,
+      (pad.pad.buttons[BUTTON.RT]?.value ?? 0) - (pad.pad.buttons[BUTTON.LT]?.value ?? 0),
+    );
+    if (hit('A')) wanted = true;
+    else if (hit('B') || hit('UP')) closePhoto();
+    else if (hit('LEFT')) actions.KeyT();
+    else if (hit('RIGHT')) actions.KeyN();
+    return;
+  }
+  if (ended || paused) return;
+  if (pad.look[0] || pad.look[1]) {
+    orbit[0] += pad.look[0] * 2.4 * dt;
+    orbit[1] = clamp(orbit[1] + pad.look[1] * 1.2 * dt, -0.15, 0.9);
+    idle = 0;
+  }
+  for (const [k, code] of Object.entries(PAD_KEYS)) if (hit(k)) return actions[code]();
+}
+const PAD_KEYS = {
+  Y: 'KeyC',
+  LB: 'KeyL',
+  VIEW: 'KeyK',
+  MENU: 'KeyP',
+  UP: 'KeyF',
+  DOWN: 'KeyR',
+  LEFT: 'KeyT',
+  RIGHT: 'KeyN',
+};
+// a gamepad button does not let every browser play sound: the next key or click does
+for (const type of ['keydown', 'pointerdown'])
+  addEventListener(type, () => {
+    if (playing && !paused && !photo.on && sound.ctx?.state === 'suspended') sound.ctx.resume();
+  });
 let inDt = 1 / 60;
 function input() {
   if (ended) return { throttle: 0, brake: 0, steer: 0, handbrake: 1 };
@@ -1292,20 +1396,14 @@ function input() {
       boost: k('ShiftLeft', 'ShiftRight'),
       analog: false,
     };
-  const p = navigator.getGamepads?.().find(Boolean);
-  if (p) {
-    const x = p.axes[0];
-    if (Math.abs(x) > 0.08) {
-      i.steer = Math.sign(x) * ((Math.abs(x) - 0.08) / 0.92) ** 1.4;
+  if (pad) {
+    if (pad.steer) {
+      i.steer = pad.steer;
       i.analog = true;
     }
-    i.throttle = Math.max(i.throttle, p.buttons[7]?.value ?? 0);
-    i.brake = Math.max(i.brake, p.buttons[6]?.value ?? 0);
-    if (p.buttons[0]?.pressed) i.handbrake = 1;
-    if (p.buttons[1]?.pressed) i.horn = 1;
-    if (p.buttons[5]?.pressed || p.buttons[2]?.pressed) i.boost = 1;
+    for (const k of ['throttle', 'brake', 'handbrake', 'horn', 'boost']) i[k] = Math.max(i[k], pad[k]);
   }
-  if (touch.on && touch.easy && !p && ![...keys].some((q) => /^(Key[WASD]|Arrow|Space)/.test(q))) {
+  if (touch.on && touch.easy && !pad && ![...keys].some((q) => /^(Key[WASD]|Arrow|Space)/.test(q))) {
     // easy driving also leads the car into the parking space, unless the player steers or brakes
     const t = touch.state(),
       help = arrival.done || t.left || t.right || t.brake || t.fast ? null : guide(car);
@@ -1510,6 +1608,7 @@ function frame(now) {
     dt = Math.min(0.05, raw);
   last = now;
   inDt = dt;
+  padFrame(dt);
   const inp = playing ? input() : { throttle: 0, brake: 0, steer: 0, handbrake: 0 };
   share = (time === 2 ? 0.5 : 1) * (rainAmt > 0.3 ? 0.45 : 1);
   if (photo.on) {
@@ -1564,6 +1663,13 @@ function frame(now) {
     hemi.intensity = (time === 2 ? 0.8 : 0) + flash * 2.5;
   } // roads soak in 25 s, dry in 40 s
   const bumped = car.hitForce > 0;
+  if (pad && !paused && settings.get('rumble')) {
+    if (car.hitForce > 0.8) rumble(pad.pad, 180, Math.min(1, car.hitForce / 9), 0.4);
+    else if (car.drifting && (buzz -= dt) < 0) {
+      buzz = 0.15;
+      rumble(pad.pad, 170, 0, 0.14);
+    }
+  }
   car.hitForce = 0;
   // one stiff body on four wheels: it tilts with the ground, and the springs take up the rest
   const st = (stood = stance(player.spec, car.x, car.z, car.psi));
