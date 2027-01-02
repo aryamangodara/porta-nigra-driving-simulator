@@ -72,6 +72,12 @@ The drivable area is a closed outline (`map.outline`), not a rectangle. `area.js
 
 `driven.js` cuts the streets for cars into pieces of 25 m. The browser keeps one bit per piece, together with a mark made from the street data: after a map update it starts anew.
 
+## Searching
+
+`routes.js` makes a graph of all ways a car fits through and runs Dijkstra once while loading (about 30 ms on a PC; the console says how long). `hints.js` gets the distance along the streets twice a second and decides what to say. It says "warmer" or "colder", never more. Texts, tests and comments must not name the place where the drive ends.
+
+`resume.js` keeps the drive every five seconds, on pause and when the page is hidden. `unpack()` trusts nothing in the browser's storage.
+
 ## Rendering
 
 `post.js` holds the custom passes. `patchShaders()` also changes Three.js shader chunks and must run before materials compile.

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { STARTS } from '../src/arrival.js';
 import { FLAGS } from '../src/flags.js';
+import { TEXTS } from '../src/hints.js';
 import { choose, LANGS } from '../src/lang.js';
 import { SIGHTS } from '../src/sights.js';
 import { SPEC } from '../src/tuning.js';
@@ -41,6 +42,7 @@ const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'),
       ...shown(finale.slice(finale.indexOf('el.innerHTML'), finale.indexOf('document.body.append(el)'))),
       ...calls,
       ...Object.values(STARTS),
+      ...Object.values(TEXTS),
       ...SIGHTS.map((s) => s.fact),
       ...Object.values(SPEC).map((s) => s[4]),
       ...[...code.matchAll(/await status\('([^']+)'/g)].map((m) => m[1]),

@@ -81,7 +81,7 @@
         background: linear-gradient(to top, rgba(14, 12, 9, 0.88), rgba(14, 12, 9, 0.25) 55%, transparent);
         transition: opacity 0.6s;
       }
-      #menu :not(button) {
+      #menu :not(button, button *) {
         text-shadow: 0 1px 5px rgba(14, 12, 9, 0.75);
       }
       #menu button {
@@ -180,6 +180,7 @@
         color: #f0b44c;
         font-weight: 600;
       }
+      #go-on,
       #start,
       #start ~ button {
         font: 600 17px system-ui;
@@ -194,17 +195,32 @@
       #start ~ button {
         background: #efe9dd;
       }
+      #go-on:hover,
       #start:hover {
         background: #ffc766;
       }
       #start ~ button:hover {
         background: #fff;
       }
+      #go-on small {
+        display: block;
+        margin-top: 2px;
+        font-size: 12.5px;
+        font-weight: 500;
+      }
+      #go-on small:empty {
+        display: none;
+      }
+      /* only one button is amber: the drive to go on with, if there is one */
+      #go-on:not([hidden]) ~ #start {
+        background: #efe9dd;
+      }
       .go {
         display: flex;
         flex-wrap: wrap;
         gap: 10px;
       }
+      #go-on:focus-visible,
       #start:focus-visible,
       #start ~ button:focus-visible {
         outline: 3px solid #fff;
@@ -1302,6 +1318,12 @@
         padding: max(20px, var(--t)) max(20px, var(--r)) max(20px, var(--b)) max(20px, var(--l));
         z-index: 4;
       }
+      /* upright, the title never slides below the language menu */
+      @media (orientation: portrait) {
+        .touch #menu h1 {
+          padding-top: 46px;
+        }
+      }
       .touch h1 {
         font-size: clamp(34px, 9vw, 60px);
       }
@@ -1441,7 +1463,8 @@
         <div id="bar"><i></i></div>
       </div>
       <div class="go">
-        <button id="start" hidden>Start at the Porta Nigra</button><button id="start-uni" hidden>University</button
+        <button id="go-on" hidden><span></span><small></small></button
+        ><button id="start" hidden>Start at the Porta Nigra</button><button id="start-uni" hidden>University</button
         ><button id="start-hbf" hidden>Hauptbahnhof</button>
       </div>
       <p class="tips">
@@ -1472,7 +1495,7 @@
       <button id="p-resume" autofocus>Resume</button><button id="p-restart">Restart</button
       ><button data-open="#sights">Seven sights</button><button data-open="#map">Map</button
       ><button data-open="#settings">Settings</button><button data-open="#controls">Controls</button
-      ><button id="p-menu">Main menu</button>
+      ><button id="p-show" hidden>Show me the way (ends the timed run)</button><button id="p-menu">Main menu</button>
     </dialog>
     <dialog id="controls" aria-labelledby="controls-title">
       <h2 id="controls-title">Controls</h2>
@@ -1598,9 +1621,10 @@
         few moments with
         <a href="https://www.goatcounter.com/help/privacy" target="_blank" rel="noopener">GoatCounter</a>: loading and
         opening the game, starting a drive, some steps on the way (minutes driven, sights found, a closed road, the
-        parking sign, a jump, another drive, sharing) and finishing it. With each it notes the kind of browser and
-        device, the screen width, the country or region, and the website or the link that brought you here. GoatCounter
-        uses your IP address for up to eight hours to avoid counting you twice, and does not save it.
+        parking sign, a jump, help with the way, another drive, a drive that goes on, sharing) and finishing it. With
+        each it notes the kind of browser and device, the screen width, the country or region, and the website or the
+        link that brought you here. GoatCounter uses your IP address for up to eight hours to avoid counting you twice,
+        and does not save it.
       </p>
       <p>
         The game is hosted by

@@ -66,6 +66,19 @@ export default {
   'Main menu': 'Hauptmenü',
   Close: 'Schließen',
 
+  // going on with a drive
+  'Continue · {time}': 'Weiterfahren · {time}',
+  'Continue your free drive': 'Freie Fahrt fortsetzen',
+  'Last seen: {street}': 'Zuletzt: {street}',
+
+  // help after a long search
+  'Not found yet? A parking sign appears on the map when you are nearby.':
+    'Noch nicht gefunden? In der Nähe erscheint ein Parkschild auf der Karte.',
+  'Warmer: you are getting closer': 'Wärmer: Du kommst näher',
+  'Colder: you are driving away from it': 'Kälter: Du entfernst dich',
+  'Stuck? Pause has a button that shows the way.': 'Kommst du nicht weiter? In der Pause zeigt dir ein Knopf den Weg.',
+  'Show me the way (ends the timed run)': 'Zeig mir den Weg (beendet die Fahrt auf Zeit)',
+
   // the big map
   Map: 'Karte',
   'city map': 'Stadtplan',
@@ -279,8 +292,8 @@ export default {
   // privacy
   'This game sets no cookies and shows no ads. To see how many people play and where they get stuck, it counts a few moments with':
     'Dieses Spiel setzt keine Cookies und zeigt keine Werbung. Um zu sehen, wie viele Leute spielen und wo sie hängen bleiben, zählt es mit',
-  ': loading and opening the game, starting a drive, some steps on the way (minutes driven, sights found, a closed road, the parking sign, a jump, another drive, sharing) and finishing it. With each it notes the kind of browser and device, the screen width, the country or region, and the website or the link that brought you here. GoatCounter uses your IP address for up to eight hours to avoid counting you twice, and does not save it.':
-    ' einige Momente: das Laden und Öffnen des Spiels, den Beginn einer Fahrt, ein paar Schritte unterwegs (gefahrene Minuten, gefundene Sehenswürdigkeiten, eine gesperrte Straße, das Parkschild, einen Sprung, eine weitere Fahrt, das Teilen) und das Ziel. Dazu hält es jeweils die Art von Browser und Gerät fest, die Bildschirmbreite, das Land oder die Region und die Website oder den Link, über den du gekommen bist. GoatCounter nutzt deine IP-Adresse bis zu acht Stunden lang, um dich nicht doppelt zu zählen, und speichert sie nicht.',
+  ': loading and opening the game, starting a drive, some steps on the way (minutes driven, sights found, a closed road, the parking sign, a jump, help with the way, another drive, a drive that goes on, sharing) and finishing it. With each it notes the kind of browser and device, the screen width, the country or region, and the website or the link that brought you here. GoatCounter uses your IP address for up to eight hours to avoid counting you twice, and does not save it.':
+    ' einige Momente: das Laden und Öffnen des Spiels, den Beginn einer Fahrt, ein paar Schritte unterwegs (gefahrene Minuten, gefundene Sehenswürdigkeiten, eine gesperrte Straße, das Parkschild, einen Sprung, Hilfe beim Weg, eine weitere Fahrt, eine fortgesetzte Fahrt, das Teilen) und das Ziel. Dazu hält es jeweils die Art von Browser und Gerät fest, die Bildschirmbreite, das Land oder die Region und die Website oder den Link, über den du gekommen bist. GoatCounter nutzt deine IP-Adresse bis zu acht Stunden lang, um dich nicht doppelt zu zählen, und speichert sie nicht.',
   'The game is hosted by': 'Das Spiel liegt bei',
   'and gets the weather in Trier from': 'und holt das Wetter in Trier von',
   '. Both receive your IP address, as any website does. Your own settings stay in your browser.':

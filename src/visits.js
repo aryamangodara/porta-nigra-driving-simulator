@@ -23,6 +23,8 @@ export const EVENTS = {
         near: 'Saw the parking sign',
         jump: 'Jumped to a sight',
         again: 'Drove again',
+        continue: 'Continued a drive',
+        'hint-way': 'Asked for the way',
         share: 'Pressed a share button',
       }).map(([p, t]) => [p, { p, t, e: true }]),
     ),

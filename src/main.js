@@ -32,6 +32,9 @@ import { Photo } from './photo.js';
 import { SIGHTS, Sights, stamp } from './sights.js';
 import { count, once } from './visits.js';
 import { Progress } from './progress.js';
+import { Hints, TEXTS } from './hints.js';
+import { openWays, Routes } from './routes.js';
+import { SavedDrive } from './resume.js';
 import { buildParking } from './parking.js';
 import { buildLandscape, cardGeometry, cardMaterial, treePicture } from './landscape.js';
 import { River } from './river.js';
@@ -637,17 +640,25 @@ const traffic = new Traffic(scene, map, props.signalState, Q.traffic, surf, (x, 
     map.bounds,
     traffic.edges.map((e) => [...e.a, ...e.b]),
   );
+const wallAt = (x, z, r) => {
+  let wall = false;
+  colliders.query(x, z, r, () => (wall = true));
+  return wall;
+};
 /** The streets already driven, and the big map that shows them. */
 const driven = new Driven(
-  cutStreets(map, (x, z) => {
-    let wall = false;
-    colliders.query(x, z, 0.5, () => (wall = true));
-    return wall;
-  }),
+  cutStreets(map, (x, z) => wallAt(x, z, 0.5)),
   ...(PERF ? [null] : []),
 );
-/** Whether the parking sign may be seen on the maps. */
-const signOnMap = () => bayOnMap(car.x, car.z);
+/** How far it is to the goal along the streets, from everywhere. */
+const _r0 = performance.now(),
+  narrow = (x, z) => wallAt(x, z, 0.8),
+  routes = new Routes(openWays(map, narrow)).bridge(15, narrow),
+  toGoal = routes.to(BAY.x, BAY.z);
+console.info(`routes: ${(performance.now() - _r0).toFixed(0)}ms`);
+const hints = new Hints();
+/** Whether the parking sign may be seen on the maps: close to it, or because the player asked for the way. */
+const signOnMap = () => hints.shown || bayOnMap(car.x, car.z);
 const cityMap = new CityMap($('#map'), {
   map,
   base: hud.base,
@@ -793,7 +804,31 @@ let camMode = settings.get('camera'),
   orbit = [0, 0],
   idle = 9;
 const CAMS = ['Chase camera', 'Far camera', 'Bonnet camera', 'Bumper camera'];
-const beat = challenge(location.search); // a friend's time to beat, from the link
+const linked = challenge(location.search); // a friend's time to beat, from the link
+let beat = linked, // the one that counts for this drive
+  waiting = false; // a saved drive goes on with the first touch of the controls
+/** An unfinished drive, kept for the next visit. */
+const savedDrive = new SavedDrive(...(PERF ? [null] : []));
+let kept = 0;
+const keepDrive = () => {
+  if (!playing || ended || arrival.done) return;
+  kept = sim;
+  savedDrive.save({
+    begun: begun[1],
+    from: arrival.from,
+    time: arrival.time,
+    dist: arrival.dist,
+    top: arrival.top,
+    x: car.x,
+    z: car.z,
+    psi: car.psi,
+    sky: SKIES[time],
+    weather,
+    street: hud.shown,
+    beat,
+    shown: hints.shown,
+  });
+};
 const arrival = new Arrival(),
   finale = new Finale({
     drive: () => {
@@ -807,6 +842,8 @@ const arrival = new Arrival(),
 /** The car stands in its parking space: the end of the game. */
 const finish = () => {
   ended = 0.001;
+  savedDrive.forget();
+  hints.stop();
   keys.clear();
   touch.release();
   if (!panel.el.hidden) panel.toggle();
@@ -819,17 +856,50 @@ const finish = () => {
 };
 /** at: where the drive begins, from: the name of that place in STARTS */
 let begun = [SPAWN, 'porta'];
+const STARTING = { porta: SPAWN, station: STATION_SPAWN, uni: UNI_SPAWN, dom: DOM_SPAWN };
 const start = (at = SPAWN, from = 'porta') => {
   if (playing) return;
+  savedDrive.forget();
   begun = [at, from];
+  beat = linked;
   goTo(at);
-  sights.jumped();
   arrival.start(from);
+  hints.start();
   count('start');
   once(`start-${from}`);
   progress.begin();
   setTimeout(() => playing && !photo.on && hud.toast(t("Find the developer's home and park there"), 4200), 1200);
+  play();
+};
+/** Goes on with the saved drive: same place, time, sky and weather. */
+const goOn = () => {
+  const d = savedDrive.load();
+  if (playing || !d) return;
+  begun = [STARTING[d.begun], d.begun];
+  beat = d.beat;
+  goTo([d.x, d.z, d.psi]);
+  // a new version of the town may have a house there
+  if (![1, 2].includes(surf(d.x, d.z)) || !car.area.has(d.x, d.z, 10) || wallAt(d.x, d.z, 1.5)) {
+    respawn();
+    traffic.clear(car);
+  }
+  arrival.resume(d);
+  hints.start(d.time);
+  if (d.shown) hints.reveal();
+  setTime(SKIES.indexOf(d.sky));
+  setWeather(d.weather, true);
+  rainAmt = W.rain;
+  snowAmt = W.snow;
+  picked = true;
+  waiting = true;
+  once('continue');
+  play();
+};
+const play = () => {
+  waiting &&= !!arrival.time;
+  kept = sim;
   playing = true;
+  sights.jumped();
   $('#menu').classList.add('off');
   $('#hud').classList.add('on');
   sound.start();
@@ -969,10 +1039,12 @@ const hold = () => {
   sound.ctx?.suspend();
   $('#toast').classList.remove('on');
   driven.save();
+  keepDrive();
 };
 const pause = () => {
   if (paused || ended) return;
   hold();
+  $('#p-show').hidden = !hints.offer || hints.shown;
   $('#pause').showModal();
 };
 /** The big map: over the pause screen, or straight from the drive, which then waits. */
@@ -1001,8 +1073,9 @@ $('#pause').onclose = () => paused && !$('#pause').open && resume();
 $('#p-resume').onclick = resume;
 $('#p-restart').onclick = () => restart();
 $('#p-menu').onclick = () => toMenu();
-/** Back to the start screen, with the car where a new drive begins. */
+/** Back to the start screen, with the car where a new drive begins; the unfinished one is offered there. */
 const toMenu = () => {
+  keepDrive();
   closePhoto();
   $('#card').classList.remove('on');
   playing = false;
@@ -1014,13 +1087,32 @@ const toMenu = () => {
   go(SPAWN);
   if (!panel.el.hidden) panel.toggle();
   document.activeElement?.blur(); // or Enter would press the button of the last start again
+  offerDrive();
   $('#menu').classList.remove('off');
   $('#hud').classList.remove('on');
   sound.ctx?.suspend();
 };
 $('#t-close').onclick = () => panel.toggle();
+/** One more button on the start screen while there is an unfinished drive. */
+const offerDrive = () => {
+  const d = savedDrive.load(),
+    b = $('#go-on');
+  b.hidden = !d;
+  if (!d) return;
+  say(b.querySelector('span'), () =>
+    d.from ? t('Continue · {time}', { time: clock(d.time) }) : t('Continue your free drive'),
+  );
+  say(b.querySelector('small'), () => (d.street ? t('Last seen: {street}', { street: d.street }) : ''));
+};
+$('#go-on').onclick = goOn;
+$('#p-show').onclick = () => {
+  once('hint-way');
+  arrival.free();
+  hints.reveal();
+  resume();
+};
 // links from the time when the cathedral was a starting place: the first button begins there, so that the times compare
-const old = beat?.from === 'dom';
+const old = linked?.from === 'dom';
 if (old) $('#start').textContent = 'Start at the Cathedral';
 $('#start').onclick = () => (old ? start(DOM_SPAWN, 'dom') : start());
 $('#start-hbf').onclick = () => start(STATION_SPAWN, 'station');
@@ -1031,11 +1123,11 @@ for (const b of document.querySelectorAll('[data-open]'))
     if (b.dataset.open === '#sights') showStamps();
     $(b.dataset.open).showModal();
   };
-if (beat) {
+if (linked) {
   say($('#beat'), () =>
     t('A friend found it in {time}, starting from {place}. Can you beat that?', {
-      time: clock(beat.time),
-      place: t(STARTS[beat.from]),
+      time: clock(linked.time),
+      place: t(STARTS[linked.from]),
     }),
   );
   $('#beat').hidden = false;
@@ -1062,7 +1154,7 @@ addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   if (!playing) {
-    if (e.code === 'Enter' || e.code === 'Space') $('#start').click();
+    if (e.code === 'Enter' || e.code === 'Space') ($('#go-on').hidden ? $('#start') : $('#go-on')).click();
     return;
   }
   if (photo.on) {
@@ -1145,6 +1237,7 @@ const actions = {
     sights.jumped();
     const timed = arrival.from && !arrival.done;
     arrival.free();
+    hints.moved();
     hud.toast(timed ? t('{place} · free drive, no time', { place: n[0] }) : n[0], timed ? 2600 : undefined);
   },
   KeyM: () => {
@@ -1165,9 +1258,14 @@ bindSettings($('#settings'), settings);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     driven.save();
+    keepDrive();
     touch.release();
     sound.ctx?.suspend();
   } else if (playing && !paused && !photo.on) sound.ctx?.resume();
+});
+addEventListener('pagehide', () => {
+  driven.save();
+  keepDrive();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => {
@@ -1331,7 +1429,8 @@ function moveCamera(dt) {
 }
 
 // ------------------------------------------------------------------ loop
-let warned = -9e3,
+let hintIn = 0, // seconds until the next look at the hints
+  warned = -9e3,
   settled = false,
   tried = 0,
   best = ratio,
@@ -1428,7 +1527,17 @@ function frame(now) {
       progress.update(dt, { near: signOnMap(), stamp: !!s, all: sights.all }).forEach(once);
     }
     if (playing && (tick & 3) === 0) driven.update(car);
-    if (playing && arrival.update(dt, car)) finish();
+    if (waiting && (inp.throttle || inp.brake || Math.abs(inp.steer) > 0.05)) waiting = false;
+    if (playing && !waiting && arrival.update(dt, car)) finish();
+    if (playing && !ended) {
+      if ((hintIn -= dt) < 0) {
+        hintIn = 0.5;
+        const busy = ['#toast', '#card'].some((q) => $(q).classList.contains('on')),
+          what = busy ? null : hints.update(arrival.time, routes.distance(toGoal, car.x, car.z));
+        if (what) hud.toast(t(TEXTS[what]), 4200);
+      }
+      if (sim - kept > 5 && !waiting) keepDrive();
+    }
   }
   parking.update(now / 1000, Math.hypot(car.x - BAY.x, car.z - BAY.z), uniforms.uNight.value, ended);
   sound.update(
@@ -1746,7 +1855,8 @@ $('#cover')?.classList.add('off');
 setTimeout(() => $('#cover')?.remove(), 1500);
 count('visit');
 for (const b of document.querySelectorAll('.go button')) b.hidden = false;
-$('#start').focus();
+offerDrive();
+($('#go-on').hidden ? $('#start') : $('#go-on')).focus();
 // 60 pictures a second are plenty: a 120 Hz screen would only make the computer hot
 let due = 0;
 const loop = (now) => {
@@ -1783,6 +1893,10 @@ if (import.meta.env.DEV || new URLSearchParams(location.search).has('perf'))
     sound,
     settings,
     driven,
+    hints,
+    routes,
+    toGoal,
+    savedDrive,
     cityMap,
     hud,
     showCard,

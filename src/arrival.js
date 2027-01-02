@@ -112,6 +112,11 @@ export class Arrival {
     this.time = this.dist = this.top = this.still = 0;
     this.done = false;
   }
+  /** Goes on with a drive that was saved: { from, time, dist, top }. */
+  resume({ from, time, dist, top }) {
+    this.start(from);
+    Object.assign(this, { time, dist, top });
+  }
   /** Whoever jumps to a sight drives freely from then on: that time could not be compared. */
   free() {
     if (!this.done) this.from = null;

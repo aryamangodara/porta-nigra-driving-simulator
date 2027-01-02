@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.18.0 (2027-01-02)
+
+### Added
+
+- An unfinished drive can be continued after closing or reloading the page, with the same place, time, sky and weather. The time goes on with the first touch of the controls
+
+### Fixed
+
+- On small phones held upright the title no longer slides below the language menu
+
+## 1.17.0 (2027-01-02)
+
+### Added
+
+- Help after a long search: a word about the parking sign after three minutes, then "Warmer" and "Colder" along the streets, and after eight minutes a button on the pause screen that shows the way and ends the timed run
+
 ## 1.16.0 (2027-01-02)
 
 ### Added

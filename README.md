@@ -58,6 +58,8 @@ PCs get the full graphics, phones a lighter version (`src/quality.js`). `?mobile
 
 The game speaks English and German. It follows the browser; the list on the start screen or `?lang=de` changes it.
 
+An unfinished drive stays in the browser for a week: the start screen offers to continue it, and its time goes on with the first touch of the controls. So a best time may come from a drive with breaks.
+
 `?from=whatsapp` (any short word) tells the visit counter where a link was shared. `?beat=3:42&start=uni` opens the game with a time to beat; `start` is `porta`, `uni` or `station` (`dom` works in older links). The share buttons at the finish make such links themselves.
 
 Gamepads work too: left stick, triggers, A for handbrake, B for horn, X or RB for boost.
@@ -103,6 +105,8 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything large
 | `monument.js`, `lookout.js` | On the Römerbrücke: pillars, crucifix and Saint Nicholas; the balcony with the bronze block and the plaque |
 | `arrival.js`, `parking.js`, `finale.js`, `brand.js` | End of the drive: parked or not, the parking space, congratulations, credits and sharing; the Godara emblem |
 | `city-map.js`, `map-picture.js`, `driven.js` | The big map; the town from above, for both maps; which streets have been driven |
+| `hints.js`, `routes.js` | Help after a long search; distances along the streets |
+| `resume.js` | The unfinished drive, kept in the browser |
 | `sights.js`, `photo.js` | The seven sights with their stamps and facts; photo mode |
 | `river.js`, `landscape.js` | The Mosel with its reflections and the boat; hills, woods and far houses |
 | `places.js`, `area.js` | Fixed points and bridges shared with the map tools; the outline of the drivable area |
